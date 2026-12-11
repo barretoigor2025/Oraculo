@@ -14,7 +14,18 @@ const keyInput = byId('key');
 const keyForm = byId('key-form');
 const keyStatus = byId('key-status');
 const confirmKey = byId('confirm-key');
+const home = byId('home');
+const gameFooter = byId('game-footer');
+const backHome = byId('back-home');
+const forgetKey = byId('forget-key');
+const enterGame = byId('enter-game');
+const storageKey = 'rollMaster.groqKey';
 let confirmedKey = '';
+try {
+  confirmedKey = globalThis.localStorage.getItem(storageKey) || '';
+} catch {
+  // An unavailable browser store still allows a key for the current visit.
+}
 const reset = byId('reset');
 const history = [];
 const openingScene = 'Posto da ponte ao anoitecer. Neblina sobre o rio. O vento entra pelas ripas do posto e apaga a chama. Nara tenta manter a lanterna acesa para sinalizar ao outro lado.';
@@ -163,34 +174,73 @@ function updateControls() {
   keyInput.disabled = busy;
   confirmKey.disabled = busy;
   reset.disabled = busy;
+  backHome.disabled = busy;
   retry.disabled = busy;
   retry.hidden = !pending;
 }
 
+function showHome(visible) {
+  home.hidden = !visible;
+  feed.hidden = gameFooter.hidden = settings.hidden = visible;
+  settings.open = false;
+}
+
+function updateKeyStatus(message) {
+  forgetKey.hidden = !confirmedKey;
+  keyInput.placeholder = confirmedKey ? 'Cole outra chave para trocar' : '';
+  keyStatus.textContent = message;
+}
+
 keyForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (busy) return;
   const value = keyInput.value.trim();
   if (!value) {
-    keyStatus.textContent = confirmedKey ? 'A chave atual continua ativa nesta sessão.' : 'Cole sua chave da Groq antes de confirmar.';
+    updateKeyStatus(confirmedKey ? 'A chave atual está pronta para uso.' : 'Cole sua chave da Groq antes de confirmar.');
     keyInput.focus();
     return;
   }
   confirmedKey = value;
   keyInput.value = '';
-  keyInput.placeholder = 'Cole uma nova chave para trocar';
-  keyStatus.textContent = 'Chave recebida para esta sessão.';
-  if (!pending) status.textContent = '';
+  try {
+    globalThis.localStorage.setItem(storageKey, value);
+    updateKeyStatus('Chave salva neste navegador.');
+  } catch {
+    updateKeyStatus('Chave recebida. Este navegador só permitiu usá-la nesta sessão.');
+  }
+});
+
+forgetKey.addEventListener('click', () => {
+  try {
+    globalThis.localStorage.removeItem(storageKey);
+  } catch {
+    updateKeyStatus('O navegador bloqueou a remoção. Verifique as configurações de armazenamento do site.');
+    return;
+  }
+  confirmedKey = '';
+  keyInput.value = '';
+  updateKeyStatus('Chave esquecida.');
+  keyInput.focus();
 });
 
 function needKey() {
   if (confirmedKey && !keyInput.value.trim()) return confirmedKey;
-  settings.open = true;
+  showHome(true);
   const hasDraft = Boolean(keyInput.value.trim());
-  status.textContent = hasDraft ? 'Toque em OK para confirmar sua chave da Groq.' : 'Cole sua chave da Groq em Partida e toque em OK.';
+  keyStatus.textContent = hasDraft ? 'Toque em OK para confirmar sua chave da Groq.' : 'Cole sua chave da Groq e toque em OK.';
   (hasDraft ? confirmKey : keyInput).focus();
   return '';
 }
+
+enterGame.addEventListener('click', () => {
+  if (!needKey()) return;
+  showHome(false);
+  feed.focus();
+});
+backHome.addEventListener('click', () => {
+  showHome(true);
+  enterGame.focus();
+});
+updateKeyStatus(confirmedKey ? 'Chave salva neste navegador.' : '');
 
 async function remember(turn, context, result, resolution) {
   scene = resolution.scene;

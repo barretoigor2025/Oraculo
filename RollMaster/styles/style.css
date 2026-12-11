@@ -116,3 +116,15 @@ textarea { background: #17131f; border-color: #6e5d78; }
   footer { padding-inline: 13px; }
   .character-card { gap: 9px; padding: 9px 10px; }
 }
+
+[hidden] { display: none !important; }
+body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
+.home-story { max-width: 590px; }
+.home-panel { padding: clamp(16px, 4vw, 26px); border: 1px solid #66546f; border-radius: 12px; background: #211b2a; }
+.home-panel h2 { margin: 0 0 12px; color: #fae5c9; font: 500 1.4rem Georgia, serif; }
+.home-panel .key-row input, .home-panel button { border: 1px solid #6e5d78; border-radius: 7px; padding: 7px 12px; color: inherit; background: #17131f; min-width: 0; }
+.home-panel #confirm-key { background: var(--mint); color: #21182b; font-weight: 700; }
+.home-panel #groq-help { display: block; margin-top: 8px; color: var(--muted); }
+.home-panel a { color: var(--mint); }
+.home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.home-panel #enter-game { background: var(--amber); color: #21182b; font-weight: 700; }

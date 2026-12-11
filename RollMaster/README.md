@@ -7,8 +7,7 @@ servido por qualquer servidor HTTP estático. A partir da pasta `RollMaster`:
 python3 -m http.server 8000
 ```
 
-Abra [Roll Master](http://localhost:8000/). Abra **Partida** e informe uma chave da API da Groq e confirme em **OK**. A chave
-vale até recarregar a página. Escolha **Ação** ou **Fala** e escreva livremente.
+Abra [Roll Master](http://localhost:8000/). Na tela inicial, informe uma chave da API da Groq e confirme em **OK**. A chave fica salva no navegador. Escolha **Ação** ou **Fala** e escreva livremente.
 A Groq interpreta a intenção e pode pedir um teste. Nesse caso, toque no d20
 para resolver e receber as consequências. O estado da cena e o histórico ficam
 na sessão do navegador.

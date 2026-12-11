@@ -10,24 +10,39 @@
 <body>
   <header class="top">
     <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Roll Master</div>
-    <details id="settings">
+    <details id="settings" hidden>
       <summary>Partida</summary>
       <div class="settings">
         <label>Personagem<select id="character"><option value="lia">Lia</option><option value="teo">Teo</option></select></label>
+        <button id="back-home" type="button">Tela inicial</button>
+        <button id="reset" type="button">Recomeçar a cena</button>
+      </div>
+    </details>
+  </header>
+  <main id="home" aria-labelledby="home-title">
+    <div class="story home-story">
+      <div class="scene-cover">
+        <h1 id="home-title">Roll Master</h1>
+      </div>
+      <section class="home-panel" aria-labelledby="groq-title">
+        <h2 id="groq-title">Mestre da partida</h2>
         <form id="key-form">
-          <label for="key">Chave da API da Groq <small>(vale até recarregar)</small></label>
+          <label for="key">Chave da API da Groq</label>
           <div class="key-row">
             <input id="key" type="password" autocomplete="off" aria-describedby="groq-help key-status">
             <button id="confirm-key" type="submit">OK</button>
           </div>
           <p id="key-status" role="status"></p>
         </form>
-        <small id="groq-help">A Groq narra a partida. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Abrir console da Groq</a></small>
-        <button id="reset" type="button">Recomeçar a cena</button>
-      </div>
-    </details>
-  </header>
-  <main id="feed" aria-label="Cena e conversa" tabindex="0">
+        <small id="groq-help">A chave é salva neste navegador. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Abrir console da Groq</a></small>
+        <div class="home-actions">
+          <button id="enter-game" type="button">Entrar na partida</button>
+          <button id="forget-key" type="button" hidden>Esquecer chave</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <main id="feed" hidden aria-label="Cena e conversa" tabindex="0">
     <div class="story">
       <section class="opening">
         <div class="scene-cover">
@@ -40,7 +55,7 @@
       <div id="turns" role="log" aria-label="Jogadas e respostas" aria-live="polite"></div>
     </div>
   </main>
-  <footer>
+  <footer id="game-footer" hidden>
     <form id="composer">
       <div class="composer-top">
         <div class="active-character">
