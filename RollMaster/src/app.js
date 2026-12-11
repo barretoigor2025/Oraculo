@@ -1,5 +1,5 @@
-import { characters, skills, checkFor, classifyLocally, roll } from './rules.js';
-import { interpret, react } from './groq.js';
+import { characters, checkFor, roll } from './rules.js';
+import { adjudicate, narrateRoll } from './grok.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('composer');
@@ -7,18 +7,15 @@ const input = byId('intent');
 const status = byId('status');
 const feed = byId('feed');
 const turns = byId('turns');
-const suggestions = byId('suggestions');
+const retry = byId('retry');
 const settings = byId('settings');
 const character = byId('character');
 const keyInput = byId('key');
 const reset = byId('reset');
 const history = [];
-const examples = [
-  { skill: 'investigar', mode: 'acao', text: 'Examino as ripas para descobrir de onde vem a corrente de ar.' },
-  { skill: 'agilidade', mode: 'acao', text: 'Tento acender a lanterna no intervalo entre duas rajadas.' },
-  { skill: null, mode: 'fala', text: 'Nara, quem está esperando o sinal do outro lado?' },
-];
-let selectedExample;
+const openingScene = 'Posto da ponte ao anoitecer. Neblina sobre o rio. O vento entra pelas ripas do posto e apaga a chama. Nara tenta manter a lanterna acesa para sinalizar ao outro lado.';
+let scene = openingScene;
+let pending = null;
 let busy = false;
 
 function element(tag, className, value) {
@@ -36,23 +33,6 @@ function updateMode() {
   input.placeholder = form.elements.mode.value === 'fala' ? 'O que seu personagem diz?' : 'O que seu personagem faz?';
 }
 
-function renderSuggestions() {
-  suggestions.replaceChildren();
-  for (const example of examples) {
-    const button = element('button', 'suggestion');
-    button.type = 'button';
-    button.append(element('strong', '', example.skill ? skills[example.skill].label : 'Fala'), element('span', '', example.text));
-    button.addEventListener('click', () => {
-      form.elements.mode.value = example.mode;
-      input.value = example.text;
-      selectedExample = example;
-      updateMode();
-      input.focus();
-    });
-    suggestions.append(button);
-  }
-}
-
 function requestRoll(check, turn) {
   const panel = element('section', 'roll-panel');
   const title = element('h2', '', check.label);
@@ -65,7 +45,7 @@ function requestRoll(check, turn) {
   button.append(die);
   const resultText = element('p', 'roll-result', 'Toque no dado para rolar');
   resultText.setAttribute('aria-live', 'polite');
-  panel.append(title, meta, button, resultText);
+  panel.append(title, meta, element('p', 'roll-meta', check.stakes), button, resultText);
   turn.append(panel);
   reveal(panel);
   button.focus({ preventScroll: true });
@@ -84,99 +64,129 @@ function requestRoll(check, turn) {
   });
 }
 
-function renderNarration(turn, { narration, reply }) {
+function renderNarration(turn, { narration, dialogue }) {
   const scene = element('div', 'narration');
   for (const paragraph of narration.split(/\n+/)) {
     if (paragraph.trim()) scene.append(element('p', '', paragraph.trim()));
   }
-  if (reply) {
-    const dialogue = element('blockquote');
-    dialogue.append(element('strong', '', 'Nara'), element('p', '', `“${reply}”`));
-    scene.append(dialogue);
+  for (const { speaker, line } of dialogue) {
+    const quote = element('blockquote');
+    quote.append(element('strong', '', speaker), element('p', '', `“${line}”`));
+    scene.append(quote);
   }
   turn.append(scene);
   reveal(scene);
 }
 
-function lock(value) {
-  busy = value;
-  for (const control of form.elements) control.disabled = value;
-  for (const control of [character, keyInput, reset, ...suggestions.querySelectorAll('button')]) control.disabled = value;
+function updateControls() {
+  for (const control of form.elements) control.disabled = busy || Boolean(pending);
+  character.disabled = busy || Boolean(pending);
+  keyInput.disabled = busy;
+  reset.disabled = busy;
+  retry.disabled = busy;
+  retry.hidden = !pending;
+}
+
+function needKey() {
+  const key = keyInput.value.trim();
+  if (!key) {
+    settings.open = true;
+    status.textContent = 'Configure a chave da xAI em Partida para o Grok narrar.';
+    keyInput.focus();
+  }
+  return key;
+}
+
+function remember(turn, context, result, resolution) {
+  scene = resolution.scene;
+  history.push({ actor: context.actor, mode: context.mode, intent: context.intent, result, narration: resolution.narration, dialogue: resolution.dialogue });
+  renderNarration(turn, resolution);
+  status.textContent = '';
+}
+
+async function finishRoll(key) {
+  status.textContent = 'O Grok está narrando a consequência…';
+  const { turn, context, result } = pending;
+  const resolution = await narrateRoll(key, { ...context, result });
+  remember(turn, context, result, resolution);
+  pending = null;
 }
 
 form.addEventListener('change', updateMode);
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const intent = input.value.trim();
-  if (busy || !intent) return;
+  if (busy || pending || !intent) return;
+  const key = needKey();
+  if (!key) return;
   const mode = form.elements.mode.value;
   const characterId = character.value;
   const actor = characters[characterId].name;
-  const key = keyInput.value.trim();
-  const context = { actor, mode, intent, history: history.slice(-6) };
-  const example = selectedExample?.text === intent && selectedExample.mode === mode ? selectedExample : null;
+  const context = { actor, mode, intent, scene, history: history.slice(-6) };
 
-  lock(true);
+  busy = true;
+  updateControls();
+  status.textContent = 'O Grok está interpretando a jogada…';
   try {
-    let skill = example ? example.skill : classifyLocally(mode, intent);
-    let fallback = false;
-    if (!example && key) {
-      status.textContent = 'Interpretando a jogada…';
-      try {
-        skill = await interpret(key, context);
-      } catch {
-        fallback = true;
-      }
-    }
-
+    const decision = await adjudicate(key, context);
+    const check = decision.check ? checkFor(characterId, decision.check) : null;
     const turn = element('article', 'turn');
     const player = element('div', 'player');
     const header = element('div', 'player-head');
-    const badge = element('span', 'badge', mode === 'fala' ? 'Fala' : 'Ação');
+    const label = mode === 'fala' ? 'Fala' : 'Ação';
+    const badge = element('span', 'badge', label);
     header.append(element('strong', '', actor), badge);
     player.append(header, element('p', '', mode === 'fala' ? `“${intent}”` : intent));
     turn.append(player);
     turns.append(turn);
     reveal(player);
     input.value = '';
-    selectedExample = null;
 
-    const check = checkFor(characterId, skill);
-    status.textContent = check ? 'Aguardando sua rolagem…' : '';
-    const result = check ? await requestRoll(check, turn) : null;
-    badge.textContent += result ? (result.success ? ' · Sucesso' : ' · Falha') : ' · Sem rolagem';
-
-    let response = {
-      narration: result?.effect || (mode === 'fala' ? 'Nara ouve enquanto protege a chama do vento.' : 'Nara acompanha seu movimento e volta a atenção para a lanterna.'),
-      reply: example?.mode === 'fala' ? 'A vigia do outro lado. Sem a nossa luz, ela vai fechar a passagem.' : '',
-    };
-    if (key) {
-      status.textContent = 'Narrando a consequência…';
-      try {
-        response = await react(key, { ...context, result });
-      } catch {
-        fallback = true;
-      }
+    if (check) {
+      status.textContent = 'Toque no d20 para resolver o teste.';
+      const result = await requestRoll(check, turn);
+      badge.textContent = label + (result.success ? ' · Sucesso' : ' · Falha');
+      pending = { turn, context, result };
+      await finishRoll(key);
+    } else {
+      badge.textContent = label + ' · Sem rolagem';
+      remember(turn, context, null, decision.resolution);
     }
-    history.push({ actor, mode, intent, result, ...response });
-    renderNarration(turn, response);
-    status.textContent = fallback ? 'Groq indisponível. Esta jogada usou o modo local.' : '';
+  } catch (error) {
+    status.textContent = pending ? error.message + ' Seu resultado foi guardado.' : error.message;
   } finally {
-    lock(false);
+    busy = false;
+    updateControls();
+  }
+});
+
+retry.addEventListener('click', async () => {
+  if (!pending || busy) return;
+  const key = needKey();
+  if (!key) return;
+  busy = true;
+  updateControls();
+  try {
+    await finishRoll(key);
+  } catch (error) {
+    status.textContent = error.message + ' Seu resultado foi guardado.';
+  } finally {
+    busy = false;
+    updateControls();
   }
 });
 
 reset.addEventListener('click', () => {
   if (busy) return;
   history.length = 0;
+  scene = openingScene;
+  pending = null;
   turns.replaceChildren();
   status.textContent = '';
   input.value = '';
-  selectedExample = null;
   form.elements.mode.value = 'acao';
   settings.open = false;
   feed.scrollTop = 0;
   updateMode();
+  updateControls();
 });
-
-renderSuggestions();

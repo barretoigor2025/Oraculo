@@ -1,32 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyLocally, checkFor, roll } from '../src/rules.js';
-import { interpret, react } from '../src/groq.js';
+import { checkFor, roll } from '../src/rules.js';
+import { adjudicate, narrateRoll } from '../src/grok.js';
 
+const verdict = {
+  narration: 'Nara tira um pedaço de pão do bolso.',
+  dialogue: [{ speaker: 'Nara', line: 'Agora que você perguntou, estou sim.' }],
+  scene: 'Nara tem pão e a lanterna segue apagada.',
+};
 const response = payload => async () => ({
   ok: true,
   json: async () => ({ choices: [{ message: { content: JSON.stringify(payload) } }] }),
 });
 
-test('ordinary actions and dialogue do not require a roll', () => {
-  assert.equal(classifyLocally('acao', 'Me aproximo da Nara.'), null);
-  assert.equal(classifyLocally('fala', 'Eu vou acender uma lanterna!'), null);
-  assert.equal(checkFor('lia', null), null);
-});
-
-test('an uncertain action uses the chosen character bonus and succeeds at the DC', () => {
-  const skill = classifyLocally('acao', 'Examino as ripas.');
-  const check = checkFor('teo', skill);
-  assert.deepEqual(check, { skill: 'investigar', label: 'Investigação', bonus: 4, dc: 12 });
-  assert.equal(roll(check, () => 0.35).success, true);
-  assert.equal(roll(check, () => 0).success, false);
-});
-
-test('Groq can suggest a valid test and narrate, while rules determine the result', async () => {
-  assert.equal(await interpret('mock', {}, response({ skill: null })), null);
-  assert.equal(await interpret('mock', {}, response({ skill: 'agilidade', dc: 1 })), 'agilidade');
-  await assert.rejects(interpret('mock', {}, response({ skill: 'constructor' })));
-  assert.deepEqual(await react('mock', {}, response({ narration: 'Nara se vira.', reply: 'Vamos.', total: 20 })), {
-    narration: 'Nara se vira.', reply: 'Vamos.',
+test('questions are sent verbatim to xAI and return the Grok narration', async () => {
+  const context = { mode: 'fala', intent: 'Nara, você está com fome?', scene: 'Posto da ponte' };
+  const answer = await adjudicate('mock', context, (url, options) => {
+    assert.equal(url, 'https://api.x.ai/v1/chat/completions');
+    const body = JSON.parse(options.body);
+    assert.match(body.model, /^grok-/);
+    assert.deepEqual(JSON.parse(body.messages[1].content), context);
+    return response({ check: null, resolution: verdict })();
   });
+  assert.deepEqual(answer.resolution, verdict);
+});
+
+test('the game calculates the roll and sends its exact result back for narration', async () => {
+  const proposal = { skill: 'agilidade', dc: 14, stakes: 'Acender a lanterna entre rajadas.' };
+  const answer = await adjudicate('mock', {}, response({ check: proposal, resolution: null }));
+  const result = roll(checkFor('lia', answer.check), () => 0.45);
+  assert.equal(result.total, 14);
+  assert.equal(result.success, true);
+  assert.throws(() => checkFor('lia', { ...proposal, dc: -1 }));
+  await narrateRoll('mock', { result }, (url, options) => {
+    assert.deepEqual(JSON.parse(JSON.parse(options.body).messages[1].content).result, result);
+    return response(verdict)();
+  });
+});
+
+test('API errors and malformed narratives surface instead of filling the scene', async () => {
+  await assert.rejects(adjudicate('mock', {}, async () => ({ ok: false, status: 401 })), /recusou a chave/);
+  await assert.rejects(narrateRoll('mock', {}, response({ narration: '' })), /incompleta/);
 });

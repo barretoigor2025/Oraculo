@@ -33,10 +33,6 @@ blockquote p { margin-bottom: 0; }
 .player p { margin: 2px 0 0; white-space: pre-wrap; }
 .badge { font-size: .8rem; color: var(--muted); }
 .narration { padding-top: 15px; }
-#suggestions { display: grid; gap: 7px; margin-top: 22px; }
-.suggestion { text-align: left; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 9px; color: inherit; background: #232e33; border: 1px solid #415259; border-radius: 7px; padding: 7px 10px; font-size: .88rem; }
-.suggestion strong { color: var(--mint); }
-.suggestion:hover { background: #2d3d43; }
 footer { background: #171f26; border-top: 1px solid var(--line); padding: 8px 18px max(9px, env(safe-area-inset-bottom)); }
 form { max-width: 684px; margin: auto; }
 .modes { display: flex; gap: 6px; padding: 0; border: 0; margin: 0 0 6px; }
@@ -61,3 +57,6 @@ textarea { border: 1px solid #657178; background: #11181c; color: inherit; borde
 [data-result=success] .roll-result { color: #a6e4bf; }
 [data-result=failure] .roll-result { color: #ffc2ae; }
 @media (prefers-reduced-motion: reduce) { .rolling { animation: none; } }
+
+.settings a { color: var(--mint); }
+#retry { margin-top: 6px; border: 1px solid var(--line); background: #202b32; color: var(--mint); border-radius: 6px; padding: 4px 10px; }

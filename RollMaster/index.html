@@ -14,7 +14,8 @@
       <summary>Partida</summary>
       <div class="settings">
         <label>Personagem<select id="character"><option value="lia">Lia</option><option value="teo">Teo</option></select></label>
-        <label>Chave Groq <small>(opcional, vale até recarregar)</small><input id="key" type="password" autocomplete="off"></label>
+        <label>Chave da API da xAI <small>(vale até recarregar)</small><input id="key" type="password" autocomplete="off" aria-describedby="grok-help"></label>
+        <small id="grok-help">O Grok narra a partida. <a href="https://console.x.ai/" target="_blank" rel="noopener noreferrer">Abrir console da xAI</a></small>
         <button id="reset" type="button">Recomeçar a cena</button>
       </div>
     </details>
@@ -28,7 +29,6 @@
         <blockquote><strong>Nara</strong><p>“Se a luz ficar acesa, o outro lado vai saber que ainda estamos aqui.”</p></blockquote>
       </section>
       <div id="turns" role="log" aria-label="Jogadas e respostas" aria-live="polite"></div>
-      <div id="suggestions" aria-label="Sugestões para a cena"></div>
     </div>
   </main>
   <footer>
@@ -42,6 +42,7 @@
         <button id="send" type="submit" aria-label="Enviar">↑</button>
       </div>
       <p id="status" role="status"></p>
+      <button id="retry" type="button" hidden>Retomar a narração</button>
     </form>
   </footer>
   <script type="module" src="./src/app.js"></script>
