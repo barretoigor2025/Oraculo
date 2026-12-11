@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkFor, roll } from '../src/rules.js';
-import { adjudicate, narrateRoll } from '../src/grok.js';
+import { adjudicate, narrateRoll } from '../src/groq.js';
 
 const verdict = {
   narration: 'Nara tira um pedaço de pão do bolso.',
@@ -13,12 +13,12 @@ const response = payload => async () => ({
   json: async () => ({ choices: [{ message: { content: JSON.stringify(payload) } }] }),
 });
 
-test('questions are sent verbatim to xAI and return the Grok narration', async () => {
+test('questions are sent verbatim to Groq and return the Groq narration', async () => {
   const context = { mode: 'fala', intent: 'Nara, você está com fome?', scene: 'Posto da ponte' };
   const answer = await adjudicate('mock', context, (url, options) => {
-    assert.equal(url, 'https://api.x.ai/v1/chat/completions');
+    assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions');
     const body = JSON.parse(options.body);
-    assert.match(body.model, /^grok-/);
+    assert.equal(body.model, 'openai/gpt-oss-120b');
     assert.deepEqual(JSON.parse(body.messages[1].content), context);
     return response({ check: null, resolution: verdict })();
   });

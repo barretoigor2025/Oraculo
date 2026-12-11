@@ -13,7 +13,7 @@ export const skills = {
 export function checkFor(characterId, { skill, dc, stakes }) {
   if (!Object.hasOwn(characters, characterId) || !Object.hasOwn(skills, skill)
       || !Number.isInteger(dc) || dc < 5 || dc > 25 || typeof stakes !== 'string' || !stakes.trim()) {
-    throw new Error('O Grok retornou um teste inválido.');
+    throw new Error('A Groq retornou um teste inválido.');
   }
   return { skill, label: skills[skill], dc, bonus: characters[characterId].modifiers[skill], stakes: stakes.trim().slice(0, 400) };
 }

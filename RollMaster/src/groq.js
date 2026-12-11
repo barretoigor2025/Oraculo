@@ -1,7 +1,7 @@
 import { skills } from './rules.js';
 
-const endpoint = 'https://api.x.ai/v1/chat/completions';
-const model = 'grok-4.7';
+const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+const model = 'openai/gpt-oss-120b';
 const text = { type: 'string' };
 const object = properties => ({
   type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
@@ -38,16 +38,16 @@ async function ask(key, instruction, context, name, schema, request) {
       }),
     });
   } catch {
-    throw new Error('Não consegui conectar ao Grok. Confira a conexão e tente novamente.');
+    throw new Error('Não consegui conectar à Groq. Confira a conexão e tente novamente.');
   }
-  if (response.status === 401 || response.status === 403) throw new Error('A xAI recusou a chave. Confira em Partida.');
-  if (response.status === 429) throw new Error('A xAI limitou as chamadas. Confira a cota da API e tente novamente.');
-  if (!response.ok) throw new Error(`A API da xAI retornou HTTP ${response.status}. Confira a chave, os créditos e o acesso ao modelo.`);
+  if (response.status === 401 || response.status === 403) throw new Error('A Groq recusou a chave. Confira em Partida.');
+  if (response.status === 429) throw new Error('A Groq limitou as chamadas. Confira a cota da API e tente novamente.');
+  if (!response.ok) throw new Error(`A API da Groq retornou HTTP ${response.status}. Confira a chave, os créditos e o acesso ao modelo.`);
   try {
     const data = await response.json();
     return JSON.parse(data.choices?.[0]?.message?.content);
   } catch {
-    throw new Error('O Grok não devolveu uma resposta completa. Tente novamente.');
+    throw new Error('A Groq não devolveu uma resposta completa. Tente novamente.');
   }
 }
 
@@ -56,7 +56,7 @@ function validateResolution(value) {
       || typeof value.scene !== 'string' || !value.scene.trim() || !Array.isArray(value.dialogue)
       || value.dialogue.some(item => typeof item?.speaker !== 'string' || !item.speaker.trim()
         || typeof item.line !== 'string' || !item.line.trim())) {
-    throw new Error('O Grok devolveu uma narração incompleta. Tente novamente.');
+    throw new Error('A Groq devolveu uma narração incompleta. Tente novamente.');
   }
   return {
     narration: value.narration.trim().slice(0, 2400),
@@ -69,7 +69,7 @@ export async function adjudicate(key, context, request = fetch) {
   const answer = await ask(key, 'Decida se só existe um resultado plausível. Em ações ordinárias, perguntas e reações naturais, dê a resolução completa agora com check null. Em ações incertas com consequências concretas, escolha perícia pelo método tentado, CD inteira de 5 a 25 (12 padrão, 16 difícil) e descreva brevemente o que está em jogo em stakes. Nesse caso, retorne resolution null e aguarde o d20. Uma fala só pede teste quando busca efetivamente um resultado incerto, como convencer alguém relutante.', context, 'jogada', adjudication, request);
   if (answer?.check && answer.resolution === null) return { check: answer.check };
   if (answer?.check === null) return { resolution: validateResolution(answer.resolution) };
-  throw new Error('O Grok devolveu uma decisão incompleta. Tente novamente.');
+  throw new Error('A Groq devolveu uma decisão incompleta. Tente novamente.');
 }
 
 export async function narrateRoll(key, context, request = fetch) {

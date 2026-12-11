@@ -1,5 +1,5 @@
 import { characters, checkFor, roll } from './rules.js';
-import { adjudicate, narrateRoll } from './grok.js';
+import { adjudicate, narrateRoll } from './groq.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('composer');
@@ -97,7 +97,7 @@ keyForm.addEventListener('submit', event => {
   if (busy) return;
   const value = keyInput.value.trim();
   if (!value) {
-    keyStatus.textContent = confirmedKey ? 'A chave atual continua ativa nesta sessão.' : 'Cole sua chave da xAI antes de confirmar.';
+    keyStatus.textContent = confirmedKey ? 'A chave atual continua ativa nesta sessão.' : 'Cole sua chave da Groq antes de confirmar.';
     keyInput.focus();
     return;
   }
@@ -112,7 +112,7 @@ function needKey() {
   if (confirmedKey && !keyInput.value.trim()) return confirmedKey;
   settings.open = true;
   const hasDraft = Boolean(keyInput.value.trim());
-  status.textContent = hasDraft ? 'Toque em OK para confirmar sua chave da xAI.' : 'Cole sua chave da xAI em Partida e toque em OK.';
+  status.textContent = hasDraft ? 'Toque em OK para confirmar sua chave da Groq.' : 'Cole sua chave da Groq em Partida e toque em OK.';
   (hasDraft ? confirmKey : keyInput).focus();
   return '';
 }
@@ -125,7 +125,7 @@ function remember(turn, context, result, resolution) {
 }
 
 async function finishRoll(key) {
-  status.textContent = 'O Grok está narrando a consequência…';
+  status.textContent = 'A Groq está narrando a consequência…';
   const { turn, context, result } = pending;
   const resolution = await narrateRoll(key, { ...context, result });
   remember(turn, context, result, resolution);
@@ -146,7 +146,7 @@ form.addEventListener('submit', async event => {
 
   busy = true;
   updateControls();
-  status.textContent = 'O Grok está interpretando a jogada…';
+  status.textContent = 'A Groq está interpretando a jogada…';
   try {
     const decision = await adjudicate(key, context);
     const check = decision.check ? checkFor(characterId, decision.check) : null;
