@@ -47,20 +47,27 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
   const readyBarbarian = player.classId === 'barbaro' && player.gender === 'homem';
   const hero = create('img', readyBarbarian ? 'combat-sprite combat-ready' : 'combat-sprite full-art');
   hero.alt = '';
-  if (readyBarbarian) {
-    hero.src = enemy.incoming
-      ? new URL('../assets/batalha/barbaro-homem.webp', import.meta.url).href
-      : new URL('../assets/batalha/barbaro-homem-ataque.webp', import.meta.url).href;
-  } else setArt(hero, player);
+  if (readyBarbarian) hero.src = new URL('../assets/batalha/barbaro-homem.webp', import.meta.url).href;
+  else setArt(hero, player);
   right.figure.append(hero);
   const center = create('div', 'combat-center');
   (enemy.incoming ? right : left).column.classList.add('combat-second');
   stage.append(left.column, center, right.column);
-  return { stage, center, victim: enemy.incoming ? right : left };
+  return { stage, center, attacker: enemy.incoming ? sprite : hero, victim: enemy.incoming ? right : left };
 }
 
 export async function showImpact(view, result, create) {
   if (!result.damage) return;
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  if (!reduced && view.attacker.animate) {
+    const step = result.incoming ? '18%' : '-18%';
+    const advance = view.attacker.animate([
+      { transform: 'none', offset: 0 },
+      { transform: `translateX(${step})`, offset: .38 },
+      { transform: 'none', offset: 1 },
+    ], { duration: 360, easing: 'ease-out' });
+    await Promise.race([advance.finished.catch(() => {}), new Promise(done => setTimeout(done, 150))]);
+  }
   const value = result.incoming ? result.playerLife : result.enemyLife;
   const max = result.incoming ? result.maxHealth : result.maximum;
   view.victim.column.querySelector('.combat-stat').textContent = `Vida ${value}/${max}`;
@@ -69,7 +76,7 @@ export async function showImpact(view, result, create) {
   number.setAttribute('role', 'status');
   view.victim.figure.append(number);
   if (!number.animate) return;
-  if (!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+  if (!reduced) {
     view.victim.figure.querySelector('img').animate([
       { transform: 'translateX(0)' }, { transform: 'translateX(-5px)' },
       { transform: 'translateX(5px)' }, { transform: 'translateX(0)' },
