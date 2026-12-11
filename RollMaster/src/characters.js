@@ -3,10 +3,17 @@ export const classes = {
   mago: { name: 'Mago', female: 'Maga', height: 180, stats: [1, 2, 4, 2], resource: 'Mana', max: 8, power: 'Centelha arcana', effect: 'Invoca uma pequena luz que pode iluminar ou distrair.' },
   ladrao: { name: 'Ladrão', female: 'Ladra', height: 176, stats: [1, 4, 3, 1], resource: 'Estamina', max: 6, power: 'Passo silencioso', effect: 'Move-se discretamente usando a cobertura da cena.' },
   arqueiro: { name: 'Arqueiro', female: 'Arqueira', height: 187, stats: [1, 4, 3, 2], resource: 'Estamina', max: 6, power: 'Mira elevada', effect: 'Firma a postura e encontra uma linha de tiro entre os obstáculos da cena.' },
-  novico: { name: 'Noviço', female: 'Noviça', height: 183, stats: [1, 2, 3, 4], resource: 'Mana', max: 8, power: 'Alento', effect: 'Ampara um aliado próximo. Pode estabilizar um ferimento, acalmar o medo ou ajudar a recuperar o fôlego, conforme a necessidade.' },
+  novico: { name: 'Noviço', female: 'Noviça', height: 183, stats: [1, 2, 3, 4], resource: 'Mana', max: 8, abilities: [
+    { name: 'Cura', effect: 'Uma prece de cura para um aliado próximo. Alivia um ferimento leve ou estabiliza um ferimento grave, conforme a situação.' },
+    { name: 'Bênção', effect: 'Uma prece concede firmeza e coragem a um aliado próximo até a próxima ação dele. Registre a bênção no estado da cena e considere seu auxílio quando ele agir.' },
+  ] },
   barbaro: { name: 'Bárbaro', female: 'Bárbara', height: 200, stats: [4, 3, 1, 1], resource: 'Estamina', max: 8, power: 'Arranque feroz', effect: 'Reúne força para uma arrancada ou esforço físico intenso.' },
 };
 export const cost = 2;
+
+export function classAbilities(sheet) {
+  return sheet.abilities || [{ name: sheet.power, effect: sheet.effect }];
+}
 
 export function resolveClassId(classId) {
   return classId === 'paladino' ? 'novico' : classId;

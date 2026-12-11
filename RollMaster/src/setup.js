@@ -1,4 +1,4 @@
-import { characterSheet, classes, cost, readSlots, resolveClassId, validProfile } from './characters.js';
+import { characterSheet, classAbilities, classes, cost, readSlots, resolveClassId, validProfile } from './characters.js';
 import { roomRequest } from './rooms.js';
 
 const byId = id => document.getElementById(id);
@@ -72,7 +72,7 @@ function preview() {
     ['Altura', `${sheet.height} cm`],
     ['Atributos', `Vigor +${sheet.modifiers.vigor} · Agilidade +${sheet.modifiers.agilidade} · Investigação +${sheet.modifiers.investigar} · Influência +${sheet.modifiers.influencia}`],
     [sheet.resource, String(sheet.max)],
-    [`${sheet.power} · ${cost} ${sheet.resource.toLowerCase()}`, sheet.effect],
+    ...classAbilities(sheet).map(({name, effect}) => [`${name} · ${cost} ${sheet.resource.toLowerCase()}`, effect]),
   ]) {
     const group = document.createElement('p');
     const label = document.createElement('strong');

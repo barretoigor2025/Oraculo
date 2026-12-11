@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { characterSheet, classes, cost, readSlots } from '../src/characters.js';
+import { characterSheet, classAbilities, classes, cost, readSlots } from '../src/characters.js';
 import { checkFor, roll } from '../src/rules.js';
 import { adjudicate, narrateRoll } from '../src/groq.js';
 
@@ -80,6 +80,6 @@ test('saved paladin profiles become the novice support class without losing thei
   const sheet = characterSheet(saved);
   assert.equal(sheet.className, 'Noviça');
   assert.equal(sheet.resource, 'Mana');
-  assert.equal(sheet.power, 'Alento');
+  assert.deepEqual(classAbilities(sheet).map(({name}) => name), ['Cura', 'Bênção']);
   assert.equal(cost, 2);
 });

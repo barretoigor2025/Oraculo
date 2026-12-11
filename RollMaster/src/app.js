@@ -1,5 +1,5 @@
 import { checkFor, roll } from './rules.js';
-import { characterSheet, cost } from './characters.js';
+import { characterSheet, classAbilities, cost } from './characters.js';
 import { initSetup, openSetup, setArt } from './setup.js';
 import { roomRequest } from './rooms.js';
 import { adjudicate, narrateRoll } from './groq.js';
@@ -14,6 +14,7 @@ const retry = byId('retry');
 const settings = byId('settings');
 const target = byId('speech-target');
 const usePower = byId('use-power');
+const powerChoice = byId('power-choice');
 let character;
 let energy = 0;
 let room;
@@ -161,7 +162,9 @@ function renderTargets() {
 
 function renderResource() {
   byId('resource-count').textContent = `${character.resource} ${energy}/${character.max}`;
-  byId('power-name').textContent = `${character.power} · ${cost}`;
+  const abilities = classAbilities(character);
+  byId('power-name').textContent = abilities.length > 1 ? `Usar prece · ${cost}` : `${abilities[0].name} · ${cost}`;
+  powerChoice.disabled = busy || Boolean(pending) || energy < cost;
   usePower.disabled = busy || Boolean(pending) || energy < cost;
 }
 
@@ -396,7 +399,7 @@ form.addEventListener('submit', async event => {
   if (!character) return;
   const actor = character.name;
   const recipient = mode === 'fala' ? target.value : '';
-  const power = usePower.checked && energy >= cost ? { name: character.power, effect: character.effect } : null;
+  const power = usePower.checked && energy >= cost ? classAbilities(character)[powerChoice.selectedIndex] : null;
   const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, history: history.slice(-6) };
 
   busy = true;
@@ -495,6 +498,9 @@ initSetup({
   onPlay: (profile, session) => {
     clearInterval(roomTimer);
     character = characterSheet(profile);
+    const abilities = classAbilities(character);
+    powerChoice.replaceChildren(...abilities.map(({name}) => new Option(name, name)));
+    byId('power-choice-label').hidden = abilities.length < 2;
     energy = character.max;
     room = session;
     revision = 0;
