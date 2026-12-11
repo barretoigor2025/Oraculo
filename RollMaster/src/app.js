@@ -1,4 +1,4 @@
-import { availableScenes, campaignAsset, campaignContext, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
+import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAlarm, fairAttackArt, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost } from './characters.js';
 import { initSetup, openSetup, setArt } from './setup.js';
@@ -23,6 +23,7 @@ let revision = 0;
 let roomTimer;
 const knownNpcs = new Set();
 let sceneId = startScene;
+let scarecrowsLeft = fairScarecrows;
 let npcMemory = {};
 const visited = new Set(['prologo', startScene]);
 const keyInput = byId('key');
@@ -43,7 +44,7 @@ try {
 }
 const reset = byId('reset');
 const history = [];
-const openingScene = mhoriedOpening.intro;
+const openingScene = `${mhoriedOpening.intro} ${fairAlarm}`;
 let scene = openingScene;
 let pending = null;
 let busy = false;
@@ -349,33 +350,53 @@ async function syncRoom() {
   }
 }
 
-function setCampaignScene(next, updateOpening = false) {
-  sceneId = next;
-  visited.add(next);
-  const current = scenes[next];
-  if (!updateOpening) return;
+function updateCampaignCover() {
+  const current = scenes[sceneId];
+  const fighting = sceneId === startScene && scarecrowsLeft > 0;
   byId('campaign-title').textContent = current.title;
   byId('campaign-location').textContent = `Ato ${current.act} · ${current.place}`;
-  if (current.image) byId('campaign-cover').style.setProperty('--scene-art', `url("${campaignAsset(current.image)}")`);
+  byId('campaign-objective').textContent = fighting ? `Espantalhos ativos: ${scarecrowsLeft}/${fairScarecrows}`
+    : sceneId === fairAftermath ? 'Convite de Gregoras · Castelo de Mhoried' : '';
+  const art = fighting ? fairAttackArt : current.image;
+  if (art) byId('campaign-cover').style.setProperty('--scene-art', `url("${campaignAsset(art)}")`);
   else byId('campaign-cover').style.removeProperty('--scene-art');
-  byId('campaign-intro').textContent = current.intro;
 }
 
 function enterCampaignScene(id, turn) {
-  if (sceneId === id) return;
+  if (sceneId === id) {
+    updateCampaignCover();
+    return;
+  }
+  const firstVisit = !visited.has(id);
   knownNpcs.clear();
-  setCampaignScene(id);
-  const heading = element('h2', 'scene-marker', scenes[id].title);
-  turn.append(heading);
+  sceneId = id;
+  visited.add(id);
+  updateCampaignCover();
+  const current = scenes[id];
+  const arrival = element('section', 'scene-arrival');
+  arrival.append(element('h2', 'scene-marker', current.title));
+  if (firstVisit && current.intro) arrival.append(element('p', 'scene-intro', current.intro));
+  if (id === fairAftermath && firstVisit) {
+    const { card, body } = characterCard('Gregoras Pellos', 'npc');
+    body.append(element('p', 'card-speech', quote(gregorasInvitation)));
+    knownNpcs.add('Gregoras Pellos');
+    arrival.append(card);
+  }
+  turn.append(arrival);
+  reveal(arrival);
 }
 
 function resetCampaign() {
   npcMemory = {};
   visited.clear();
   visited.add('prologo');
-  setCampaignScene(startScene, true);
+  visited.add(startScene);
+  sceneId = startScene;
+  scarecrowsLeft = fairScarecrows;
+  updateCampaignCover();
+  byId('campaign-intro').textContent = mhoriedOpening.intro;
+  byId('opening-reaction').textContent = fairAlarm;
   knownNpcs.clear();
-  knownNpcs.add('Gregoras Pellos');
 }
 
 async function readRoom(state) {
@@ -393,8 +414,9 @@ async function readRoom(state) {
     writePlayer(presentation, entry.mode, entry.intent);
     node.append(card);
     turns.append(node);
+    if (Number.isInteger(entry.scarecrowsLeft)) scarecrowsLeft = entry.scarecrowsLeft;
+    void renderResolution(node, { events: entry.events }, false);
     enterCampaignScene(entry.sceneId, node);
-    renderResolution(node, { events: entry.events }, false);
     scene = entry.scene;
     npcMemory = mergeNpcContinuity(npcMemory, entry.npcContinuity);
     if (Array.isArray(entry.visited)) for (const id of entry.visited) if (Object.hasOwn(scenes, id)) visited.add(id);
@@ -405,9 +427,11 @@ async function readRoom(state) {
 }
 
 async function remember(turn, context, result, resolution) {
-  const next = availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;
+  const encounter = fairProgress(sceneId, scarecrowsLeft, result, resolution.scarecrowsDefeated);
+  const next = encounter.resolved ? fairAftermath
+    : availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;
   const entry = { actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
-    requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, npcContinuity: resolution.npcContinuity, visited: [...new Set([...visited, next])] };
+    requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, scarecrowsLeft: encounter.remaining, npcContinuity: resolution.npcContinuity, visited: [...new Set([...visited, next])] };
   if (room) {
     const state = await roomRequest(room.server, `/rooms/${room.state.code}/turn`, { revision: context.revision, turn: entry });
     room.state = state;
@@ -416,10 +440,11 @@ async function remember(turn, context, result, resolution) {
   } else if (context.power) energy -= cost;
   scene = resolution.scene;
   npcMemory = mergeNpcContinuity(npcMemory, resolution.npcContinuity);
-  enterCampaignScene(next, turn);
+  scarecrowsLeft = encounter.remaining;
   history.push(entry);
   if (context.power) usePower.checked = false;
   await renderResolution(turn, resolution);
+  enterCampaignScene(next, turn);
   renderTargets();
   status.textContent = '';
 }
@@ -444,7 +469,7 @@ form.addEventListener('submit', async event => {
   const actor = character.name;
   const recipient = mode === 'fala' ? target.value : '';
   const power = usePower.checked && energy >= cost ? classAbilities(character)[powerChoice.selectedIndex] : null;
-  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited, npcMemory), history: history.slice(-6) };
+  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft), history: history.slice(-6) };
 
   busy = true;
   updateControls();
@@ -537,10 +562,6 @@ reset.addEventListener('click', () => {
 
 byId('campaign-prologue').textContent = prologue;
 resetCampaign();
-const opening = characterCard('Gregoras Pellos', 'npc');
-opening.body.append(element('p', 'card-speech', '“Estou aqui pela Duquesa. Comam, bebam. Ela vai querer falar com vocês antes do fim do dia.”'));
-byId('opening-reaction').append(opening.card);
-
 initSetup({
   onHome: () => showHome(true),
   onPlay: (profile, session) => {

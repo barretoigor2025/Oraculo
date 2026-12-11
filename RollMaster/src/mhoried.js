@@ -4,19 +4,38 @@ import { cast, scenes } from './mhoried-data.js';
 export const startScene = 'mhoried_market';
 export const opening = scenes[startScene];
 export const prologue = scenes.prologo.intro;
+export const fairAftermath = 'conversa_gregoras_feira';
+export const fairScarecrows = 4;
+export const fairAttackArt = 'catalogo/mhoried/cenarios/conversacao/feira_phanourios/imagem/market_ext2.png';
+export const fairAlarm = 'Um grito interrompe a música. Quatro espantalhos saltam dos enfeites da feira e avançam entre as barracas, com lâminas improvisadas em mãos de madeira. A multidão abre caminho em pânico.';
+export const gregorasInvitation = 'Gregoras Pellos, a serviço da Duquesa Catherine. Ela viu o que fizeram aqui e quer falar com vocês em particular. Se aceitarem, posso levá-los ao castelo.';
+
 
 export function availableScenes(id, visited) {
+  if (id === startScene && !visited.has(fairAftermath)) return [];
   return scenes[id].routes.filter(next => scenes[next].requires.every(required => visited.has(required)));
 }
 
-export function campaignContext(id, visited, memory = {}) {
+export function fairProgress(id, remaining, result, defeated) {
+  const count = id === startScene && result?.success === true && Number.isInteger(defeated)
+    ? Math.max(0, Math.min(remaining, defeated)) : 0;
+  return { remaining: remaining - count, resolved: remaining > 0 && count === remaining };
+}
+
+export function campaignContext(id, visited, memory = {}, remaining = fairScarecrows) {
   const scene = scenes[id];
   return {
     title: 'Beast of Black Keep',
     setting: prologue,
     themes,
+    ...(id === startScene && remaining > 0 ? { fairEncounter: {
+      remaining,
+      instruction: 'O confronto já começou. Gregoras está observando a feira e ainda não fala nem convida ninguém. Espantalhos incapacitados por uma jogada de combate bem-sucedida contam em scarecrowsDefeated. Informe apenas quantos esta ação neutralizou. Defesa, investigação, diálogo, falha e ações sem teste não reduzem o contador. Descreva a consequência de neutralizar cada um. O jogo conduz a cena de convite assim que o último cair.',
+    } } : {}),
+    ...(id === fairAftermath ? { invitation: 'Gregoras já convidou o grupo. Se o jogador aceitar ou disser para seguirem, conclua a caminhada e use nextScene castelo_mhoried. Se recusar ou quiser tratar de outra coisa antes, mantenha a cena.' } : {}),
     current: { id, title: scene.title, act: scene.act, intro: scene.intro, notes: scene.notes, direction: sceneDirections[id] || '' },
     cast: scene.npcs.flatMap(npc => {
+      if (id === startScene && remaining > 0 && ['npc_gregoras_pellos', 'npc_catherine_laskaris'].includes(npc)) return [];
       const item = cast[npc];
       return item ? [{ id: npc, name: item.name, personality: item.personality, voice: item.voice, knowledge: item.knowledge, direction: npcDirections[npc], continuity: memory[npc] || '' }] : [];
     }),

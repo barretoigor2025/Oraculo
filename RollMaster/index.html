@@ -85,13 +85,16 @@
   </main>
   <main id="feed" hidden aria-label="Cena e conversa" tabindex="0">
     <div class="story">
-      <section class="opening">
+      <div class="campaign-cover-wrap">
         <div class="scene-cover" id="campaign-cover">
           <p class="location" id="campaign-location"></p>
           <h1 id="campaign-title"></h1>
+          <p id="campaign-objective"></p>
         </div>
+      </div>
+      <section class="opening">
         <p class="scene-intro" id="campaign-intro"></p>
-        <div id="opening-reaction"></div>
+        <p id="opening-reaction" class="narration"></p>
       </section>
       <div id="turns" role="log" aria-label="Jogadas e respostas" aria-live="polite"></div>
     </div>

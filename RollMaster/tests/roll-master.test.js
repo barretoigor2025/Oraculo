@@ -85,11 +85,16 @@ test('saved paladin profiles become the novice support class without losing thei
 });
 
 test('Mhoried starts at the fair and protects later campaign routes', async () => {
-  const { opening, startScene, scenes, availableScenes, campaignContext } = await import('../src/mhoried.js');
+  const { opening, startScene, scenes, availableScenes, campaignContext, fairAftermath, fairProgress } = await import('../src/mhoried.js');
   const visited = new Set(['prologo', startScene]);
   assert.match(opening.title, /St\. Phanourios/);
-  assert.ok(campaignContext(startScene, visited).cast.some(npc => /Pellos/.test(npc.name)));
-  assert.ok(availableScenes(startScene, visited).includes('castelo_mhoried'));
+  assert.ok(!campaignContext(startScene, visited).cast.some(npc => /Pellos/.test(npc.name)));
+  assert.deepEqual(availableScenes(startScene, visited), []);
+  assert.deepEqual(fairProgress(startScene, 4, { success: false }, 4), { remaining: 4, resolved: false });
+  assert.deepEqual(fairProgress(startScene, 4, { success: true }, 1), { remaining: 3, resolved: false });
+  assert.deepEqual(fairProgress(startScene, 1, { success: true }, 2), { remaining: 0, resolved: true });
+  visited.add(fairAftermath);
+  assert.ok(availableScenes(fairAftermath, visited).includes('castelo_mhoried'));
   assert.ok(!availableScenes(startScene, visited).includes('torre_limm'));
   assert.ok(!availableScenes('choupana_mutter', visited).includes('gloamreach'));
   visited.add('kobold_town');
@@ -106,7 +111,7 @@ test('Mhoried keeps canonical NPC knowledge and continuity separate across visit
   ]);
   const context = campaignContext(startScene, visited, memory);
   assert.match(context.current.direction, /Hobbleboot Sam/);
-  const gregoras = context.cast.find(npc => npc.id === 'npc_gregoras_pellos');
+  const gregoras = campaignContext('conversa_gregoras_feira', visited, memory, 0).cast.find(npc => npc.id === 'npc_gregoras_pellos');
   assert.match(gregoras.continuity, /apresentar o grupo/);
   assert.ok(gregoras.knowledge && gregoras.voice && gregoras.direction);
   assert.equal(Object.hasOwn(memory, 'inventado'), false);
