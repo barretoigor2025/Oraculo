@@ -10,12 +10,14 @@ export const skills = {
   vigor: 'Vigor',
 };
 
-export function checkFor(characterId, { skill, dc, stakes }) {
+export function checkFor(characterId, { skill, dc, stakes, difficulties }) {
   if (!Object.hasOwn(characters, characterId) || !Object.hasOwn(skills, skill)
-      || !Number.isInteger(dc) || dc < 5 || dc > 25 || typeof stakes !== 'string' || !stakes.trim()) {
+      || !Number.isInteger(dc) || dc < 5 || dc > 25 || typeof stakes !== 'string' || !stakes.trim()
+      || !Array.isArray(difficulties) || !difficulties.length || difficulties.some(item => typeof item !== 'string' || !item.trim())) {
     throw new Error('A Groq retornou um teste inválido.');
   }
-  return { skill, label: skills[skill], dc, bonus: characters[characterId].modifiers[skill], stakes: stakes.trim().slice(0, 400) };
+  return { skill, label: skills[skill], dc, bonus: characters[characterId].modifiers[skill], stakes: stakes.trim().slice(0, 400),
+    difficulties: difficulties.slice(0, 3).map(item => item.trim().slice(0, 180)) };
 }
 
 export function roll(check, random = Math.random) {

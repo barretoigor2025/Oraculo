@@ -39,30 +39,55 @@ function updateMode() {
 
 function requestRoll(check, turn) {
   const panel = element('section', 'roll-panel');
-  const title = element('h2', '', check.label);
-  const meta = element('p', 'roll-meta', `Ficha +${check.bonus} · CD ${check.dc}`);
-  const button = element('button', 'die-button');
-  button.type = 'button';
-  button.setAttribute('aria-label', 'Rolar d20');
-  const die = element('span', 'die', 'd20');
-  die.setAttribute('aria-hidden', 'true');
-  button.append(die);
-  const resultText = element('p', 'roll-result', 'Toque no dado para rolar');
-  resultText.setAttribute('aria-live', 'polite');
-  panel.append(title, meta, element('p', 'roll-meta', check.stakes), button, resultText);
+  const title = element('h2', '', 'Esta ação exige um d20');
+  const details = element('p', 'roll-meta', check.stakes);
+  const factors = element('ul', 'roll-factors');
+  for (const difficulty of check.difficulties) factors.append(element('li', '', difficulty));
+  const prompt = element('p', 'roll-question', 'Quer tentar mesmo assim?');
+  const choices = element('div', 'roll-choices');
+  const confirm = element('button', 'roll-confirm', 'Confirmar e rolar');
+  const cancel = element('button', 'roll-cancel', 'Voltar');
+  confirm.type = cancel.type = 'button';
+  choices.append(confirm, cancel);
+  panel.append(title, details, factors, prompt, choices);
   turn.append(panel);
   reveal(panel);
-  button.focus({ preventScroll: true });
+  confirm.focus({ preventScroll: true });
 
   return new Promise(resolve => {
-    button.addEventListener('click', () => {
+    cancel.addEventListener('click', () => resolve(null), { once: true });
+    confirm.addEventListener('click', async () => {
       const result = roll(check);
-      button.disabled = true;
-      die.textContent = result.die;
-      die.classList.add('rolling');
+      const stage = element('div', 'dice-stage');
+      const die = element('span', 'die');
+      const face = element('span', 'die-face');
+      const resultText = element('p', 'roll-result', 'Rolando…');
+      resultText.setAttribute('role', 'status');
+      die.setAttribute('aria-hidden', 'true');
+      die.append(face);
+      stage.append(die);
+      title.textContent = check.label;
+      panel.replaceChildren(title, stage, resultText);
+      reveal(panel);
+
+      const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!reduced && die.animate) {
+        const tumble = die.animate([
+          { transform: 'translate(-42px,-140px) rotate(-460deg) scale(.66)', opacity: 0, offset: 0 },
+          { transform: 'translate(-12px,21px) rotate(-150deg) scale(1.06)', opacity: 1, offset: .46 },
+          { transform: 'translate(13px,-24px) rotate(-67deg)', offset: .65 },
+          { transform: 'translate(-5px,7px) rotate(-14deg)', offset: .82 },
+          { transform: 'none', offset: 1 },
+        ], { duration: 1230, easing: 'ease-out' });
+        await tumble.finished.catch(() => {});
+      }
+
+      face.textContent = result.die;
       panel.dataset.result = result.success ? 'success' : 'failure';
       const label = result.success ? 'Sucesso' : 'Falha';
-      resultText.textContent = `${result.die} + ${check.bonus} = ${result.total} · ${label}`;
+      const equation = `${result.die} + ${check.bonus} = ${result.total} · CD ${check.dc}`;
+      resultText.replaceChildren(element('strong', '', label), element('span', '', equation));
+      if (!reduced && die.animate) await new Promise(done => setTimeout(done, 480));
       resolve(result);
     }, { once: true });
   });
@@ -93,7 +118,7 @@ function typeText(node, value) {
   const visual = element('span', 'typing');
   visual.setAttribute('aria-hidden', 'true');
   node.append(element('span', 'sr-only', value), visual);
-  const duration = Math.min(1450, Math.max(130, chars.length * 6));
+  const duration = Math.min(4400, Math.max(340, chars.length * 16));
   return new Promise(resolve => {
     let started;
     const frame = time => {
@@ -112,23 +137,23 @@ function typeText(node, value) {
   });
 }
 
-async function renderResolution(turn, { narration, reactions }) {
-  for (const { speaker, action, line } of reactions) {
-    const { card, body } = characterCard(speaker, 'npc');
-    const paragraph = element('p', 'reaction-text');
-    body.append(paragraph);
-    turn.append(card);
-    reveal(card);
-    const value = [action, line && `“${line}”`].filter(Boolean).join('\n');
-    await typeText(paragraph, value);
-  }
-  if (narration) {
-    const section = element('div', 'narration');
-    const paragraph = element('p');
-    section.append(element('strong', 'narrator-label', 'Narrador'), paragraph);
-    turn.append(section);
-    reveal(section);
-    await typeText(paragraph, narration);
+async function renderResolution(turn, { events }) {
+  for (const { kind, speaker, action, line } of events) {
+    if (kind === 'npc') {
+      const { card, body } = characterCard(speaker, 'npc');
+      const paragraph = element('p', 'reaction-text');
+      body.append(paragraph);
+      turn.append(card);
+      reveal(card);
+      await typeText(paragraph, [action, line && `“${line}”`].filter(Boolean).join('\n'));
+    } else {
+      const section = element('div', 'narration');
+      const paragraph = element('p');
+      section.append(element('strong', 'narrator-label', 'Narrador'), paragraph);
+      turn.append(section);
+      reveal(section);
+      await typeText(paragraph, action);
+    }
   }
 }
 
@@ -169,7 +194,7 @@ function needKey() {
 
 async function remember(turn, context, result, resolution) {
   scene = resolution.scene;
-  history.push({ actor: context.actor, mode: context.mode, intent: context.intent, result, narration: resolution.narration, reactions: resolution.reactions });
+  history.push({ actor: context.actor, mode: context.mode, intent: context.intent, result, events: resolution.events });
   await renderResolution(turn, resolution);
   status.textContent = '';
 }
@@ -213,15 +238,19 @@ form.addEventListener('submit', async event => {
   try {
     const decision = await adjudicate(key, context);
     const check = decision.check ? checkFor(characterId, decision.check) : null;
-    input.value = '';
-
     if (check) {
-      status.textContent = 'Toque no d20 para resolver o teste.';
+      status.textContent = '';
       const result = await requestRoll(check, turn);
+      if (!result) {
+        turn.remove();
+        return;
+      }
+      input.value = '';
       badge.textContent = label + (result.success ? ' · Sucesso' : ' · Falha');
       pending = { turn, context, result };
       await finishRoll(key);
     } else {
+      input.value = '';
       badge.textContent = label + ' · Sem rolagem';
       await remember(turn, context, null, decision.resolution);
     }
