@@ -117,3 +117,19 @@ test('Mhoried keeps canonical NPC knowledge and continuity separate across visit
   assert.equal(Object.hasOwn(memory, 'inventado'), false);
   assert.equal(mergeNpcContinuity(memory, []).npc_gregoras_pellos, gregoras.continuity);
 });
+
+test('combat applies damage to the right participant and caps it at remaining life', async () => {
+  const { combatResult } = await import('../src/combat.js');
+  const { fairFormation } = await import('../src/mhoried.js');
+  const opponent = fairFormation[0];
+  const roster = new Map([[opponent.name, { life: 3, maximum: 8 }]]);
+  const hit = combatResult(opponent, { success: true }, 12, 12, roster);
+  assert.equal(hit.damage, 3);
+  assert.equal(hit.enemyLife, 0);
+  assert.equal(hit.playerLife, 12);
+  const incoming = { ...opponent, incoming: true };
+  assert.equal(combatResult(incoming, { success: true }, 12, 12, roster).damage, 0);
+  const failedDodge = combatResult(incoming, { success: false }, 2, 12, roster);
+  assert.equal(failedDodge.playerLife, 0);
+  assert.equal(failedDodge.enemyLife, 3);
+});

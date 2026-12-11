@@ -5,9 +5,16 @@ export const startScene = 'mhoried_market';
 export const opening = scenes[startScene];
 export const prologue = scenes.prologo.intro;
 export const fairAftermath = 'conversa_gregoras_feira';
-export const fairScarecrows = 4;
+export const fairFormation = [
+  { name: 'Espantalho do tablado', position: 'à frente, no degrau do tablado, fechando a rua principal', height: 203 },
+  { name: 'Espantalho das maçãs', position: 'à esquerda, entre caixas derrubadas e a banca de maçãs', height: 177 },
+  { name: 'Espantalho das tendas', position: 'à direita, passando por baixo da lona dos tecelões', height: 189 },
+  { name: 'Espantalho do poço', position: 'atrás dos outros, perto do poço, de olho na passagem para a rua lateral', height: 212 },
+];
+
+export const fairScarecrows = fairFormation.length;
 export const fairAttackArt = 'catalogo/mhoried/cenarios/conversacao/feira_phanourios/imagem/market_ext2.png';
-export const fairAlarm = 'Um grito interrompe a música. Quatro espantalhos saltam dos enfeites da feira e avançam entre as barracas, com lâminas improvisadas em mãos de madeira. A multidão abre caminho em pânico.';
+export const fairAlarm = 'O violeiro corta o acorde no meio. No tablado, um espantalho arranca a foice de uma decoração e desce o degrau, fechando a rua principal. À esquerda, outro espreita entre caixotes de maçãs, com uma faca de poda na mão. À direita, um terceiro se abaixa sob a lona dos tecelões e procura espaço para contornar o grupo. O quarto, mais alto, fica junto ao poço com um gancho de ferro, de olho na rua lateral. Os três da frente formam um arco aberto; o do poço guarda a passagem. As pessoas fogem por trás das barracas, deixando corredores estreitos entre lonas e caixas tombadas.';
 export const gregorasInvitation = 'Gregoras Pellos, a serviço da Duquesa Catherine. Ela viu o que fizeram aqui e quer falar com vocês em particular. Se aceitarem, posso levá-los ao castelo.';
 
 
@@ -30,6 +37,7 @@ export function campaignContext(id, visited, memory = {}, remaining = fairScarec
     themes,
     ...(id === startScene && remaining > 0 ? { fairEncounter: {
       remaining,
+      formation: fairFormation,
       instruction: 'O confronto já começou. Gregoras está observando a feira e ainda não fala nem convida ninguém. Espantalhos incapacitados por uma jogada de combate bem-sucedida contam em scarecrowsDefeated. Informe apenas quantos esta ação neutralizou. Defesa, investigação, diálogo, falha e ações sem teste não reduzem o contador. Descreva a consequência de neutralizar cada um. O jogo conduz a cena de convite assim que o último cair.',
     } } : {}),
     ...(id === fairAftermath ? { invitation: 'Gregoras já convidou o grupo. Se o jogador aceitar ou disser para seguirem, conclua a caminhada e use nextScene castelo_mhoried. Se recusar ou quiser tratar de outra coisa antes, mantenha a cena.' } : {}),

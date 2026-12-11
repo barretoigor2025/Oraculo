@@ -1,4 +1,5 @@
-import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAlarm, fairAttackArt, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
+import { combatResult, combatStage, showImpact } from './combat.js';
+import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAlarm, fairAttackArt, fairFormation, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost } from './characters.js';
 import { initSetup, openSetup, setArt } from './setup.js';
@@ -22,6 +23,29 @@ let room;
 let revision = 0;
 let roomTimer;
 const knownNpcs = new Set();
+const combatants = new Map();
+const injuries = new Map();
+const maxHealth = () => 12 + 2 * character.modifiers.vigor;
+const currentHealth = () => injuries.get(character.name) ?? maxHealth();
+
+function recordCombat(actor, combat) {
+  if (!combat) return;
+  combatants.set(combat.name, { name: combat.name, maximum: combat.maximum, life: combat.enemyLife });
+  injuries.set(actor, combat.playerLife);
+}
+
+function encounterOpponent(data) {
+  if (!data || typeof data.name !== 'string' || !data.name.trim() || typeof data.incoming !== 'boolean') return null;
+  const formation = sceneId === startScene && scarecrowsLeft > 0 ? fairFormation : [];
+  const name = data.name.trim().slice(0, 80);
+  const canonical = formation.find(item => item.name.toLowerCase() === name.toLowerCase());
+  const opponent = { name, height: Number.isInteger(data.height) ? Math.max(40, Math.min(480, data.height)) : 180,
+    incoming: data.incoming, beast: data.beast === true, fair: Boolean(canonical) };
+  if (canonical) Object.assign(opponent, canonical);
+  if (typeof data.position === 'string' && data.position.trim()) opponent.position = data.position.trim().slice(0, 200);
+  if (combatants.get(opponent.name)?.life === 0 || !currentHealth()) return null;
+  return opponent;
+}
 let sceneId = startScene;
 let scarecrowsLeft = fairScarecrows;
 let npcMemory = {};
@@ -66,7 +90,7 @@ function updateMode() {
   input.placeholder = speaking ? 'O que seu personagem diz?' : 'O que seu personagem faz?';
 }
 
-function requestRoll(check, turn) {
+function requestRoll(check, turn, opponent) {
   const panel = element('section', 'roll-panel');
   const title = element('h2', '', 'Esta ação exige um d20');
   const details = element('p', 'roll-meta', check.stakes);
@@ -78,7 +102,9 @@ function requestRoll(check, turn) {
   const cancel = element('button', 'roll-cancel', 'Voltar');
   confirm.type = cancel.type = 'button';
   choices.append(confirm, cancel);
-  panel.append(title, details, factors, prompt, choices);
+  panel.append(title, details);
+  if (opponent?.position) panel.append(element('p', 'roll-meta', `${opponent.name} · ${opponent.position}`));
+  panel.append(factors, prompt, choices);
   turn.append(panel);
   reveal(panel);
   confirm.focus({ preventScroll: true });
@@ -96,7 +122,14 @@ function requestRoll(check, turn) {
       die.append(face);
       stage.append(die);
       title.textContent = check.label;
-      panel.replaceChildren(title, stage, resultText);
+      const view = opponent && combatStage(character, opponent, currentHealth(), maxHealth(),
+        combatants.get(opponent.name)?.life ?? 8, combatants.get(opponent.name)?.maximum ?? 8, energy, element);
+      if (view) {
+        view.center.append(stage, resultText);
+        const position = element('p', 'roll-meta', opponent.position || opponent.name);
+        panel.replaceChildren(title, position, view.stage);
+        await new Promise(done => setTimeout(done, die.animate ? 520 : 0));
+      } else panel.replaceChildren(title, stage, resultText);
       reveal(panel);
 
       const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -116,7 +149,11 @@ function requestRoll(check, turn) {
       const label = result.success ? 'Sucesso' : 'Falha';
       const equation = `${result.die} + ${check.bonus} = ${result.total} · CD ${check.dc}`;
       resultText.replaceChildren(element('strong', '', label), element('span', '', equation));
-      if (!reduced && die.animate) await new Promise(done => setTimeout(done, 480));
+      if (view) {
+        result.combat = combatResult(opponent, result, currentHealth(), maxHealth(), combatants);
+        await showImpact(view, result.combat, element);
+        if (!result.combat.damage && !reduced && die.animate) await new Promise(done => setTimeout(done, 480));
+      } else if (!reduced && die.animate) await new Promise(done => setTimeout(done, 480));
       resolve(result);
     }, { once: true });
   });
@@ -388,6 +425,8 @@ function enterCampaignScene(id, turn) {
 
 function resetCampaign() {
   npcMemory = {};
+  combatants.clear();
+  injuries.clear();
   visited.clear();
   visited.add('prologo');
   visited.add(startScene);
@@ -408,6 +447,7 @@ async function readRoom(state) {
     if (!Object.hasOwn(scenes, entry.sceneId)) continue;
     const node = element('article', 'turn');
     const result = entry.result;
+    recordCombat(entry.actor, result?.combat);
     const badge = result ? `${result.die} + ${result.bonus} = ${result.total} · ${result.success ? 'Sucesso' : 'Falha'}` : '';
     const presentation = characterCard(entry.actor, 'player', badge, entry.recipient);
     const { card } = presentation;
@@ -427,7 +467,9 @@ async function readRoom(state) {
 }
 
 async function remember(turn, context, result, resolution) {
-  const encounter = fairProgress(sceneId, scarecrowsLeft, result, resolution.scarecrowsDefeated);
+  const clash = result?.combat;
+  const defeated = clash ? Number(clash.fair && clash.before > 0 && clash.enemyLife === 0) : resolution.scarecrowsDefeated;
+  const encounter = fairProgress(sceneId, scarecrowsLeft, result, defeated);
   const next = encounter.resolved ? fairAftermath
     : availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;
   const entry = { actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
@@ -438,6 +480,7 @@ async function remember(turn, context, result, resolution) {
     revision = state.turns.find(item => item.requestId === context.requestId)?.id ?? state.revision;
     energy = state.energy ?? energy;
   } else if (context.power) energy -= cost;
+  recordCombat(context.actor, clash);
   scene = resolution.scene;
   npcMemory = mergeNpcContinuity(npcMemory, resolution.npcContinuity);
   scarecrowsLeft = encounter.remaining;
@@ -469,7 +512,7 @@ form.addEventListener('submit', async event => {
   const actor = character.name;
   const recipient = mode === 'fala' ? target.value : '';
   const power = usePower.checked && energy >= cost ? classAbilities(character)[powerChoice.selectedIndex] : null;
-  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft), history: history.slice(-6) };
+  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft), combatants: [...combatants.values()], playerLife: currentHealth(), history: history.slice(-6) };
 
   busy = true;
   updateControls();
@@ -488,7 +531,7 @@ form.addEventListener('submit', async event => {
     const check = decision.check ? checkFor(character, decision.check) : null;
     if (check) {
       status.textContent = '';
-      const result = await requestRoll(check, turn);
+      const result = await requestRoll(check, turn, encounterOpponent(decision.check.combat));
       if (!result) {
         turn.remove();
         return;
