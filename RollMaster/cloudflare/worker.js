@@ -56,9 +56,9 @@ export class Room extends DurableObject {
       if (request.method === 'POST' && (operation === 'create' || operation === 'join')) {
         if (!validProfile(payload?.profile)) return fail('Ficha inválida.');
         const existing = game.players.find(player => player.token === token);
-        const { name, classId, gender, age } = payload.profile;
-        const profile = { name, classId, gender, age };
-        if (existing && JSON.stringify(existing.profile) !== JSON.stringify(profile)) {
+        const { name, classId, gender } = payload.profile;
+        const profile = { name, classId, gender };
+        if (existing && ['name', 'classId', 'gender'].some(field => existing.profile[field] !== profile[field])) {
           return fail('Use a ficha com que você entrou nesta sala.', 409);
         }
         if (!existing) {

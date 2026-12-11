@@ -136,14 +136,17 @@ function characterCard(speaker, kind, badgeText = '', recipient = '') {
   const badge = element('span', 'badge', badgeText);
   const name = element('strong', '', speaker);
   if (recipient) name.append(element('small', 'recipient-name', ` → ${recipient}`));
-  header.append(name, badge);
+  const gesture = element('span', 'card-gesture');
+  const lead = element('div', 'card-lead');
+  lead.append(name, gesture);
+  header.append(lead, badge);
   body.append(header);
   card.append(avatar(speaker), body);
   if (recipient) {
     card.classList.add('addressed');
     card.append(avatar(recipient, true));
   }
-  return { card, body, badge };
+  return { card, body, badge, gesture };
 }
 
 function renderTargets() {
@@ -190,18 +193,50 @@ function typeText(node, value) {
   });
 }
 
+function writePlayer(card, mode, intent) {
+  if (mode === 'fala') {
+    card.body.append(element('p', 'card-speech', quote(intent)));
+    return;
+  }
+  const fragments = intent.split(/“([^”]+)”|"([^"]+)"/u);
+  card.gesture.textContent = fragments.filter((part, index) => index % 3 === 0 && part?.trim()).join(' ').trim();
+  for (let index = 1; index < fragments.length; index += 3) {
+    card.body.append(element('p', 'card-speech', quote(fragments[index] || fragments[index + 1])));
+  }
+}
+
+function quote(value) {
+  return `“${value.trim().replace(/^[“"«]|[”"»]$/gu, '').trim()}”`;
+}
+
+function npcGesture(speaker, action) {
+  const trimmed = action.trim();
+  const prefix = trimmed.slice(0, speaker.length);
+  const rest = trimmed.slice(speaker.length);
+  const phrase = prefix.toLocaleLowerCase('pt-BR') === speaker.toLocaleLowerCase('pt-BR') && /^\s/.test(rest)
+    ? rest.trimStart() : trimmed;
+  return phrase.charAt(0).toLocaleLowerCase('pt-BR') + phrase.slice(1);
+}
+
 async function renderResolution(turn, { events }, animate = true) {
   for (const { kind, speaker, recipient, action, line } of events) {
     if (kind === 'npc') {
       knownNpcs.add(speaker);
-      const { card, body } = characterCard(speaker, 'npc', '', line ? recipient : '');
-      const paragraph = element('p', 'reaction-text');
-      body.append(paragraph);
+      const { card, body, gesture } = characterCard(speaker, 'npc', '', line ? recipient : '');
       turn.append(card);
       reveal(card);
-      const value = [action, line && `“${line}”`].filter(Boolean).join('\n');
-      if (animate) await typeText(paragraph, value);
-      else paragraph.textContent = value;
+      if (action) {
+        const value = npcGesture(speaker, action);
+        if (animate) await typeText(gesture, value);
+        else gesture.textContent = value;
+      }
+      if (line) {
+        const speech = element('p', 'card-speech');
+        body.append(speech);
+        if (animate) await typeText(speech, quote(line));
+        else speech.textContent = quote(line);
+      }
+
     } else {
       const section = element('div', 'narration');
       const paragraph = element('p');
@@ -312,8 +347,9 @@ async function readRoom(state) {
     const node = element('article', 'turn');
     const result = entry.result;
     const badge = result ? `${result.die} + ${result.bonus} = ${result.total} · ${result.success ? 'Sucesso' : 'Falha'}` : '';
-    const { card, body } = characterCard(entry.actor, 'player', badge, entry.recipient);
-    body.append(element('p', '', entry.mode === 'fala' ? `“${entry.intent}”` : entry.intent));
+    const presentation = characterCard(entry.actor, 'player', badge, entry.recipient);
+    const { card } = presentation;
+    writePlayer(presentation, entry.mode, entry.intent);
     node.append(card);
     turns.append(node);
     renderResolution(node, { events: entry.events }, false);
@@ -368,8 +404,9 @@ form.addEventListener('submit', async event => {
   status.textContent = 'A Groq está interpretando a jogada…';
   const turn = element('article', 'turn');
   const label = mode === 'fala' ? 'Fala' : 'Ação';
-  const { card, body, badge } = characterCard(actor, 'player', label, recipient);
-  body.append(element('p', '', mode === 'fala' ? `“${intent}”` : intent));
+  const presentation = characterCard(actor, 'player', label, recipient);
+  const { card, badge } = presentation;
+  writePlayer(presentation, mode, intent);
   turn.append(card);
   turns.append(turn);
   reveal(card);
@@ -450,7 +487,7 @@ reset.addEventListener('click', () => {
 });
 
 const opening = characterCard('Nara', 'npc');
-opening.body.append(element('p', '', '“Se a luz ficar acesa, o outro lado vai saber que ainda estamos aqui.”'));
+opening.body.append(element('p', 'card-speech', '“Se a luz ficar acesa, o outro lado vai saber que ainda estamos aqui.”'));
 byId('opening-reaction').append(opening.card);
 
 initSetup({

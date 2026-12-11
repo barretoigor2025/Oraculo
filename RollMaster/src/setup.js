@@ -27,7 +27,10 @@ function button(label, handler) {
 export function setArt(node, profile) {
   node.dataset.class = profile.classId;
   node.dataset.gender = profile.gender;
-  node.dataset.age = profile.age;
+  if (node.classList.contains('full-art')) {
+    const art = new URL(`../assets/adultos/${profile.classId}-${profile.gender}.webp`, import.meta.url);
+    node.style.setProperty('--character-art', `url("${art.href}")`);
+  }
 }
 
 function renderSlots() {
@@ -55,7 +58,7 @@ function renderSlots() {
 
 function readForm() {
   const form = byId('profile-form').elements;
-  return { name: form.profileName.value.trim(), classId: form.classId.value, gender: form.gender.value, age: form.age.value };
+  return { name: form.profileName.value.trim(), classId: form.classId.value, gender: form.gender.value, age: 'adulto' };
 }
 
 function preview() {
@@ -65,6 +68,7 @@ function preview() {
   const stats = byId('sheet-stats');
   stats.replaceChildren();
   for (const line of [
+    ['Altura', `${sheet.height} cm`],
     ['Atributos', `Vigor +${sheet.modifiers.vigor} · Agilidade +${sheet.modifiers.agilidade} · Investigação +${sheet.modifiers.investigar} · Influência +${sheet.modifiers.influencia}`],
     [sheet.resource, String(sheet.max)],
     [`${sheet.power} · ${cost} ${sheet.resource.toLowerCase()}`, sheet.effect],
@@ -79,12 +83,11 @@ function preview() {
 
 function edit(index) {
   editing = index;
-  const profile = slots[index] || { name: '', classId: 'guerreiro', gender: 'homem', age: 'jovem' };
+  const profile = slots[index] || { name: '', classId: 'guerreiro', gender: 'homem', age: 'adulto' };
   const form = byId('profile-form').elements;
   form.profileName.value = profile.name;
   form.classId.value = profile.classId;
   form.gender.value = profile.gender;
-  form.age.value = profile.age;
   preview();
   show('editor');
 }
