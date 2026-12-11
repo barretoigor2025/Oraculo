@@ -29,7 +29,7 @@ export function setArt(node, profile) {
   node.dataset.gender = profile.gender;
   if (node.classList.contains('full-art')) {
     const art = new URL(`../assets/adultos/${profile.classId}-${profile.gender}.webp`, import.meta.url);
-    node.style.setProperty('--character-art', `url("${art.href}")`);
+    node.src = art.href;
   }
 }
 
