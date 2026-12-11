@@ -1,130 +1,182 @@
-import { actions, characters, resolve } from './rules.js';
+import { characters, skills, checkFor, classifyLocally, roll } from './rules.js';
 import { interpret, react } from './groq.js';
 
 const byId = id => document.getElementById(id);
-const form = byId('action-form');
-const character = byId('character');
-const actionMenu = byId('action');
-const dice = byId('dice');
-const outcome = byId('outcome');
-const reply = byId('reply');
-const history = byId('history');
+const form = byId('composer');
+const input = byId('intent');
 const status = byId('status');
+const feed = byId('feed');
+const turns = byId('turns');
+const suggestions = byId('suggestions');
+const settings = byId('settings');
+const character = byId('character');
 const keyInput = byId('key');
-const initialState = { access: false, latch: false, open: false };
-let state = initialState;
-let historyCount = 0;
+const reset = byId('reset');
+const history = [];
+const examples = [
+  { skill: 'investigar', mode: 'acao', text: 'Examino as ripas para descobrir de onde vem a corrente de ar.' },
+  { skill: 'agilidade', mode: 'acao', text: 'Tento acender a lanterna no intervalo entre duas rajadas.' },
+  { skill: null, mode: 'fala', text: 'Nara, quem está esperando o sinal do outro lado?' },
+];
+let selectedExample;
+let busy = false;
 
-for (const [id, action] of Object.entries(actions)) actionMenu.add(new Option(action.label, id));
-
-function renderSheet() {
-  const { modifiers } = characters[character.value];
-  byId('sheet').textContent = `Negociar +${modifiers.negociar} · Examinar +${modifiers.observar} · Abrir +${modifiers.agir}`;
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value) node.textContent = value;
+  return node;
 }
 
-function renderScene() {
-  byId('scene-state').textContent = [
-    state.open ? 'Caixa aberta' : 'Caixa fechada',
-    state.access ? 'Acesso liberado' : 'Sem autorização',
-    state.latch ? 'Trava descoberta' : 'Trava desconhecida',
-  ].join(' · ');
+function reveal(node) {
+  node.scrollIntoView?.({ block: 'nearest' });
 }
 
-function lock(locked) {
-  for (const element of form.elements) element.disabled = locked;
-  keyInput.disabled = locked;
+function updateMode() {
+  input.placeholder = form.elements.mode.value === 'fala' ? 'O que seu personagem diz?' : 'O que seu personagem faz?';
 }
 
-function renderRoll(result, title) {
-  dice.textContent = result.die ?? '—';
-  dice.classList.remove('rolling');
-  if (result.die) {
-    void dice.offsetWidth;
-    dice.classList.add('rolling');
+function renderSuggestions() {
+  suggestions.replaceChildren();
+  for (const example of examples) {
+    const button = element('button', 'suggestion');
+    button.type = 'button';
+    button.append(element('strong', '', example.skill ? skills[example.skill].label : 'Fala'), element('span', '', example.text));
+    button.addEventListener('click', () => {
+      form.elements.mode.value = example.mode;
+      input.value = example.text;
+      selectedExample = example;
+      updateMode();
+      input.focus();
+    });
+    suggestions.append(button);
   }
-  const heading = document.createElement('h3');
-  heading.textContent = title;
-  const calculation = document.createElement('p');
-  if (result.die) {
-    const extra = result.circumstance ? ` + ${result.circumstance} (circunstância)` : '';
-    calculation.textContent = `${result.success ? 'Sucesso' : 'Falha'} · ${result.die} (d20) + ${result.bonus} (ficha)${extra} = ${result.total} · Dificuldade ${result.target}`;
-  } else {
-    calculation.textContent = 'Sem rolagem';
-  }
-  const effect = document.createElement('p');
-  effect.textContent = result.effect;
-  outcome.replaceChildren(heading, calculation, effect);
-  return calculation.textContent;
 }
 
+function requestRoll(check, turn) {
+  const panel = element('section', 'roll-panel');
+  const title = element('h2', '', check.label);
+  const meta = element('p', 'roll-meta', `Ficha +${check.bonus} · CD ${check.dc}`);
+  const button = element('button', 'die-button');
+  button.type = 'button';
+  button.setAttribute('aria-label', 'Rolar d20');
+  const die = element('span', 'die', 'd20');
+  die.setAttribute('aria-hidden', 'true');
+  button.append(die);
+  const resultText = element('p', 'roll-result', 'Toque no dado para rolar');
+  resultText.setAttribute('aria-live', 'polite');
+  panel.append(title, meta, button, resultText);
+  turn.append(panel);
+  reveal(panel);
+  button.focus({ preventScroll: true });
+
+  return new Promise(resolve => {
+    button.addEventListener('click', () => {
+      const result = roll(check);
+      button.disabled = true;
+      die.textContent = result.die;
+      die.classList.add('rolling');
+      panel.dataset.result = result.success ? 'success' : 'failure';
+      const label = result.success ? 'Sucesso' : 'Falha';
+      resultText.textContent = `${result.die} + ${check.bonus} = ${result.total} · ${label}`;
+      resolve(result);
+    }, { once: true });
+  });
+}
+
+function renderNarration(turn, { narration, reply }) {
+  const scene = element('div', 'narration');
+  for (const paragraph of narration.split(/\n+/)) {
+    if (paragraph.trim()) scene.append(element('p', '', paragraph.trim()));
+  }
+  if (reply) {
+    const dialogue = element('blockquote');
+    dialogue.append(element('strong', '', 'Nara'), element('p', '', `“${reply}”`));
+    scene.append(dialogue);
+  }
+  turn.append(scene);
+  reveal(scene);
+}
+
+function lock(value) {
+  busy = value;
+  for (const control of form.elements) control.disabled = value;
+  for (const control of [character, keyInput, reset, ...suggestions.querySelectorAll('button')]) control.disabled = value;
+}
+
+form.addEventListener('change', updateMode);
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (byId('execute').disabled) return;
-  const raw = byId('intent').value.trim();
+  const intent = input.value.trim();
+  if (busy || !intent) return;
+  const mode = form.elements.mode.value;
   const characterId = character.value;
   const actor = characters[characterId].name;
   const key = keyInput.value.trim();
-  let action = actionMenu.value;
-
-  if (action === 'auto' && (!key || !raw)) {
-    status.textContent = 'Para interpretar com IA, escreva uma intenção e configure a Groq. Você também pode escolher uma ação no menu.';
-    return;
-  }
+  const context = { actor, mode, intent, history: history.slice(-6) };
+  const example = selectedExample?.text === intent && selectedExample.mode === mode ? selectedExample : null;
 
   lock(true);
-  status.textContent = '';
   try {
-    if (action === 'auto') {
-      status.textContent = 'Interpretando a intenção…';
-      action = await interpret(key, { actor, raw, state });
-      if (!action) {
-        status.textContent = 'Intenção indefinida. Reformule ou escolha uma ação no menu.';
-        return;
+    let skill = example ? example.skill : classifyLocally(mode, intent);
+    let fallback = false;
+    if (!example && key) {
+      status.textContent = 'Interpretando a jogada…';
+      try {
+        skill = await interpret(key, context);
+      } catch {
+        fallback = true;
       }
     }
 
-    const result = resolve(characterId, action, state);
-    state = result.state;
-    const title = `${actor} · ${actions[action].label}`;
-    const calculation = renderRoll(result, title);
-    renderScene();
-    reply.hidden = true;
-    const entry = document.createElement('li');
-    entry.textContent = `${++historyCount}. ${title} · ${calculation} · ${result.effect}${raw ? ` | Intenção: ${raw}` : ''}`;
-    history.prepend(entry);
-    byId('empty').hidden = true;
+    const turn = element('article', 'turn');
+    const player = element('div', 'player');
+    const header = element('div', 'player-head');
+    const badge = element('span', 'badge', mode === 'fala' ? 'Fala' : 'Ação');
+    header.append(element('strong', '', actor), badge);
+    player.append(header, element('p', '', mode === 'fala' ? `“${intent}”` : intent));
+    turn.append(player);
+    turns.append(turn);
+    reveal(player);
+    input.value = '';
+    selectedExample = null;
 
+    const check = checkFor(characterId, skill);
+    status.textContent = check ? 'Aguardando sua rolagem…' : '';
+    const result = check ? await requestRoll(check, turn) : null;
+    badge.textContent += result ? (result.success ? ' · Sucesso' : ' · Falha') : ' · Sem rolagem';
+
+    let response = {
+      narration: result?.effect || (mode === 'fala' ? 'Nara ouve enquanto protege a chama do vento.' : 'Nara acompanha seu movimento e volta a atenção para a lanterna.'),
+      reply: example?.mode === 'fala' ? 'A vigia do outro lado. Sem a nossa luz, ela vai fechar a passagem.' : '',
+    };
     if (key) {
-      status.textContent = 'Nara está respondendo…';
-      const reaction = await react(key, { actor, raw, action, state, effect: result.effect });
-      reply.textContent = `Nara: ${reaction}`;
-      reply.hidden = false;
-      entry.append(document.createTextNode(` | ${reply.textContent}`));
+      status.textContent = 'Narrando a consequência…';
+      try {
+        response = await react(key, { ...context, result });
+      } catch {
+        fallback = true;
+      }
     }
-    status.textContent = key ? '' : 'Modo manual · configure a Groq para receber a fala da Nara pela IA.';
-  } catch (error) {
-    status.textContent = error.message?.startsWith('Groq respondeu')
-      ? error.message + '. Confira a chave ou use uma ação manual sem IA.'
-      : 'A resposta da IA ficou indisponível. O histórico mostra as ações já resolvidas.';
+    history.push({ actor, mode, intent, result, ...response });
+    renderNarration(turn, response);
+    status.textContent = fallback ? 'Groq indisponível. Esta jogada usou o modo local.' : '';
   } finally {
     lock(false);
   }
 });
 
-byId('reset').addEventListener('click', () => {
-  state = initialState;
-  historyCount = 0;
-  history.replaceChildren();
-  byId('empty').hidden = false;
-  dice.textContent = '—';
-  dice.classList.remove('rolling');
-  outcome.textContent = 'Escolha um personagem e resolva uma ação.';
-  reply.hidden = true;
+reset.addEventListener('click', () => {
+  if (busy) return;
+  history.length = 0;
+  turns.replaceChildren();
   status.textContent = '';
-  renderScene();
+  input.value = '';
+  selectedExample = null;
+  form.elements.mode.value = 'acao';
+  settings.open = false;
+  feed.scrollTop = 0;
+  updateMode();
 });
 
-character.addEventListener('change', renderSheet);
-actionMenu.value = 'falar';
-renderSheet();
-renderScene();
+renderSuggestions();

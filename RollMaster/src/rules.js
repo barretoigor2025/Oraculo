@@ -1,36 +1,34 @@
 export const characters = {
-  lia: { name: 'Lia', modifiers: { negociar: 4, observar: 1, agir: 2 } },
-  teo: { name: 'Teo', modifiers: { negociar: 1, observar: 4, agir: 2 } },
+  lia: { name: 'Lia', modifiers: { investigar: 1, agilidade: 4, influencia: 2 } },
+  teo: { name: 'Teo', modifiers: { investigar: 4, agilidade: 1, influencia: 2 } },
 };
 
-export const actions = {
-  falar: { label: 'Conversar', reply: 'Estou ouvindo. O que você quer saber?' },
-  negociar: { label: 'Negociar acesso', target: 14, success: 'Nara libera a caixa para inspeção.', failure: 'Nara mantém a caixa sob sua guarda.' },
-  observar: { label: 'Examinar a caixa', target: 12, success: 'Você percebe uma trava escondida.', failure: 'Você não encontra nada além da fechadura visível.' },
-  agir: { label: 'Abrir a caixa', target: 15, success: 'Você abre a caixa.', failure: 'A caixa continua fechada.' },
+export const skills = {
+  investigar: { label: 'Investigação', dc: 12, success: 'Você identifica de onde vem a corrente de ar.', failure: 'O ruído do vento dificulta encontrar sua origem.' },
+  agilidade: { label: 'Agilidade', dc: 13, success: 'Você completa o movimento antes da próxima rajada.', failure: 'A rajada interrompe o movimento antes que você termine.' },
+  influencia: { label: 'Influência', dc: 14, success: 'Nara considera seu pedido e concorda em ajudar.', failure: 'Nara hesita e pede que você explique melhor a ideia.' },
 };
 
-export function resolve(characterId, actionId, state, random = Math.random) {
-  if (!Object.hasOwn(characters, characterId) || !Object.hasOwn(actions, actionId)) {
-    throw new Error('Personagem ou ação inválida.');
-  }
+export function classifyLocally(mode, intent) {
+  const words = intent.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\b(conven[cç]\w*|persuad\w*|intimid\w*)\b/.test(words)) return 'influencia';
+  if (mode === 'fala') return null;
+  if (/\b(examin\w*|investig\w*|procur\w*|inspecion\w*)\b/.test(words)) return 'investigar';
+  if (/\b(acend\w*|salt\w*|equilibr\w*|corr\w*|escal\w*)\b/.test(words)) return 'agilidade';
+  return null;
+}
 
-  const action = actions[actionId];
-  if (actionId === 'falar') return { effect: action.reply, state };
-  if (state.open && actionId === 'agir') return { effect: 'A caixa já está aberta.', state };
+export function checkFor(characterId, skill) {
+  if (skill === null) return null;
+  if (!Object.hasOwn(characters, characterId) || !Object.hasOwn(skills, skill)) throw new Error('Teste inválido.');
+  const rule = skills[skill];
+  return { skill, label: rule.label, dc: rule.dc, bonus: characters[characterId].modifiers[skill] };
+}
 
+export function roll(check, random = Math.random) {
   const die = Math.floor(random() * 20) + 1;
-  const bonus = characters[characterId].modifiers[actionId];
-  const circumstance = actionId === 'agir' ? Number(state.access) + Number(state.latch) : 0;
-  const total = die + bonus + circumstance;
-  const success = total >= action.target;
-  return {
-    die, bonus, circumstance, total, target: action.target, success,
-    effect: success ? action.success : action.failure,
-    state: {
-      access: state.access || (success && actionId === 'negociar'),
-      latch: state.latch || (success && actionId === 'observar'),
-      open: state.open || (success && actionId === 'agir'),
-    },
-  };
+  const total = die + check.bonus;
+  const success = total >= check.dc;
+  const rule = skills[check.skill];
+  return { ...check, die, total, success, effect: success ? rule.success : rule.failure };
 }
