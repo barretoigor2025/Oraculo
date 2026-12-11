@@ -9,12 +9,12 @@ export const fairFormation = [
   { name: 'Espantalho do tablado', position: 'à frente, no degrau do tablado, fechando a rua principal', height: 203 },
   { name: 'Espantalho das maçãs', position: 'à esquerda, entre caixas derrubadas e a banca de maçãs', height: 177 },
   { name: 'Espantalho das tendas', position: 'à direita, passando por baixo da lona dos tecelões', height: 189 },
-  { name: 'Espantalho do poço', position: 'atrás dos outros, perto do poço, de olho na passagem para a rua lateral', height: 212 },
+  { name: 'Espantalho do poço', position: 'atrás dos outros, perto do poço, de olho na passagem para a rua lateral', height: 212, sprite: 'espantalho-poco' },
 ];
 
 export const fairScarecrows = fairFormation.length;
 export const fairAttackArt = 'catalogo/mhoried/cenarios/conversacao/feira_phanourios/imagem/market_ext2.png';
-export const fairAlarm = 'O violeiro corta o acorde no meio. No tablado, um espantalho arranca a foice de uma decoração e desce o degrau, fechando a rua principal. À esquerda, outro espreita entre caixotes de maçãs, com uma faca de poda na mão. À direita, um terceiro se abaixa sob a lona dos tecelões e procura espaço para contornar o grupo. O quarto, mais alto, fica junto ao poço com um gancho de ferro, de olho na rua lateral. Os três da frente formam um arco aberto; o do poço guarda a passagem. As pessoas fogem por trás das barracas, deixando corredores estreitos entre lonas e caixas tombadas.';
+export const fairAlarm = 'O violeiro corta o acorde no meio. No tablado, um espantalho arranca a foice de uma decoração e desce o degrau, fechando a rua principal. À esquerda, outro espreita entre caixotes de maçãs, com uma faca de poda na mão. À direita, um terceiro se abaixa sob a lona dos tecelões e procura espaço para contornar o grupo. O quarto, mais alto, fica junto ao poço. Seu braço comprido termina num gancho de ferro que alcança a entrada da rua lateral. Os três da frente formam um arco aberto; o do poço guarda a passagem. As pessoas fogem por trás das barracas, deixando corredores estreitos entre lonas e caixas tombadas.';
 export const gregorasInvitation = 'Gregoras Pellos, a serviço da Duquesa Catherine. Ela viu o que fizeram aqui e quer falar com vocês em particular. Se aceitarem, posso levá-los ao castelo.';
 
 

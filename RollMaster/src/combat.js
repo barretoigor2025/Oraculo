@@ -34,8 +34,11 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
   const left = fighter(enemy.name, enemy.height, [['Vida', enemyLife, enemyMaximum]], 'combat-enemy');
   const right = fighter(player.name, player.height, [['Vida', health, maximum], [player.resource, energy, player.max]], 'combat-player');
   const sprite = create('img', 'combat-sprite');
-  if (enemy.fair) sprite.src = new URL('../assets/npcs/espantalho.webp', import.meta.url).href;
-  else {
+  if (enemy.fair) {
+    sprite.src = enemy.sprite === 'espantalho-poco'
+      ? new URL('../assets/npcs/espantalho-poco.webp', import.meta.url).href
+      : new URL('../assets/npcs/espantalho.webp', import.meta.url).href;
+  } else {
     sprite.classList.add('full-art');
     setArt(sprite, { classId: enemy.beast ? 'barbaro' : 'guerreiro', gender: 'homem' });
   }
