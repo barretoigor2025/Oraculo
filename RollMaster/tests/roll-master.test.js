@@ -4,8 +4,8 @@ import { checkFor, roll } from '../src/rules.js';
 import { adjudicate, narrateRoll } from '../src/groq.js';
 
 const verdict = {
-  narration: 'Nara tira um pedaço de pão do bolso.',
-  dialogue: [{ speaker: 'Nara', line: 'Agora que você perguntou, estou sim.' }],
+  narration: '',
+  reactions: [{ speaker: 'Nara', action: 'Tira um pedaço de pão do bolso.', line: 'Agora que você perguntou, estou sim.' }],
   scene: 'Nara tem pão e a lanterna segue apagada.',
 };
 const response = payload => async () => ({
@@ -41,4 +41,21 @@ test('the game calculates the roll and sends its exact result back for narration
 test('API errors and malformed narratives surface instead of filling the scene', async () => {
   await assert.rejects(adjudicate('mock', {}, async () => ({ ok: false, status: 401 })), /recusou a chave/);
   await assert.rejects(narrateRoll('mock', {}, response({ narration: '' })), /incompleta/);
+});
+
+test('the game drops player dialogue and exact echoes from Groq', async () => {
+  const intent = 'Tá com fome, Nara?';
+  const reply = await adjudicate('mock', { actor: 'Lia', intent }, response({
+    check: null,
+    resolution: {
+      ...verdict,
+      narration: '“Tá com fome, Nara?”',
+      reactions: [
+        { speaker: 'Lia (jogadora)', action: '', line: intent },
+        { speaker: 'Nara', action: '', line: intent },
+        ...verdict.reactions,
+      ],
+    },
+  }));
+  assert.deepEqual(reply.resolution, verdict);
 });

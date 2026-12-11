@@ -68,18 +68,68 @@ function requestRoll(check, turn) {
   });
 }
 
-function renderNarration(turn, { narration, dialogue }) {
-  const scene = element('div', 'narration');
-  for (const paragraph of narration.split(/\n+/)) {
-    if (paragraph.trim()) scene.append(element('p', '', paragraph.trim()));
+function characterCard(speaker, kind, badgeText = '') {
+  const card = element('div', `character-card ${kind}`);
+  const face = element('span', 'portrait');
+  const portrait = speaker.toLocaleLowerCase('pt-BR').split(/\s+/)[0];
+  if (['lia', 'teo', 'nara'].includes(portrait)) face.dataset.portrait = portrait;
+  else face.textContent = Array.from(speaker)[0];
+  face.setAttribute('aria-hidden', 'true');
+  const body = element('div', 'card-body');
+  const header = element('div', 'card-head');
+  const badge = element('span', 'badge', badgeText);
+  header.append(element('strong', '', speaker), badge);
+  body.append(header);
+  card.append(face, body);
+  return { card, body, badge };
+}
+
+function typeText(node, value) {
+  if (!globalThis.requestAnimationFrame || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    node.textContent = value;
+    return Promise.resolve();
   }
-  for (const { speaker, line } of dialogue) {
-    const quote = element('blockquote');
-    quote.append(element('strong', '', speaker), element('p', '', `“${line}”`));
-    scene.append(quote);
+  const chars = Array.from(value);
+  const visual = element('span', 'typing');
+  visual.setAttribute('aria-hidden', 'true');
+  node.append(element('span', 'sr-only', value), visual);
+  const duration = Math.min(1450, Math.max(130, chars.length * 6));
+  return new Promise(resolve => {
+    let started;
+    const frame = time => {
+      const follow = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 96;
+      started ??= time;
+      const progress = Math.min(1, (time - started) / duration);
+      visual.textContent = chars.slice(0, Math.ceil(progress * chars.length)).join('');
+      if (follow) feed.scrollTop = feed.scrollHeight;
+      if (progress < 1) requestAnimationFrame(frame);
+      else {
+        visual.classList.remove('typing');
+        resolve();
+      }
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function renderResolution(turn, { narration, reactions }) {
+  for (const { speaker, action, line } of reactions) {
+    const { card, body } = characterCard(speaker, 'npc');
+    const paragraph = element('p', 'reaction-text');
+    body.append(paragraph);
+    turn.append(card);
+    reveal(card);
+    const value = [action, line && `“${line}”`].filter(Boolean).join('\n');
+    await typeText(paragraph, value);
   }
-  turn.append(scene);
-  reveal(scene);
+  if (narration) {
+    const section = element('div', 'narration');
+    const paragraph = element('p');
+    section.append(element('strong', 'narrator-label', 'Narrador'), paragraph);
+    turn.append(section);
+    reveal(section);
+    await typeText(paragraph, narration);
+  }
 }
 
 function updateControls() {
@@ -117,10 +167,10 @@ function needKey() {
   return '';
 }
 
-function remember(turn, context, result, resolution) {
+async function remember(turn, context, result, resolution) {
   scene = resolution.scene;
-  history.push({ actor: context.actor, mode: context.mode, intent: context.intent, result, narration: resolution.narration, dialogue: resolution.dialogue });
-  renderNarration(turn, resolution);
+  history.push({ actor: context.actor, mode: context.mode, intent: context.intent, result, narration: resolution.narration, reactions: resolution.reactions });
+  await renderResolution(turn, resolution);
   status.textContent = '';
 }
 
@@ -128,7 +178,7 @@ async function finishRoll(key) {
   status.textContent = 'A Groq está narrando a consequência…';
   const { turn, context, result } = pending;
   const resolution = await narrateRoll(key, { ...context, result });
-  remember(turn, context, result, resolution);
+  await remember(turn, context, result, resolution);
   pending = null;
 }
 
@@ -147,19 +197,17 @@ form.addEventListener('submit', async event => {
   busy = true;
   updateControls();
   status.textContent = 'A Groq está interpretando a jogada…';
+  const turn = element('article', 'turn');
+  const label = mode === 'fala' ? 'Fala' : 'Ação';
+  const { card, body, badge } = characterCard(actor, 'player', label);
+  body.append(element('p', '', mode === 'fala' ? `“${intent}”` : intent));
+  turn.append(card);
+  turns.append(turn);
+  reveal(card);
+
   try {
     const decision = await adjudicate(key, context);
     const check = decision.check ? checkFor(characterId, decision.check) : null;
-    const turn = element('article', 'turn');
-    const player = element('div', 'player');
-    const header = element('div', 'player-head');
-    const label = mode === 'fala' ? 'Fala' : 'Ação';
-    const badge = element('span', 'badge', label);
-    header.append(element('strong', '', actor), badge);
-    player.append(header, element('p', '', mode === 'fala' ? `“${intent}”` : intent));
-    turn.append(player);
-    turns.append(turn);
-    reveal(player);
     input.value = '';
 
     if (check) {
@@ -170,9 +218,10 @@ form.addEventListener('submit', async event => {
       await finishRoll(key);
     } else {
       badge.textContent = label + ' · Sem rolagem';
-      remember(turn, context, null, decision.resolution);
+      await remember(turn, context, null, decision.resolution);
     }
   } catch (error) {
+    if (!pending) turn.remove();
     status.textContent = pending ? error.message + ' Seu resultado foi guardado.' : error.message;
   } finally {
     busy = false;
@@ -210,3 +259,7 @@ reset.addEventListener('click', () => {
   updateMode();
   updateControls();
 });
+
+const opening = characterCard('Nara', 'npc');
+opening.body.append(element('p', '', '“Se a luz ficar acesa, o outro lado vai saber que ainda estamos aqui.”'));
+byId('opening-reaction').append(opening.card);
