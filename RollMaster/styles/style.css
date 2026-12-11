@@ -198,3 +198,9 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 #use-power:disabled + #power-name { opacity: .55; cursor: default; }
 #use-power:focus-visible + #power-name { outline: 2px solid var(--mint); outline-offset: 2px; }
 
+
+#campaign-cover { background-image: linear-gradient(90deg, #171220dc, #21172d56 70%), linear-gradient(0deg, #140f1be8, transparent 70%), var(--scene-art, none); }
+.character-card .portrait[style] { background-size: cover; background-position: center; }
+.character-card .recipient[style] { transform: scaleX(-1); }
+
+.scene-marker { margin: 4px 0 0; color: var(--amber); font: 500 1.2rem Georgia, serif; }

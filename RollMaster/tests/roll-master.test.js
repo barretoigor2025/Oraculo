@@ -83,3 +83,16 @@ test('saved paladin profiles become the novice support class without losing thei
   assert.deepEqual(classAbilities(sheet).map(({name}) => name), ['Cura', 'Bênção']);
   assert.equal(cost, 2);
 });
+
+test('Mhoried starts at the fair and protects later campaign routes', async () => {
+  const { opening, startScene, scenes, availableScenes, campaignContext } = await import('../src/mhoried.js');
+  const visited = new Set(['prologo', startScene]);
+  assert.match(opening.title, /St\. Phanourios/);
+  assert.ok(campaignContext(startScene, visited).cast.some(npc => /Pellos/.test(npc.name)));
+  assert.ok(availableScenes(startScene, visited).includes('castelo_mhoried'));
+  assert.ok(!availableScenes(startScene, visited).includes('torre_limm'));
+  assert.ok(!availableScenes('choupana_mutter', visited).includes('gloamreach'));
+  visited.add('kobold_town');
+  assert.ok(availableScenes('choupana_mutter', visited).includes('gloamreach'));
+  assert.equal(Object.keys(scenes).length, 25);
+});

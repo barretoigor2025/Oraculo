@@ -1,3 +1,4 @@
+import { availableScenes, campaignAsset, campaignContext, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost } from './characters.js';
 import { initSetup, openSetup, setArt } from './setup.js';
@@ -20,7 +21,9 @@ let energy = 0;
 let room;
 let revision = 0;
 let roomTimer;
-const knownNpcs = new Set(['Nara']);
+const knownNpcs = new Set();
+let sceneId = startScene;
+const visited = new Set(['prologo', startScene]);
 const keyInput = byId('key');
 const keyForm = byId('key-form');
 const keyStatus = byId('key-status');
@@ -39,7 +42,7 @@ try {
 }
 const reset = byId('reset');
 const history = [];
-const openingScene = 'Posto da ponte ao anoitecer. Neblina sobre o rio. O vento entra pelas ripas do posto e apaga a chama. Nara tenta manter a lanterna acesa para sinalizar ao outro lado.';
+const openingScene = mhoriedOpening.intro;
 let scene = openingScene;
 let pending = null;
 let busy = false;
@@ -124,7 +127,11 @@ function avatar(name, receiver = false) {
     face.classList.add('class-portrait');
     setArt(face, profile);
   } else if (['Lia', 'Teo', 'Nara'].includes(name)) face.dataset.portrait = name.toLowerCase();
-  else face.textContent = Array.from(name)[0];
+  else {
+    const portrait = portraitFor(name);
+    if (portrait) face.style.backgroundImage = `url("${portrait}")`;
+    else face.textContent = Array.from(name)[0];
+  }
   if (receiver) face.title = name;
   face.setAttribute('aria-hidden', 'true');
   return face;
@@ -157,7 +164,7 @@ function renderTargets() {
   target.replaceChildren(new Option('Todos', ''));
   for (const name of names) target.add(new Option(name, name));
   if (names.has(current)) target.value = current;
-  else if (names.has('Nara')) target.value = 'Nara';
+  else if (names.size === 1) target.value = names.values().next().value;
 }
 
 function renderResource() {
@@ -341,12 +348,41 @@ async function syncRoom() {
   }
 }
 
+function setCampaignScene(next, updateOpening = false) {
+  sceneId = next;
+  visited.add(next);
+  const current = scenes[next];
+  if (!updateOpening) return;
+  byId('campaign-title').textContent = current.title;
+  byId('campaign-location').textContent = `Ato ${current.act} · ${current.place}`;
+  if (current.image) byId('campaign-cover').style.setProperty('--scene-art', `url("${campaignAsset(current.image)}")`);
+  else byId('campaign-cover').style.removeProperty('--scene-art');
+  byId('campaign-intro').textContent = current.intro;
+}
+
+function enterCampaignScene(id, turn) {
+  if (sceneId === id) return;
+  knownNpcs.clear();
+  setCampaignScene(id);
+  const heading = element('h2', 'scene-marker', scenes[id].title);
+  turn.append(heading);
+}
+
+function resetCampaign() {
+  visited.clear();
+  visited.add('prologo');
+  setCampaignScene(startScene, true);
+  knownNpcs.clear();
+  knownNpcs.add('Gregoras Pellos');
+}
+
 async function readRoom(state) {
   if (state.revision < revision) return;
   room.state = state;
   energy = state.energy ?? energy;
   renderResource();
   for (const entry of state.turns.filter(turn => turn.id > revision)) {
+    if (!Object.hasOwn(scenes, entry.sceneId)) continue;
     const node = element('article', 'turn');
     const result = entry.result;
     const badge = result ? `${result.die} + ${result.bonus} = ${result.total} · ${result.success ? 'Sucesso' : 'Falha'}` : '';
@@ -355,8 +391,10 @@ async function readRoom(state) {
     writePlayer(presentation, entry.mode, entry.intent);
     node.append(card);
     turns.append(node);
+    enterCampaignScene(entry.sceneId, node);
     renderResolution(node, { events: entry.events }, false);
     scene = entry.scene;
+    if (Array.isArray(entry.visited)) for (const id of entry.visited) if (Object.hasOwn(scenes, id)) visited.add(id);
     history.push(entry);
   }
   revision = state.revision;
@@ -364,8 +402,9 @@ async function readRoom(state) {
 }
 
 async function remember(turn, context, result, resolution) {
+  const next = availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;
   const entry = { actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
-    requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene };
+    requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, visited: [...new Set([...visited, next])] };
   if (room) {
     const state = await roomRequest(room.server, `/rooms/${room.state.code}/turn`, { revision: context.revision, turn: entry });
     room.state = state;
@@ -373,6 +412,7 @@ async function remember(turn, context, result, resolution) {
     energy = state.energy ?? energy;
   } else if (context.power) energy -= cost;
   scene = resolution.scene;
+  enterCampaignScene(next, turn);
   history.push(entry);
   if (context.power) usePower.checked = false;
   await renderResolution(turn, resolution);
@@ -400,7 +440,7 @@ form.addEventListener('submit', async event => {
   const actor = character.name;
   const recipient = mode === 'fala' ? target.value : '';
   const power = usePower.checked && energy >= cost ? classAbilities(character)[powerChoice.selectedIndex] : null;
-  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, history: history.slice(-6) };
+  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited), history: history.slice(-6) };
 
   busy = true;
   updateControls();
@@ -478,6 +518,8 @@ reset.addEventListener('click', () => {
   energy = character.max;
   history.length = 0;
   scene = openingScene;
+  resetCampaign();
+  renderTargets();
   pending = null;
   turns.replaceChildren();
   status.textContent = '';
@@ -489,8 +531,10 @@ reset.addEventListener('click', () => {
   updateControls();
 });
 
-const opening = characterCard('Nara', 'npc');
-opening.body.append(element('p', 'card-speech', '“Se a luz ficar acesa, o outro lado vai saber que ainda estamos aqui.”'));
+byId('campaign-prologue').textContent = prologue;
+resetCampaign();
+const opening = characterCard('Gregoras Pellos', 'npc');
+opening.body.append(element('p', 'card-speech', '“Estou aqui pela Duquesa. Comam, bebam. Ela vai querer falar com vocês antes do fim do dia.”'));
 byId('opening-reaction').append(opening.card);
 
 initSetup({
@@ -508,8 +552,7 @@ initSetup({
     scene = openingScene;
     history.length = 0;
     turns.replaceChildren();
-    knownNpcs.clear();
-    knownNpcs.add('Nara');
+    resetCampaign();
     input.value = '';
     usePower.checked = false;
     status.textContent = '';

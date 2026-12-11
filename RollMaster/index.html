@@ -65,9 +65,9 @@
         </form>
       </section>
       <section id="world" hidden>
-        <h1>As Terras da Névoa</h1>
-        <p>Estradas antigas ligam vilas espalhadas pelos vales. Ao cair da noite, as lanternas nas pontes guiam viajantes e avisam aos vigias que o caminho segue aberto.</p>
-        <p>A aventura de teste começa num desses postos, à beira de um rio encoberto pela neblina.</p>
+        <h1>Mhoried</h1>
+        <p>Beast of Black Keep · Uma campanha de fantasia sombria</p>
+        <p id="campaign-prologue"></p>
         <div class="setup-actions"><button id="play-solo" class="primary" type="button">Jogar solo</button><button id="open-room" type="button">Sala multiplayer</button><button id="back-roster" class="text-button" type="button">Personagens</button></div>
       </section>
       <section id="lobby" hidden>
@@ -86,11 +86,11 @@
   <main id="feed" hidden aria-label="Cena e conversa" tabindex="0">
     <div class="story">
       <section class="opening">
-        <div class="scene-cover">
-          <p class="location">Posto da ponte · Anoitecer</p>
-          <h1>A luz na neblina</h1>
+        <div class="scene-cover" id="campaign-cover">
+          <p class="location" id="campaign-location"></p>
+          <h1 id="campaign-title"></h1>
         </div>
-        <p class="scene-intro">A neblina cobre o rio. Na entrada da ponte, Nara tenta acender a lanterna do posto. O vento entra pelas ripas e apaga a chama antes que ela pegue no pavio.</p>
+        <p class="scene-intro" id="campaign-intro"></p>
         <div id="opening-reaction"></div>
       </section>
       <div id="turns" role="log" aria-label="Jogadas e respostas" aria-live="polite"></div>

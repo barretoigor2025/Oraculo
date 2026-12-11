@@ -36,3 +36,10 @@ Informe a URL pública desse Worker em **Sala multiplayer** e compartilhe o
 código da sala. Cada navegador mantém a própria chave da Groq. Ela é enviada
 apenas à API da Groq. O Worker recebe fichas, jogadas e resultados resolvidos
 em modo cooperativo entre os participantes.
+
+## Mhoried
+
+Beast of Black Keep abre na Feira de St. Phanourios. O Roll Master usa uma
+adaptação das cenas, rotas e NPCs de `public/catalogo/mhoried`, com os testes
+de d20 e os recursos das próprias fichas. No site e no Vite, as cenas e
+retratos reutilizam o catálogo de imagens servido pelo Oráculo.
