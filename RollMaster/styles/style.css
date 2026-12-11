@@ -60,3 +60,8 @@ textarea { border: 1px solid #657178; background: #11181c; color: inherit; borde
 
 .settings a { color: var(--mint); }
 #retry { margin-top: 6px; border: 1px solid var(--line); background: #202b32; color: var(--mint); border-radius: 6px; padding: 4px 10px; }
+
+.key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; }
+.settings .key-row button { width: auto; background: var(--mint); color: #151c22; padding-inline: 14px; font-weight: 700; }
+#key-status { margin: 4px 0 0; color: var(--mint); font-size: .85rem; }
+#key-status:empty { display: none; }

@@ -11,6 +11,10 @@ const retry = byId('retry');
 const settings = byId('settings');
 const character = byId('character');
 const keyInput = byId('key');
+const keyForm = byId('key-form');
+const keyStatus = byId('key-status');
+const confirmKey = byId('confirm-key');
+let confirmedKey = '';
 const reset = byId('reset');
 const history = [];
 const openingScene = 'Posto da ponte ao anoitecer. Neblina sobre o rio. O vento entra pelas ripas do posto e apaga a chama. Nara tenta manter a lanterna acesa para sinalizar ao outro lado.';
@@ -82,19 +86,35 @@ function updateControls() {
   for (const control of form.elements) control.disabled = busy || Boolean(pending);
   character.disabled = busy || Boolean(pending);
   keyInput.disabled = busy;
+  confirmKey.disabled = busy;
   reset.disabled = busy;
   retry.disabled = busy;
   retry.hidden = !pending;
 }
 
-function needKey() {
-  const key = keyInput.value.trim();
-  if (!key) {
-    settings.open = true;
-    status.textContent = 'Configure a chave da xAI em Partida para o Grok narrar.';
+keyForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (busy) return;
+  const value = keyInput.value.trim();
+  if (!value) {
+    keyStatus.textContent = confirmedKey ? 'A chave atual continua ativa nesta sessão.' : 'Cole sua chave da xAI antes de confirmar.';
     keyInput.focus();
+    return;
   }
-  return key;
+  confirmedKey = value;
+  keyInput.value = '';
+  keyInput.placeholder = 'Cole uma nova chave para trocar';
+  keyStatus.textContent = 'Chave recebida para esta sessão.';
+  if (!pending) status.textContent = '';
+});
+
+function needKey() {
+  if (confirmedKey && !keyInput.value.trim()) return confirmedKey;
+  settings.open = true;
+  const hasDraft = Boolean(keyInput.value.trim());
+  status.textContent = hasDraft ? 'Toque em OK para confirmar sua chave da xAI.' : 'Cole sua chave da xAI em Partida e toque em OK.';
+  (hasDraft ? confirmKey : keyInput).focus();
+  return '';
 }
 
 function remember(turn, context, result, resolution) {

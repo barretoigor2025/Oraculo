@@ -7,7 +7,7 @@ servido por qualquer servidor HTTP estático. A partir da pasta `RollMaster`:
 python3 -m http.server 8000
 ```
 
-Abra [Roll Master](http://localhost:8000/). Abra **Partida** e informe uma chave da API da xAI com acesso ao Grok. A chave
+Abra [Roll Master](http://localhost:8000/). Abra **Partida** e informe uma chave da API da xAI com acesso ao Grok e confirme em **OK**. A chave
 vale até recarregar a página. Escolha **Ação** ou **Fala** e escreva livremente.
 O Grok interpreta a intenção e pode pedir um teste. Nesse caso, toque no d20
 para resolver e receber as consequências. O estado da cena e o histórico ficam
