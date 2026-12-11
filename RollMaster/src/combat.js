@@ -44,9 +44,11 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
   }
   sprite.alt = '';
   left.figure.append(sprite);
-  const hero = create('img', 'combat-sprite full-art');
+  const readyBarbarian = player.classId === 'barbaro' && player.gender === 'homem';
+  const hero = create('img', readyBarbarian ? 'combat-sprite combat-ready' : 'combat-sprite full-art');
   hero.alt = '';
-  setArt(hero, player);
+  if (readyBarbarian) hero.src = new URL('../assets/batalha/barbaro-homem.webp', import.meta.url).href;
+  else setArt(hero, player);
   right.figure.append(hero);
   const center = create('div', 'combat-center');
   (enemy.incoming ? right : left).column.classList.add('combat-second');
