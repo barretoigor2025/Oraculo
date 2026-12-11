@@ -4,7 +4,7 @@ export default defineConfig({
   base: '/Oraculo/',
   build: {
     rollupOptions: {
-      input: ['index.html', 'MindRolePlay/index.html'],
+      input: ['index.html', 'MindRolePlay/index.html', 'RollMaster/index.html'],
     },
   },
 });

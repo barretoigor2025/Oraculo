@@ -1,0 +1,44 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #f4ede2;
+  background: #171719;
+  --accent: #edbc71;
+  --muted: #c9bdb0;
+  --line: #544539;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 32px, 1050px); margin: 28px auto; }
+header { padding-bottom: 12px; }
+h1, h2, h3 { font-family: Georgia, serif; line-height: 1.15; }
+h1 { font-size: clamp(2.6rem, 7vw, 4.5rem); margin: .2em 0; }
+h2 { margin-top: 0; }
+.board { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+section { border: 1px solid var(--line); border-radius: 16px; background: #232124; padding: clamp(16px, 4vw, 24px); min-width: 0; }
+.scene-state, #sheet, #status { color: var(--muted); font-size: .88rem; }
+.scene-state { border-block: 1px solid var(--line); padding: 8px 0; }
+.selectors, .controls { display: flex; gap: 12px; flex-wrap: wrap; }
+.selectors label { flex: 1 1 135px; }
+label { display: block; }
+button, input, textarea, select { font: inherit; }
+input, textarea, select { display: block; width: 100%; margin-top: 4px; padding: 9px; border-radius: 8px; border: 1px solid var(--line); background: #19181b; }
+textarea { resize: vertical; }
+button { cursor: pointer; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 14px; color: #2c1e12; background: var(--accent); font-weight: 700; }
+button:disabled { opacity: .55; cursor: wait; }
+.secondary { background: transparent; color: var(--accent); }
+details { margin-top: 20px; }
+summary { color: var(--accent); cursor: pointer; }
+.result { background: radial-gradient(ellipse at 50% 30%, #482b27, #232124 67%); }
+.dice { width: 115px; height: 124px; display: grid; place-items: center; margin: 22px auto; color: #fff1d6; font: 3.1rem Georgia, serif; background: conic-gradient(from 30deg,#874937,#542920,#914d34,#5b271f,#874937); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.rolling { animation: toss .42s ease-out both; }
+@keyframes toss {
+  from { transform: translateY(-12px) rotate(-95deg) scale(.7); opacity: .35; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .rolling { animation: none; } }
+blockquote { margin: 12px 0 0; padding-left: 12px; border-left: 2px solid var(--accent); overflow-wrap: anywhere; }
+.history { margin-top: 16px; }
+ol { list-style: none; padding: 0; margin: 0; }
+li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+@media (max-width: 680px) { .board { grid-template-columns: 1fr; } }

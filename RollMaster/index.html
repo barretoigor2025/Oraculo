@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171719">
+  <title>Roll Master</title>
+  <link rel="stylesheet" href="./styles/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Roll Master</h1>
+    </header>
+    <div class="board">
+      <section>
+        <h2>Bancada de ações</h2>
+        <p>A guardiã Nara vigia uma caixa trancada. Converse com ela ou tente examinar, negociar acesso ou abrir a caixa.</p>
+        <p id="scene-state" class="scene-state" aria-live="polite"></p>
+        <form id="action-form">
+          <div class="selectors">
+            <label>Personagem<select id="character"><option value="lia">Lia</option><option value="teo">Teo</option></select></label>
+            <label>Ação<select id="action"><option value="auto">Interpretar com IA</option></select></label>
+          </div>
+          <p id="sheet"></p>
+          <label>O que você faz?<textarea id="intent" maxlength="600" rows="3" placeholder="Posso examinar a caixa, Nara?"></textarea></label>
+          <p id="status" role="status"></p>
+          <div class="controls">
+            <button id="execute" type="submit">Resolver ação</button>
+            <button class="secondary" id="reset" type="button">Reiniciar teste</button>
+          </div>
+        </form>
+        <details>
+          <summary>Configurar Groq</summary>
+          <p>Informe sua chave Groq para interpretar ações e conversar com a Nara. A chave vale até recarregar a página.</p>
+          <label>Chave Groq<input id="key" type="password" autocomplete="off" placeholder="Cole sua chave Groq"></label>
+        </details>
+      </section>
+      <section class="result">
+        <h2>Última ação</h2>
+        <div id="dice" class="dice" aria-hidden="true">—</div>
+        <div id="outcome" aria-live="polite"><p>Escolha um personagem e resolva uma ação.</p></div>
+        <blockquote id="reply" aria-live="polite" hidden></blockquote>
+      </section>
+    </div>
+    <section class="history">
+      <h2>Histórico</h2>
+      <ol id="history"></ol>
+      <p id="empty">As ações da sessão aparecem aqui.</p>
+    </section>
+  </main>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
