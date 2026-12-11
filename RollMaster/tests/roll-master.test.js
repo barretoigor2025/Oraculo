@@ -96,3 +96,19 @@ test('Mhoried starts at the fair and protects later campaign routes', async () =
   assert.ok(availableScenes('choupana_mutter', visited).includes('gloamreach'));
   assert.equal(Object.keys(scenes).length, 25);
 });
+
+test('Mhoried keeps canonical NPC knowledge and continuity separate across visits', async () => {
+  const { campaignContext, mergeNpcContinuity, startScene } = await import('../src/mhoried.js');
+  const visited = new Set(['prologo', startScene]);
+  const memory = mergeNpcContinuity({}, [
+    { id: 'npc_gregoras_pellos', state: 'Prometeu apresentar o grupo à Duquesa.' },
+    { id: 'inventado', state: 'Não deve ser registrado.' },
+  ]);
+  const context = campaignContext(startScene, visited, memory);
+  assert.match(context.current.direction, /Hobbleboot Sam/);
+  const gregoras = context.cast.find(npc => npc.id === 'npc_gregoras_pellos');
+  assert.match(gregoras.continuity, /apresentar o grupo/);
+  assert.ok(gregoras.knowledge && gregoras.voice && gregoras.direction);
+  assert.equal(Object.hasOwn(memory, 'inventado'), false);
+  assert.equal(mergeNpcContinuity(memory, []).npc_gregoras_pellos, gregoras.continuity);
+});

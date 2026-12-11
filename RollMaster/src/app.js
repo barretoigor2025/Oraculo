@@ -1,4 +1,4 @@
-import { availableScenes, campaignAsset, campaignContext, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
+import { availableScenes, campaignAsset, campaignContext, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost } from './characters.js';
 import { initSetup, openSetup, setArt } from './setup.js';
@@ -23,6 +23,7 @@ let revision = 0;
 let roomTimer;
 const knownNpcs = new Set();
 let sceneId = startScene;
+let npcMemory = {};
 const visited = new Set(['prologo', startScene]);
 const keyInput = byId('key');
 const keyForm = byId('key-form');
@@ -369,6 +370,7 @@ function enterCampaignScene(id, turn) {
 }
 
 function resetCampaign() {
+  npcMemory = {};
   visited.clear();
   visited.add('prologo');
   setCampaignScene(startScene, true);
@@ -394,6 +396,7 @@ async function readRoom(state) {
     enterCampaignScene(entry.sceneId, node);
     renderResolution(node, { events: entry.events }, false);
     scene = entry.scene;
+    npcMemory = mergeNpcContinuity(npcMemory, entry.npcContinuity);
     if (Array.isArray(entry.visited)) for (const id of entry.visited) if (Object.hasOwn(scenes, id)) visited.add(id);
     history.push(entry);
   }
@@ -404,7 +407,7 @@ async function readRoom(state) {
 async function remember(turn, context, result, resolution) {
   const next = availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;
   const entry = { actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
-    requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, visited: [...new Set([...visited, next])] };
+    requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, npcContinuity: resolution.npcContinuity, visited: [...new Set([...visited, next])] };
   if (room) {
     const state = await roomRequest(room.server, `/rooms/${room.state.code}/turn`, { revision: context.revision, turn: entry });
     room.state = state;
@@ -412,6 +415,7 @@ async function remember(turn, context, result, resolution) {
     energy = state.energy ?? energy;
   } else if (context.power) energy -= cost;
   scene = resolution.scene;
+  npcMemory = mergeNpcContinuity(npcMemory, resolution.npcContinuity);
   enterCampaignScene(next, turn);
   history.push(entry);
   if (context.power) usePower.checked = false;
@@ -440,7 +444,7 @@ form.addEventListener('submit', async event => {
   const actor = character.name;
   const recipient = mode === 'fala' ? target.value : '';
   const power = usePower.checked && energy >= cost ? classAbilities(character)[powerChoice.selectedIndex] : null;
-  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited), history: history.slice(-6) };
+  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited, npcMemory), history: history.slice(-6) };
 
   busy = true;
   updateControls();

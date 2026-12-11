@@ -43,3 +43,7 @@ Beast of Black Keep abre na Feira de St. Phanourios. O Roll Master usa uma
 adaptação das cenas, rotas e NPCs de `public/catalogo/mhoried`, com os testes
 de d20 e os recursos das próprias fichas. No site e no Vite, as cenas e
 retratos reutilizam o catálogo de imagens servido pelo Oráculo.
+
+O mestre recebe as orientações do roteiro jogável e do registro do elenco
+para a cena atual. Notas por NPC ajudam a preservar promessas, segredos já
+revelados e mudanças de atitude ao longo da partida.
