@@ -17,3 +17,22 @@ na sessão do navegador.
 `src/app.js` liga a partida à interface e `styles/` contém os estilos.
 
 Para rodar os testes, execute `npm test` a partir desta pasta.
+
+## Personagens e salas
+
+Crie e edite até quatro fichas neste navegador. Cada classe tem atributos,
+uma habilidade e um recurso. Marque a habilidade junto da sua ação para
+usá-la. O custo é aplicado quando a jogada é concluída.
+
+O modo solo funciona na versão estática. As salas usam uma API separada,
+em Cloudflare Workers com Durable Objects. A configuração e o código da API
+ficam em `cloudflare/`. Com uma conta Cloudflare autorizada:
+
+```sh
+npx wrangler deploy --config cloudflare/wrangler.toml
+```
+
+Informe a URL pública desse Worker em **Sala multiplayer** e compartilhe o
+código da sala. Cada navegador mantém a própria chave da Groq. Ela é enviada
+apenas à API da Groq. O Worker recebe fichas, jogadas e resultados resolvidos
+em modo cooperativo entre os participantes.

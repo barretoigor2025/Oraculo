@@ -128,3 +128,58 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 .home-panel a { color: var(--mint); }
 .home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .home-panel #enter-game { background: var(--amber); color: #21182b; font-weight: 700; }
+
+body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
+.setup-story h1 { font-size: clamp(1.8rem, 6vw, 2.7rem); }
+.setup-story button { border: 1px solid #675875; background: #2b2237; color: inherit; border-radius: 7px; padding: 7px 12px; }
+.setup-story .primary { background: var(--amber); border-color: var(--amber); color: #21182b; font-weight: 700; }
+.setup-story .text-button { border-color: transparent; background: transparent; color: var(--mint); padding-left: 0; }
+.slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
+.slot { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.slot button:first-child { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.slot button[aria-pressed=true] { border-color: var(--amber); }
+.slot .portrait { width: 34px; }
+.profile-form { display: grid; grid-template-columns: minmax(100px, .85fr) minmax(0, 1.15fr); gap: clamp(10px, 3vw, 24px); align-items: start; max-width: none; }
+.full-art { aspect-ratio: 2 / 3; border-radius: 9px; border: 1px solid #65546c; background-color: #281a2c; background-repeat: no-repeat; background-size: 200% 200%; background-position: var(--col, 0%) var(--row, 0%); }
+[data-gender=mulher] { --col: 100%; }
+[data-age=adulto] { --row: 100%; }
+.profile-fields label, .room-form label { display: grid; gap: 3px; font-size: .82rem; color: var(--muted); }
+.profile-fields input, .profile-fields select, .room-form input, .turn-options select { width: 100%; min-width: 0; border: 1px solid #685b73; border-radius: 6px; padding: 5px; background: #17131e; color: #f2e8ed; }
+.profile-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 5px; margin: 8px 0; }
+.sheet-stats { font-size: .87rem; }
+.sheet-stats p { margin-bottom: 6px; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.room-form { margin: 0; max-width: 480px; }
+.room-form label { margin-top: 8px; }
+#room-status { margin-top: 12px; }
+.character-card.player, .character-card.npc { margin-inline: 0; grid-template-columns: auto minmax(0,1fr); }
+.character-card.addressed { grid-template-columns: auto minmax(0,1fr) auto; }
+.character-card .portrait, .npc .card-body { grid-column: auto; grid-row: auto; transform: none; }
+.character-card .recipient:is([data-portrait], [data-class]) { transform: scaleX(-1); }
+.character-card .portrait { width: clamp(47px, 13vw, 66px); }
+.character-card p { font-size: .88rem; }
+.recipient-name { font-weight: 500; color: var(--muted); }
+.turn-options { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: .76rem; color: var(--muted); margin-bottom: 5px; }
+.turn-options label { display: flex; align-items: center; gap: 4px; }
+.turn-options select { width: auto; max-width: 136px; padding: 1px 4px; }
+#resource-count { font-size: .74rem; color: var(--muted); }
+.class-portrait { background-repeat: no-repeat; background-size: 500% 400%; background-position: var(--class-x, 0%) var(--variant-y, 0%); image-rendering: pixelated; }
+.class-portrait[data-gender=mulher] { --variant-y: 33.3333%; }
+.class-portrait[data-age=adulto] { --variant-y: 66.6667%; }
+.class-portrait[data-gender=mulher][data-age=adulto] { --variant-y: 100%; }
+.class-portrait[data-class=mago] { --class-x: 25%; }
+.class-portrait[data-class=ladrao] { --class-x: 50%; }
+.class-portrait[data-class=paladino] { --class-x: 75%; }
+.class-portrait[data-class=barbaro] { --class-x: 100%; }
+@media (max-width: 460px) {
+  .slots { grid-template-columns: 1fr; }
+  .profile-form { gap: 9px; grid-template-columns: minmax(85px, .75fr) minmax(0, 1.25fr); }
+}
+.full-art[data-class=guerreiro] { background-image: url('../assets/guerreiro.webp'); }
+.full-art[data-class=mago] { background-image: url('../assets/mago.webp'); }
+.full-art[data-class=ladrao] { background-image: url('../assets/ladrao.webp'); }
+.full-art[data-class=paladino] { background-image: url('../assets/paladino.webp'); }
+.full-art[data-class=barbaro] { background-image: url('../assets/barbaro.webp'); }
+.class-portrait { background-image: url('../assets/class-portraits.webp'); }
+.character-card .portrait[data-class=paladino] { transform: scaleX(-1); }
+.character-card .recipient[data-class=paladino] { transform: none; }

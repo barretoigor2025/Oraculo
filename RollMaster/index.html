@@ -13,7 +13,6 @@
     <details id="settings" hidden>
       <summary>Partida</summary>
       <div class="settings">
-        <label>Personagem<select id="character"><option value="lia">Lia</option><option value="teo">Teo</option></select></label>
         <button id="back-home" type="button">Tela inicial</button>
         <button id="reset" type="button">Recomeçar a cena</button>
       </div>
@@ -36,9 +35,52 @@
         </form>
         <small id="groq-help">A chave é salva neste navegador. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Abrir console da Groq</a></small>
         <div class="home-actions">
-          <button id="enter-game" type="button">Entrar na partida</button>
+          <button id="enter-game" type="button">Escolher personagem</button>
           <button id="forget-key" type="button" hidden>Esquecer chave</button>
         </div>
+      </section>
+    </div>
+  </main>
+  <main id="setup" hidden aria-label="Preparar aventura">
+    <div class="story setup-story">
+      <button id="back-start" class="text-button" type="button">← Tela inicial</button>
+      <section id="roster">
+        <h1>Seus personagens</h1>
+        <div id="slots" class="slots"></div>
+        <button id="continue-roster" class="primary" type="button" disabled>Continuar</button>
+      </section>
+      <section id="editor" hidden>
+        <h1>Ficha de apresentação</h1>
+        <form id="profile-form" class="profile-form">
+          <div id="full-art" class="full-art" aria-hidden="true"></div>
+          <div class="profile-fields">
+            <label>Nome<input name="profileName" maxlength="32" required></label>
+            <div class="profile-options">
+              <label>Classe<select name="classId" id="class-options"></select></label>
+              <label>Personagem<select name="gender"><option value="homem">Homem</option><option value="mulher">Mulher</option></select></label>
+              <label>Idade<select name="age"><option value="jovem">Jovem · 16 a 18</option><option value="adulto">Adulto · 30 a 40</option></select></label>
+            </div>
+            <div id="sheet-stats" class="sheet-stats"></div>
+            <div class="setup-actions"><button class="primary" type="submit">Salvar personagem</button><button id="cancel-profile" class="text-button" type="button">Voltar</button></div>
+          </div>
+        </form>
+      </section>
+      <section id="world" hidden>
+        <h1>As Terras da Névoa</h1>
+        <p>Estradas antigas ligam vilas espalhadas pelos vales. Ao cair da noite, as lanternas nas pontes guiam viajantes e avisam aos vigias que o caminho segue aberto.</p>
+        <p>A aventura de teste começa num desses postos, à beira de um rio encoberto pela neblina.</p>
+        <div class="setup-actions"><button id="play-solo" class="primary" type="button">Jogar solo</button><button id="open-room" type="button">Sala multiplayer</button><button id="back-roster" class="text-button" type="button">Personagens</button></div>
+      </section>
+      <section id="lobby" hidden>
+        <h1>Sala multiplayer</h1>
+        <form id="room-form" class="room-form">
+          <label>Endereço do servidor Cloudflare<input id="room-server" type="url" placeholder="https://…workers.dev" required></label>
+          <label>Código da sala<input id="room-code" maxlength="8" autocapitalize="characters"></label>
+          <div class="setup-actions"><button class="primary" type="submit" value="join">Entrar na sala</button><button type="submit" value="create" formnovalidate>Criar sala</button><button id="back-world" class="text-button" type="button">Voltar</button></div>
+        </form>
+        <p id="room-status" role="status"></p>
+        <ul id="room-members"></ul>
+        <button id="room-start" class="primary" type="button" hidden>Entrar na aventura</button>
       </section>
     </div>
   </main>
@@ -60,12 +102,17 @@
       <div class="composer-top">
         <div class="active-character">
           <span id="active-portrait" class="portrait" data-portrait="lia" aria-hidden="true"></span>
-          <strong id="active-name">Lia</strong>
+          <strong id="active-name"></strong>
+          <span id="resource-count"></span>
         </div>
         <fieldset class="modes" aria-label="Tipo da mensagem">
           <label><input type="radio" name="mode" value="acao" checked><span>Ação</span></label>
           <label><input type="radio" name="mode" value="fala"><span>Fala</span></label>
         </fieldset>
+      </div>
+      <div class="turn-options">
+        <label id="target-label" hidden>Para <select id="speech-target"></select></label>
+        <label id="power-label"><input id="use-power" type="checkbox"> <span id="power-name"></span></label>
       </div>
       <div class="input-row">
         <textarea id="intent" aria-label="Sua ação ou fala" rows="2" maxlength="600" placeholder="O que seu personagem faz?" required></textarea>

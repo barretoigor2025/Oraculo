@@ -1,4 +1,7 @@
-import { characters, checkFor, roll } from './rules.js';
+import { checkFor, roll } from './rules.js';
+import { characterSheet, cost } from './characters.js';
+import { initSetup, openSetup, setArt } from './setup.js';
+import { roomRequest } from './rooms.js';
 import { adjudicate, narrateRoll } from './groq.js';
 
 const byId = id => document.getElementById(id);
@@ -9,7 +12,14 @@ const feed = byId('feed');
 const turns = byId('turns');
 const retry = byId('retry');
 const settings = byId('settings');
-const character = byId('character');
+const target = byId('speech-target');
+const usePower = byId('use-power');
+let character;
+let energy = 0;
+let room;
+let revision = 0;
+let roomTimer;
+const knownNpcs = new Set(['Nara']);
 const keyInput = byId('key');
 const keyForm = byId('key-form');
 const keyStatus = byId('key-status');
@@ -45,7 +55,9 @@ function reveal(node) {
 }
 
 function updateMode() {
-  input.placeholder = form.elements.mode.value === 'fala' ? 'O que seu personagem diz?' : 'O que seu personagem faz?';
+  const speaking = form.elements.mode.value === 'fala';
+  byId('target-label').hidden = !speaking;
+  input.placeholder = speaking ? 'O que seu personagem diz?' : 'O que seu personagem faz?';
 }
 
 function requestRoll(check, turn) {
@@ -104,20 +116,50 @@ function requestRoll(check, turn) {
   });
 }
 
-function characterCard(speaker, kind, badgeText = '') {
-  const card = element('div', `character-card ${kind}`);
-  const face = element('span', 'portrait');
-  const portrait = speaker.toLocaleLowerCase('pt-BR').split(/\s+/)[0];
-  if (['lia', 'teo', 'nara'].includes(portrait)) face.dataset.portrait = portrait;
-  else face.textContent = Array.from(speaker)[0];
+function avatar(name, receiver = false) {
+  const face = element('span', receiver ? 'portrait recipient' : 'portrait');
+  const profile = [character, ...(room?.state.players || [])].find(player => player?.name === name);
+  if (profile) {
+    face.classList.add('class-portrait');
+    setArt(face, profile);
+  } else if (['Lia', 'Teo', 'Nara'].includes(name)) face.dataset.portrait = name.toLowerCase();
+  else face.textContent = Array.from(name)[0];
+  if (receiver) face.title = name;
   face.setAttribute('aria-hidden', 'true');
+  return face;
+}
+
+function characterCard(speaker, kind, badgeText = '', recipient = '') {
+  const card = element('div', `character-card ${kind}`);
   const body = element('div', 'card-body');
   const header = element('div', 'card-head');
   const badge = element('span', 'badge', badgeText);
-  header.append(element('strong', '', speaker), badge);
+  const name = element('strong', '', speaker);
+  if (recipient) name.append(element('small', 'recipient-name', ` → ${recipient}`));
+  header.append(name, badge);
   body.append(header);
-  card.append(face, body);
+  card.append(avatar(speaker), body);
+  if (recipient) {
+    card.classList.add('addressed');
+    card.append(avatar(recipient, true));
+  }
   return { card, body, badge };
+}
+
+function renderTargets() {
+  const current = target.value;
+  const names = new Set([...knownNpcs, ...(room?.state.players.map(player => player.name) || [])]);
+  names.delete(character?.name);
+  target.replaceChildren(new Option('Todos', ''));
+  for (const name of names) target.add(new Option(name, name));
+  if (names.has(current)) target.value = current;
+  else if (names.has('Nara')) target.value = 'Nara';
+}
+
+function renderResource() {
+  byId('resource-count').textContent = `${character.resource} ${energy}/${character.max}`;
+  byId('power-name').textContent = `${character.power} · ${cost}`;
+  usePower.disabled = busy || Boolean(pending) || energy < cost;
 }
 
 function typeText(node, value) {
@@ -148,29 +190,33 @@ function typeText(node, value) {
   });
 }
 
-async function renderResolution(turn, { events }) {
-  for (const { kind, speaker, action, line } of events) {
+async function renderResolution(turn, { events }, animate = true) {
+  for (const { kind, speaker, recipient, action, line } of events) {
     if (kind === 'npc') {
-      const { card, body } = characterCard(speaker, 'npc');
+      knownNpcs.add(speaker);
+      const { card, body } = characterCard(speaker, 'npc', '', line ? recipient : '');
       const paragraph = element('p', 'reaction-text');
       body.append(paragraph);
       turn.append(card);
       reveal(card);
-      await typeText(paragraph, [action, line && `“${line}”`].filter(Boolean).join('\n'));
+      const value = [action, line && `“${line}”`].filter(Boolean).join('\n');
+      if (animate) await typeText(paragraph, value);
+      else paragraph.textContent = value;
     } else {
       const section = element('div', 'narration');
       const paragraph = element('p');
       section.append(element('strong', 'narrator-label', 'Narrador'), paragraph);
       turn.append(section);
       reveal(section);
-      await typeText(paragraph, action);
+      if (animate) await typeText(paragraph, action);
+      else paragraph.textContent = action;
     }
   }
 }
 
 function updateControls() {
   for (const control of form.elements) control.disabled = busy || Boolean(pending);
-  character.disabled = busy || Boolean(pending);
+  if (character) renderResource();
   keyInput.disabled = busy;
   confirmKey.disabled = busy;
   reset.disabled = busy;
@@ -180,6 +226,7 @@ function updateControls() {
 }
 
 function showHome(visible) {
+  byId('setup').hidden = true;
   home.hidden = !visible;
   feed.hidden = gameFooter.hidden = settings.hidden = visible;
   settings.open = false;
@@ -233,34 +280,74 @@ function needKey() {
 
 enterGame.addEventListener('click', () => {
   if (!needKey()) return;
-  showHome(false);
-  feed.focus();
+  showHome(true);
+  home.hidden = true;
+  openSetup();
 });
 backHome.addEventListener('click', () => {
+  clearInterval(roomTimer);
   showHome(true);
   enterGame.focus();
 });
 updateKeyStatus(confirmedKey ? 'Chave salva neste navegador.' : '');
 
+async function syncRoom() {
+  const session = room;
+  if (!session || busy || pending || feed.hidden) return;
+  try {
+    const state = await roomRequest(session.server, `/rooms/${session.state.code}`);
+    if (room !== session || busy || pending) return;
+    await readRoom(state);
+  } catch (error) {
+    if (room === session && !busy) status.textContent = error.message;
+  }
+}
+
+async function readRoom(state) {
+  if (state.revision < revision) return;
+  room.state = state;
+  energy = state.energy ?? energy;
+  renderResource();
+  for (const entry of state.turns.filter(turn => turn.id > revision)) {
+    const node = element('article', 'turn');
+    const result = entry.result;
+    const badge = result ? `${result.die} + ${result.bonus} = ${result.total} · ${result.success ? 'Sucesso' : 'Falha'}` : '';
+    const { card, body } = characterCard(entry.actor, 'player', badge, entry.recipient);
+    body.append(element('p', '', entry.mode === 'fala' ? `“${entry.intent}”` : entry.intent));
+    node.append(card);
+    turns.append(node);
+    renderResolution(node, { events: entry.events }, false);
+    scene = entry.scene;
+    history.push(entry);
+  }
+  revision = state.revision;
+  renderTargets();
+}
+
 async function remember(turn, context, result, resolution) {
+  const entry = { actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
+    requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene };
+  if (room) {
+    const state = await roomRequest(room.server, `/rooms/${room.state.code}/turn`, { revision: context.revision, turn: entry });
+    room.state = state;
+    revision = state.turns.find(item => item.requestId === context.requestId)?.id ?? state.revision;
+    energy = state.energy ?? energy;
+  } else if (context.power) energy -= cost;
   scene = resolution.scene;
-  history.push({ actor: context.actor, mode: context.mode, intent: context.intent, result, events: resolution.events });
+  history.push(entry);
+  if (context.power) usePower.checked = false;
   await renderResolution(turn, resolution);
+  renderTargets();
   status.textContent = '';
 }
 
 async function finishRoll(key) {
   status.textContent = 'A Groq está narrando a consequência…';
   const { turn, context, result } = pending;
-  const resolution = await narrateRoll(key, { ...context, result });
-  await remember(turn, context, result, resolution);
+  pending.resolution ||= await narrateRoll(key, { ...context, result });
+  await remember(turn, context, result, pending.resolution);
   pending = null;
 }
-
-character.addEventListener('change', () => {
-  byId('active-portrait').dataset.portrait = character.value;
-  byId('active-name').textContent = characters[character.value].name;
-});
 
 form.addEventListener('change', updateMode);
 form.addEventListener('submit', async event => {
@@ -270,16 +357,18 @@ form.addEventListener('submit', async event => {
   const key = needKey();
   if (!key) return;
   const mode = form.elements.mode.value;
-  const characterId = character.value;
-  const actor = characters[characterId].name;
-  const context = { actor, mode, intent, scene, history: history.slice(-6) };
+  if (!character) return;
+  const actor = character.name;
+  const recipient = mode === 'fala' ? target.value : '';
+  const power = usePower.checked && energy >= cost ? { name: character.power, effect: character.effect } : null;
+  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, history: history.slice(-6) };
 
   busy = true;
   updateControls();
   status.textContent = 'A Groq está interpretando a jogada…';
   const turn = element('article', 'turn');
   const label = mode === 'fala' ? 'Fala' : 'Ação';
-  const { card, body, badge } = characterCard(actor, 'player', label);
+  const { card, body, badge } = characterCard(actor, 'player', label, recipient);
   body.append(element('p', '', mode === 'fala' ? `“${intent}”` : intent));
   turn.append(card);
   turns.append(turn);
@@ -287,7 +376,7 @@ form.addEventListener('submit', async event => {
 
   try {
     const decision = await adjudicate(key, context);
-    const check = decision.check ? checkFor(characterId, decision.check) : null;
+    const check = decision.check ? checkFor(character, decision.check) : null;
     if (check) {
       status.textContent = '';
       const result = await requestRoll(check, turn);
@@ -305,11 +394,20 @@ form.addEventListener('submit', async event => {
       await remember(turn, context, null, decision.resolution);
     }
   } catch (error) {
-    if (!pending) turn.remove();
+    if (!pending) {
+      turn.remove();
+      input.value = intent;
+    }
+    if (error.roomStatus === 409) {
+      pending = null;
+      turn.remove();
+      input.value = intent;
+    }
     status.textContent = pending ? error.message + ' Seu resultado foi guardado.' : error.message;
   } finally {
     busy = false;
     updateControls();
+    if (room) void syncRoom();
   }
 });
 
@@ -322,15 +420,22 @@ retry.addEventListener('click', async () => {
   try {
     await finishRoll(key);
   } catch (error) {
-    status.textContent = error.message + ' Seu resultado foi guardado.';
+    if (error.roomStatus === 409) {
+      input.value = pending.context.intent;
+      pending.turn.remove();
+      pending = null;
+      status.textContent = error.message;
+    } else status.textContent = error.message + ' Seu resultado foi guardado.';
   } finally {
     busy = false;
     updateControls();
+    if (room) void syncRoom();
   }
 });
 
 reset.addEventListener('click', () => {
-  if (busy) return;
+  if (busy || room) return;
+  energy = character.max;
   history.length = 0;
   scene = openingScene;
   pending = null;
@@ -347,3 +452,35 @@ reset.addEventListener('click', () => {
 const opening = characterCard('Nara', 'npc');
 opening.body.append(element('p', '', '“Se a luz ficar acesa, o outro lado vai saber que ainda estamos aqui.”'));
 byId('opening-reaction').append(opening.card);
+
+initSetup({
+  onHome: () => showHome(true),
+  onPlay: (profile, session) => {
+    clearInterval(roomTimer);
+    character = characterSheet(profile);
+    energy = character.max;
+    room = session;
+    revision = 0;
+    pending = null;
+    scene = openingScene;
+    history.length = 0;
+    turns.replaceChildren();
+    knownNpcs.clear();
+    knownNpcs.add('Nara');
+    input.value = '';
+    usePower.checked = false;
+    status.textContent = '';
+    reset.hidden = Boolean(room);
+    setArt(byId('active-portrait'), profile);
+    byId('active-portrait').classList.add('class-portrait');
+    byId('active-name').textContent = character.name;
+    showHome(false);
+    renderTargets();
+    updateControls();
+    if (room) {
+      void readRoom(room.state);
+      roomTimer = setInterval(syncRoom, 3500);
+    }
+    feed.focus();
+  },
+});

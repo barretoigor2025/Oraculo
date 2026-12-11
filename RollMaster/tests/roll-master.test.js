@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { characterSheet } from '../src/characters.js';
 import { checkFor, roll } from '../src/rules.js';
 import { adjudicate, narrateRoll } from '../src/groq.js';
 
 const verdict = {
-  events: [{ kind: 'npc', speaker: 'Nara', action: 'Tira um pedaço de pão do bolso.', line: 'Agora que você perguntou, estou sim.' }],
+  events: [{ kind: 'npc', speaker: 'Nara', recipient: 'Lia', action: 'Tira um pedaço de pão do bolso.', line: 'Agora que você perguntou, estou sim.' }],
   scene: 'Nara tem pão e a lanterna segue apagada.',
 };
 const response = payload => async () => ({
@@ -27,10 +28,10 @@ test('questions are sent verbatim to Groq and return the Groq narration', async 
 test('the game calculates the roll and sends its exact result back for narration', async () => {
   const proposal = { skill: 'agilidade', dc: 14, stakes: 'Acender a lanterna entre rajadas.', difficulties: ['As rajadas apagam o pavio.'] };
   const answer = await adjudicate('mock', {}, response({ check: proposal, resolution: null }));
-  const result = roll(checkFor('lia', answer.check), () => 0.45);
+  const result = roll(checkFor(characterSheet({ name: 'Lia', classId: 'ladrao', gender: 'mulher', age: 'adulto' }), answer.check), () => 0.45);
   assert.equal(result.total, 14);
   assert.equal(result.success, true);
-  assert.throws(() => checkFor('lia', { ...proposal, dc: -1 }));
+  assert.throws(() => checkFor(characterSheet({ name: 'Lia', classId: 'ladrao', gender: 'mulher', age: 'adulto' }), { ...proposal, dc: -1 }));
   await narrateRoll('mock', { result }, (url, options) => {
     assert.deepEqual(JSON.parse(JSON.parse(options.body).messages[1].content).result, result);
     return response(verdict)();
@@ -49,9 +50,9 @@ test('the game drops player dialogue and exact echoes from Groq', async () => {
     resolution: {
       ...verdict,
       events: [
-        { kind: 'narrador', speaker: '', action: '“Tá com fome, Nara?”', line: '' },
-        { kind: 'npc', speaker: 'Lia (jogadora)', action: '', line: intent },
-        { kind: 'npc', speaker: 'Nara', action: '', line: intent },
+        { kind: 'narrador', speaker: '', recipient: '', action: '“Tá com fome, Nara?”', line: '' },
+        { kind: 'npc', speaker: 'Lia (jogadora)', recipient: '', action: '', line: intent },
+        { kind: 'npc', speaker: 'Nara', recipient: 'Lia', action: '', line: intent },
         ...verdict.events,
       ],
     },
@@ -63,8 +64,8 @@ test('the consequences retain the order returned by the game master', async () =
   const ordered = {
     ...verdict,
     events: [
-      { kind: 'narrador', speaker: '', action: 'A pedra cai no rio.', line: '' },
-      { kind: 'npc', speaker: 'Nara', action: 'Olha para as ondas.', line: 'Que barulho foi esse?' },
+      { kind: 'narrador', speaker: '', recipient: '', action: 'A pedra cai no rio.', line: '' },
+      { kind: 'npc', speaker: 'Nara', recipient: 'Lia', action: 'Olha para as ondas.', line: 'Que barulho foi esse?' },
     ],
   };
   assert.deepEqual(await narrateRoll('mock', {}, response(ordered)), ordered);
