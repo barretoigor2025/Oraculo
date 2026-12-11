@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { characterSheet } from '../src/characters.js';
+import { characterSheet, classes, cost, readSlots } from '../src/characters.js';
 import { checkFor, roll } from '../src/rules.js';
 import { adjudicate, narrateRoll } from '../src/groq.js';
 
@@ -69,4 +69,17 @@ test('the consequences retain the order returned by the game master', async () =
     ],
   };
   assert.deepEqual(await narrateRoll('mock', {}, response(ordered)), ordered);
+});
+
+test('saved paladin profiles become the novice support class without losing their identity', () => {
+  const saved = { name: 'Seren', gender: 'mulher', classId: 'paladino' };
+  const slots = readSlots({ getItem: () => JSON.stringify([saved]) });
+  assert.equal(slots.length, 4);
+  assert.deepEqual(slots[0], { ...saved, classId: 'novico' });
+  assert.equal(Object.hasOwn(classes, 'paladino'), false);
+  const sheet = characterSheet(saved);
+  assert.equal(sheet.className, 'Noviça');
+  assert.equal(sheet.resource, 'Mana');
+  assert.equal(sheet.power, 'Alento');
+  assert.equal(cost, 2);
 });

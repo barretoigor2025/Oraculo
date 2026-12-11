@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { characterSheet, cost, validProfile } from '../src/characters.js';
+import { characterSheet, cost, resolveClassId, validProfile } from '../src/characters.js';
 
 const json = (value, status = 200) => Response.json(value, { status });
 const fail = (message, status = 400) => json({ message }, status);
@@ -57,8 +57,9 @@ export class Room extends DurableObject {
         if (!validProfile(payload?.profile)) return fail('Ficha inválida.');
         const existing = game.players.find(player => player.token === token);
         const { name, classId, gender } = payload.profile;
-        const profile = { name, classId, gender };
-        if (existing && ['name', 'classId', 'gender'].some(field => existing.profile[field] !== profile[field])) {
+        const profile = { name, classId: resolveClassId(classId), gender };
+        if (existing && (existing.profile.name !== name || existing.profile.gender !== gender
+            || resolveClassId(existing.profile.classId) !== profile.classId)) {
           return fail('Use a ficha com que você entrou nesta sala.', 409);
         }
         if (!existing) {

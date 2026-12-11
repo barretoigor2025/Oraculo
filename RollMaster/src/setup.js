@@ -1,4 +1,4 @@
-import { characterSheet, classes, cost, readSlots, validProfile } from './characters.js';
+import { characterSheet, classes, cost, readSlots, resolveClassId, validProfile } from './characters.js';
 import { roomRequest } from './rooms.js';
 
 const byId = id => document.getElementById(id);
@@ -25,10 +25,11 @@ function button(label, handler) {
 }
 
 export function setArt(node, profile) {
-  node.dataset.class = profile.classId;
+  const classId = resolveClassId(profile.classId);
+  node.dataset.class = classId;
   node.dataset.gender = profile.gender;
   if (node.classList.contains('full-art')) {
-    const art = new URL(`../assets/adultos/${profile.classId}-${profile.gender}.webp`, import.meta.url);
+    const art = new URL(`../assets/adultos/${classId}-${profile.gender}.webp`, import.meta.url);
     node.src = art.href;
   }
 }

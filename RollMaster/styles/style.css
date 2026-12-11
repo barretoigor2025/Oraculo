@@ -165,7 +165,7 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 .class-portrait[data-gender=mulher] { --variant-y: 100%; }
 .class-portrait[data-class=mago] { --class-x: 20%; }
 .class-portrait[data-class=arqueiro] { --class-x: 40%; }
-.class-portrait[data-class=paladino] { --class-x: 60%; }
+.class-portrait[data-class=novico] { --class-x: 60%; }
 .class-portrait[data-class=ladrao] { --class-x: 80%; }
 .class-portrait[data-class=barbaro] { --class-x: 100%; }
 @media (max-width: 460px) {

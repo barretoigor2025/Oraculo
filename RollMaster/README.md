@@ -20,7 +20,7 @@ Para rodar os testes, execute `npm test` a partir desta pasta.
 
 ## Personagens e salas
 
-Crie e edite até quatro fichas de personagens adultos neste navegador. Há seis classes, incluindo arqueiro e arqueira. Cada classe tem atributos,
+Crie e edite até quatro fichas de personagens adultos neste navegador. Há seis classes. Noviço e noviça usam mana para amparar aliados com Alento. Fichas de paladino passam a usar a classe de suporte. Cada classe tem atributos,
 uma habilidade e um recurso. Marque a habilidade junto da sua ação para
 usá-la. O custo é aplicado quando a jogada é concluída.
 
