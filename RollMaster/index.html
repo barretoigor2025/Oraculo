@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#151c22">
+  <meta name="theme-color" content="#16121c">
   <title>Roll Master</title>
   <link rel="stylesheet" href="./styles/style.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand"><span aria-hidden="true">◆</span> Roll Master</div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Roll Master</div>
     <details id="settings">
       <summary>Partida</summary>
       <div class="settings">
@@ -30,9 +30,11 @@
   <main id="feed" aria-label="Cena e conversa" tabindex="0">
     <div class="story">
       <section class="opening">
-        <p class="location">Posto da ponte · Anoitecer</p>
-        <h1>A luz na neblina</h1>
-        <p>A neblina cobre o rio. Na entrada da ponte, Nara tenta acender a lanterna do posto. O vento entra pelas ripas e apaga a chama antes que ela pegue no pavio.</p>
+        <div class="scene-cover">
+          <p class="location">Posto da ponte · Anoitecer</p>
+          <h1>A luz na neblina</h1>
+        </div>
+        <p class="scene-intro">A neblina cobre o rio. Na entrada da ponte, Nara tenta acender a lanterna do posto. O vento entra pelas ripas e apaga a chama antes que ela pegue no pavio.</p>
         <div id="opening-reaction"></div>
       </section>
       <div id="turns" role="log" aria-label="Jogadas e respostas" aria-live="polite"></div>
@@ -40,10 +42,16 @@
   </main>
   <footer>
     <form id="composer">
-      <fieldset class="modes" aria-label="Tipo da mensagem">
-        <label><input type="radio" name="mode" value="acao" checked><span>Ação</span></label>
-        <label><input type="radio" name="mode" value="fala"><span>Fala</span></label>
-      </fieldset>
+      <div class="composer-top">
+        <div class="active-character">
+          <span id="active-portrait" class="portrait" data-portrait="lia" aria-hidden="true"></span>
+          <strong id="active-name">Lia</strong>
+        </div>
+        <fieldset class="modes" aria-label="Tipo da mensagem">
+          <label><input type="radio" name="mode" value="acao" checked><span>Ação</span></label>
+          <label><input type="radio" name="mode" value="fala"><span>Fala</span></label>
+        </fieldset>
+      </div>
       <div class="input-row">
         <textarea id="intent" aria-label="Sua ação ou fala" rows="2" maxlength="600" placeholder="O que seu personagem faz?" required></textarea>
         <button id="send" type="submit" aria-label="Enviar">↑</button>

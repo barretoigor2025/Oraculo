@@ -182,6 +182,11 @@ async function finishRoll(key) {
   pending = null;
 }
 
+character.addEventListener('change', () => {
+  byId('active-portrait').dataset.portrait = character.value;
+  byId('active-name').textContent = characters[character.value].name;
+});
+
 form.addEventListener('change', updateMode);
 form.addEventListener('submit', async event => {
   event.preventDefault();

@@ -77,3 +77,29 @@ textarea { border: 1px solid #657178; background: #11181c; color: inherit; borde
 .settings .key-row button { width: auto; background: var(--mint); color: #151c22; padding-inline: 14px; font-weight: 700; }
 #key-status { margin: 4px 0 0; color: var(--mint); font-size: .85rem; }
 #key-status:empty { display: none; }
+
+.brand { display: flex; align-items: center; gap: 10px; color: #fae5c9; letter-spacing: .01em; }
+.brand .brand-mark { display: grid; place-items: center; width: 28px; aspect-ratio: 1; margin: 0; border: 1px solid #8a6a50; border-radius: 7px; color: var(--amber); background: #33261f; font-size: 1rem; }
+summary { border: 1px solid #584a63; border-radius: 8px; padding: 3px 10px; font-size: .88rem; }
+main { background: radial-gradient(ellipse at 70% 0%, #2b2236 0%, #17141d 60%); }
+.scene-cover { display: flex; flex-direction: column; justify-content: end; min-height: clamp(128px, 26vw, 202px); padding: 18px clamp(15px, 4vw, 27px); margin-bottom: 17px; border-radius: 12px; border: 1px solid #66546f; background: linear-gradient(90deg, #171220d9, #21172d65 63%, #1b15253b), linear-gradient(0deg, #140f1be8, transparent 64%), url('../assets/bridge.webp') 70% 50% / cover no-repeat; }
+.scene-cover h1 { margin: 4px 0 0; color: #fff0dc; text-shadow: 0 2px 12px #170e1e; }
+.scene-cover .location { color: #eee2f3; }
+.scene-intro { color: #e2dbe5; }
+.character-card { border-radius: 10px; }
+.player { background: linear-gradient(110deg, #3c2b24, #292024); }
+.npc { background: linear-gradient(110deg, #362948, #262034); }
+footer { box-shadow: 0 -10px 32px #100d155e; }
+.composer-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+.active-character { display: flex; align-items: center; gap: 8px; color: #f7dfc3; font-size: .88rem; }
+.active-character .portrait { width: 28px; }
+.composer-top .modes { margin: 0; border: 1px solid #544662; padding: 2px; border-radius: 8px; background: #17131f; }
+.modes span { padding-block: 3px; }
+.modes input:checked + span { color: #21182b; }
+textarea { background: #17131f; border-color: #6e5d78; }
+#send { background: linear-gradient(150deg, #f1cc99, #cd905e); }
+@media (max-width: 400px) {
+  .story { padding-inline: 13px; }
+  footer { padding-inline: 13px; }
+  .character-card { gap: 9px; padding: 9px 10px; }
+}
