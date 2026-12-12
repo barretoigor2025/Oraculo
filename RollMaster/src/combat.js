@@ -1,5 +1,5 @@
 import { setArt } from './setup.js';
-import { fairFormation } from './mhoried.js';
+import { fairFormation, fullBodyFor } from './mhoried.js';
 
 export function combatResult(combat, result, health, maxHealth, roster) {
   const known = roster.get(combat.name);
@@ -42,6 +42,8 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     sprite.src = enemy.sprite === 'espantalho-poco'
       ? new URL('../assets/npcs/espantalho-poco.webp', import.meta.url).href
       : new URL('../assets/npcs/espantalho.webp', import.meta.url).href;
+  } else if (fullBodyFor(enemy.name)) {
+    sprite.src = fullBodyFor(enemy.name);
   } else {
     sprite.classList.add('full-art');
     setArt(sprite, { classId: enemy.beast ? 'barbaro' : 'guerreiro', gender: 'homem' });
@@ -61,6 +63,7 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     if (enemy.incoming) {
       const fair = fairFormation.find(item=>item.name===profile.name);
       if (fair) backup.src = fair.sprite === 'espantalho-poco' ? new URL('../assets/npcs/espantalho-poco.webp',import.meta.url).href : new URL('../assets/npcs/espantalho.webp',import.meta.url).href;
+      else if(fullBodyFor(profile.name)) backup.src=fullBodyFor(profile.name);
       else { backup.classList.add('full-art'); setArt(backup,{classId:'guerreiro',gender:'homem'}); }
     } else {
       backup.classList.add('full-art');

@@ -272,3 +272,17 @@ test('five adapted NPC portraits resolve by canonical ID and names', async () =>
   const current=campaignContext('castelo_mhoried',new Set(['prologo','mhoried_market']),{},0);
   assert.match(current.cast.find(n=>n.id==='npc_catherine_laskaris').direction,/culpa privada/);
 });
+
+test('five NPCs have separate full body assets and canonical heights', async () => {
+  const {fullBodyFor,portraitFor,npcHeightFor}=await import('../src/mhoried.js');
+  const {existsSync}=await import('node:fs');
+  for(const [name,height] of [['Catherine',168],['Sam',171],['Finn',162],['Methodios',180],['Aelar',177]]){
+    const portrait=portraitFor(name);
+    const full=fullBodyFor(name);
+    assert.notEqual(portrait,full);
+    assert.match(full,/full-body\/.*\.webp$/);
+    assert.equal(npcHeightFor(name),height);
+    assert.ok(existsSync(new URL(full)));
+    assert.ok(existsSync(new URL(portrait)));
+  }
+});

@@ -1,6 +1,6 @@
 import { startInitiative, advanceInitiative, activeTurn, encounterProposal } from './initiative.js';
 import { combatResult, combatStage, exitCombat, showImpact } from './combat.js';
-import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAttackArt, fairFormation, fairFormationFor, fairReveal, fairSetting, fairWarning, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, portraitFor, prologue, sceneAtmosphere, scenes, startScene } from './mhoried.js';
+import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAttackArt, fairFormation, fairFormationFor, fairReveal, fairSetting, fairWarning, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, portraitFor, npcHeightFor, prologue, sceneAtmosphere, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost, equipmentFor, attributeLabels } from './characters.js';
 import { initSetup, openSetup, setArt, renderSavedCampaigns } from './setup.js';
@@ -47,7 +47,7 @@ function encounterOpponent(data) {
   const activeFormation = sceneId === startScene && scarecrowsLeft > 0 ? formation : [];
   const name = data.name.trim().slice(0, 80);
   const canonical = activeFormation.find(item => item.name.toLowerCase() === name.toLowerCase());
-  const opponent = { name, height: Number.isInteger(data.height) ? Math.max(40, Math.min(480, data.height)) : 180,
+  const opponent = { name, height: npcHeightFor(name) || (Number.isInteger(data.height) ? Math.max(40, Math.min(480, data.height)) : 180),
     incoming: data.incoming, counter:data.counter===true, supporters:Array.isArray(data.supporters)?data.supporters:[], beast: data.beast === true, fair: Boolean(canonical) };
   if (canonical) Object.assign(opponent, canonical);
   if (typeof data.position === 'string' && data.position.trim()) opponent.position = data.position.trim().slice(0, 200);

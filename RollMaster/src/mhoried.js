@@ -99,15 +99,35 @@ const adaptedPortraits = {
   npc_mutter_grimmhaar: new URL('../assets/npcs/mutter-grimmhaar.webp', import.meta.url).href,
 };
 
-export function portraitFor(name) {
-  if (Object.hasOwn(adaptedPortraits,name)) return adaptedPortraits[name];
-  if (Object.hasOwn(cast,name)) return cast[name].portrait ? campaignAsset(cast[name].portrait) : "";
+const npcHeights = {npc_catherine_laskaris:168,npc_hobbleboot_sam:171,npc_finn_willowheel:162,npc_bishop_methodios:180,npc_aelar_eisenli:177};
+const npcBodies = {
+  npc_catherine_laskaris: new URL('../assets/npcs/full-body/catherine-laskaris.webp', import.meta.url).href,
+  npc_hobbleboot_sam: new URL('../assets/npcs/full-body/hobbleboot-sam.webp', import.meta.url).href,
+  npc_finn_willowheel: new URL('../assets/npcs/full-body/finn-willowheel.webp', import.meta.url).href,
+  npc_bishop_methodios: new URL('../assets/npcs/full-body/bishop-methodios.webp', import.meta.url).href,
+  npc_aelar_eisenli: new URL('../assets/npcs/full-body/aelar-eisenli.webp', import.meta.url).href,
+};
+
+function resolveNpc(name) {
+  if (Object.hasOwn(cast,name)) return name;
+  if (typeof name !== 'string' || !name.trim()) return '';
   const normalized = normalize(name);
   const matches = Object.entries(cast).filter(([, item]) =>
     normalize(item.name) === normalized || (normalized.length>=3 && normalize(item.name).split(/[^a-z0-9]+/).includes(normalized)));
-  if (matches.length !== 1) return '';
-  const [id, npc] = matches[0];
-  return adaptedPortraits[id] || (npc.portrait ? campaignAsset(npc.portrait) : '');
+  return matches.length===1 ? matches[0][0] : '';
+}
+
+export function portraitFor(name) {
+  const id=resolveNpc(name);
+  return adaptedPortraits[id] || (cast[id]?.portrait ? campaignAsset(cast[id].portrait) : '');
+}
+
+export function npcHeightFor(name) {
+  return npcHeights[resolveNpc(name)] || null;
+}
+
+export function fullBodyFor(name) {
+  return npcBodies[resolveNpc(name)] || '';
 }
 
 function normalize(name) {
