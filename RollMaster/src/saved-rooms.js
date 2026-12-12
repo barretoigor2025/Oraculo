@@ -34,3 +34,9 @@ export function rememberRoom(state, profile, progress = {}, storage = globalThis
   try { storage.setItem(key, JSON.stringify([record,...rooms.filter(r=>r.code!==state.code)].slice(0,20))); } catch {}
   return record;
 }
+
+
+export function forgetRoom(code, storage = globalThis.localStorage) {
+  try { storage.setItem(key, JSON.stringify(savedRooms(storage).filter(r => r.code !== code))); return true; }
+  catch { return false; }
+}

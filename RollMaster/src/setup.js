@@ -1,6 +1,6 @@
 import { characterSheet, classAbilities, classes, cost, attributeLabels, readSlots, resolveClassId, validProfile } from './characters.js';
 import { roomRequest } from './rooms.js';
-import { savedRooms, rememberRoom } from './saved-rooms.js';
+import { savedRooms, rememberRoom, forgetRoom } from './saved-rooms.js';
 import { scenes } from './mhoried.js';
 
 const byId = id => document.getElementById(id);
@@ -124,6 +124,32 @@ function renderMembers(state) {
     item.append(art, name, details, presence);
     memberList.append(item);
   }
+  for(let i=state.players.length;i<4;i++){
+    const item=document.createElement('li');
+    item.className='lobby-character lobby-empty';
+    const icon=document.createElement('span');icon.textContent='+';
+    const label=document.createElement('small');label.textContent='Vaga disponível';
+    item.append(icon,label);memberList.append(item);
+  }
+}
+
+function renderLobby(state) {
+  byId('room-form').hidden=true;
+  byId('room-waiting').hidden=false;
+  byId('room-invite-code').textContent=state.code;
+  byId('room-progress').textContent=state.players.length+'/4 jogadores · '+state.players.filter(p=>p.online).length+' online';
+  byId('room-start').hidden=!state.isHost || state.started;
+  byId('room-start').disabled=!state.canStart || state.started;
+  byId('room-hint').textContent=state.started?'A aventura começou.':state.isHost?(state.canStart?'Todos online. Você já pode iniciar.':'Aguardando pelo menos mais um jogador. Todos os inscritos precisam estar online.'):'Aguardando o anfitrião iniciar a aventura…';
+  renderMembers(state);
+}
+
+function resetLobby() {
+  room=null;
+  byId('room-form').hidden=false;
+  byId('room-waiting').hidden=true;
+  byId('room-status').textContent='';
+  byId('room-code').value='';
 }
 
 async function refreshLobby(onPlay) {
@@ -135,12 +161,20 @@ async function refreshLobby(onPlay) {
     if (room === current) {
       current.state = state;
       rememberRoom(state,roomProfile);
-      renderMembers(state);
-      byId('room-start').hidden = !state.isHost || state.started;
+      renderLobby(state);
+      byId('room-status').textContent='';
       if (state.started) onPlay(roomProfile, room);
     }
-  } catch {
-    // Leave the last successful roster visible while the connection recovers.
+  } catch(error) {
+    if(room===current){
+      if(error.roomStatus===410 || error.roomStatus===404){
+        forgetRoom(current.state.code,storage);resetLobby();renderSavedCampaigns(onPlay);
+        byId('room-status').textContent=error.message;
+      }else{
+        byId('room-start').disabled=true;
+        byId('room-status').textContent='Reconectando à sala…';
+      }
+    }
   } finally { navigating = false; }
 }
 
@@ -180,15 +214,35 @@ export function renderSavedCampaigns(onPlay = resumeHandler) {
           byId('setup').hidden=false;
           show('lobby');
           byId('room-code').value=current.code;
-          byId('room-share').hidden=false;
-          byId('room-start').hidden=!current.isHost;
-          byId('room-status').textContent='Sala '+current.code;
-          renderMembers(current);
+          byId('room-status').textContent='';
+          renderLobby(current);
         }
-      }catch(error){message.textContent=error.message;}
+      }catch(error){if([404,410].includes(error.roomStatus)){forgetRoom(record.code,storage);renderSavedCampaigns(onPlay);}message.textContent=error.message;}
       finally{resume.disabled=false;navigating=false;}
     });
-    card.append(info,resume);
+    const remove=button(record.isHost?'Excluir':'Remover',async()=>{
+      if(navigating)return;
+      const confirmed=window.confirm(record.isHost
+        ? 'Excluir a sala '+record.code+' para todos? A campanha não poderá ser retomada.'
+        : 'Remover a sala '+record.code+' apenas da sua lista? A campanha dos outros jogadores continuará.');
+      if(!confirmed)return;
+      navigating=true;resume.disabled=true;remove.disabled=true;
+      const message=byId('saved-room-status');
+      try{
+        if(record.isHost){
+          try{await roomRequest('firebase',`/rooms/${record.code}/delete`,{});}
+          catch(error){if(![404,410].includes(error.roomStatus))throw error;}
+        }
+        if(!forgetRoom(record.code,storage))throw new Error('Não foi possível atualizar a lista neste navegador.');
+        if(room?.state.code===record.code)resetLobby();
+        renderSavedCampaigns(onPlay);
+        message.textContent='Campanha removida.';
+      }catch(error){message.textContent=error.message;}
+      finally{navigating=false;resume.disabled=false;remove.disabled=false;}
+    });
+    remove.className='saved-remove';
+    const actions=document.createElement('div');actions.className='saved-actions';actions.append(resume,remove);
+    card.append(info,actions);
     list.append(card);
   }
 }
@@ -213,7 +267,8 @@ export function initSetup({ onHome, onPlay, hasKey }) {
   byId('continue-roster').addEventListener('click', () => show('world'));
   byId('back-roster').addEventListener('click', () => show('roster'));
   byId('play-solo').addEventListener('click', () => onPlay(slots[selected], null));
-  byId('open-room').addEventListener('click', () => show('lobby'));
+  byId('open-room').addEventListener('click', () => {resetLobby();show('lobby');});
+  byId('room-return').addEventListener('click',()=>{renderSavedCampaigns(onPlay);onHome();});
   byId('back-world').addEventListener('click', () => show('world'));
 
   byId('room-form').addEventListener('submit', async event => {
@@ -231,7 +286,7 @@ export function initSetup({ onHome, onPlay, hasKey }) {
     navigating = true;
     room = null;
     byId('room-start').hidden = true;
-    byId('room-share').hidden = true;
+    byId('room-waiting').hidden = true;
     byId('room-members').replaceChildren();
     status.textContent = 'Conectando à sala…';
     try {
@@ -241,10 +296,8 @@ export function initSetup({ onHome, onPlay, hasKey }) {
       rememberRoom(state, roomProfile);
       renderSavedCampaigns(onPlay);
       byId('room-code').value = state.code;
-      byId('room-share').hidden = false;
-      status.textContent = state.isHost ? `Sala ${state.code}. Compartilhe o código; inicie quando todos estiverem aqui.` : `Sala ${state.code}. Aguardando o anfitrião iniciar.`;
-      renderMembers(state);
-      byId('room-start').hidden = !state.isHost || state.started;
+      renderLobby(state);
+      byId('room-status').textContent='';
       if (state.started) onPlay(roomProfile, room);
     } catch (error) {
       status.textContent = error.message;
@@ -256,10 +309,10 @@ export function initSetup({ onHome, onPlay, hasKey }) {
   byId('room-share').addEventListener('click', async () => {
     if (!room) return;
     try { await navigator.clipboard.writeText(room.state.code); byId('room-status').textContent = 'Código copiado: ' + room.state.code; }
-    catch { byId('room-code').select(); }
+    catch { const range=document.createRange();range.selectNodeContents(byId('room-invite-code'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);byId('room-status').textContent='Selecione e copie o código acima.'; }
   });
   byId('room-start').addEventListener('click', async () => {
-    if (!room || navigating || !room.state.isHost) return;
+    if (!room || navigating || !room.state.isHost || !room.state.canStart) return;
     if (!hasKey()) { byId('room-status').textContent = 'Confirme sua chave Groq na tela inicial.'; return; }
     navigating = true;
     try {

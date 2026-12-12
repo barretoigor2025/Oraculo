@@ -4,7 +4,7 @@ import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAtt
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost, equipmentFor, attributeLabels } from './characters.js';
 import { initSetup, openSetup, setArt, renderSavedCampaigns } from './setup.js';
-import { savedRoom, rememberRoom } from './saved-rooms.js';
+import { savedRoom, rememberRoom, forgetRoom } from './saved-rooms.js';
 import { applyCanon, newCanon, canonicalRecall, visibleRelations } from './canon.js';
 import { roomRequest } from './rooms.js';
 import { adjudicate, narrateRoll } from './groq.js';
@@ -138,7 +138,9 @@ async function updatePresence() {
     if (room !== session) return;
     room.state.players = state.players;
     renderParty();
-  } catch { /* retry on the next heartbeat */ }
+  } catch(error) {
+    if(room===session && [404,410].includes(error.roomStatus)) closeDeletedRoom(session,error.message);
+  }
   finally { presenceBusy = false; }
 }
 function renderParty() {
@@ -649,6 +651,15 @@ async function serveRoomAI() {
   } catch { /* polling resumes on the next cycle */ }
   finally { servingAI = false; }
 }
+function closeDeletedRoom(session,message) {
+  if(room!==session)return;
+  forgetRoom(session.state.code);
+  clearInterval(roomTimer);clearInterval(aiTimer);clearInterval(presenceTimer);
+  room=null;pending=null;
+  showHome(true);
+  byId('saved-campaigns').hidden=false;
+  byId('saved-room-status').textContent=message;
+}
 async function syncRoom() {
   const session = room;
   if (!session || busy || pending || feed.hidden) return;
@@ -661,7 +672,8 @@ async function syncRoom() {
     updateControls();
     void driveTurn();
   } catch (error) {
-    if (room === session && !busy) status.textContent = error.message;
+    if(room===session && [404,410].includes(error.roomStatus)) closeDeletedRoom(session,error.message);
+    else if (room === session && !busy) status.textContent = error.message;
   }
 }
 

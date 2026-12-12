@@ -24,7 +24,7 @@
         <h1 id="home-title">Roll Master</h1>
       </div>
       <section id="saved-campaigns" class="home-panel" hidden aria-labelledby="saved-title">
-        <h2 id="saved-title">Continuar campanha</h2>
+        <h2 id="saved-title">Minhas campanhas</h2>
         <div id="saved-room-list"></div>
         <p id="saved-room-status" role="status"></p>
       </section>
@@ -83,9 +83,18 @@
           <div class="setup-actions"><button class="primary" type="submit" value="join">Entrar na sala</button><button type="submit" value="create" formnovalidate>Criar sala</button><button id="back-world" class="text-button" type="button">Voltar</button></div>
         </form>
         <p id="room-status" role="status"></p>
-        <button id="room-share" type="button" hidden>Copiar código</button>
-        <ul id="room-members"></ul>
-        <button id="room-start" class="primary" type="button" hidden>Entrar na aventura</button>
+        <div id="room-waiting" hidden>
+          <div class="room-invite">
+            <span>Código de convite</span>
+            <strong id="room-invite-code"></strong>
+            <button id="room-share" type="button">Copiar código</button>
+          </div>
+          <p id="room-progress" role="status"></p>
+          <ul id="room-members"></ul>
+          <button id="room-start" class="primary" type="button" hidden disabled>Iniciar aventura</button>
+          <p id="room-hint" class="room-hint"></p>
+          <button id="room-return" class="text-button" type="button">Salvar sala e voltar à tela inicial</button>
+        </div>
       </section>
     </div>
   </main>

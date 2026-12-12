@@ -353,3 +353,16 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 .diary-entry { border-bottom:1px solid var(--line); margin:.6rem 0; padding:.25rem 0 .5rem; overflow-wrap:anywhere; font-size:.82rem; }
 .diary-entry strong { color:var(--amber); }
 .diary-entry p { margin:.2rem 0; }
+/* Dedicated waiting room; keep invite and roster inside the viewport. */
+#room-waiting { max-width:620px; margin:0 auto; text-align:center; }
+.room-invite { display:grid; justify-items:center; gap:.35rem; border:1px solid #8e6c4c; border-radius:12px; padding:1rem; background:linear-gradient(135deg,#392819,#231c2d); }
+.room-invite span,.room-hint { color:var(--muted); font-size:.85rem; }
+.room-invite strong { color:var(--amber); font-size:2.2rem; letter-spacing:.25em; font-variant-numeric:tabular-nums; }
+#room-progress { font-size:.9rem; color:var(--amber); margin:.7rem 0; }
+.lobby-empty { justify-content:center; min-height:95px; border-style:dashed; opacity:.65; background:transparent; }
+.lobby-empty span { font-size:1.75rem; color:var(--muted); }
+#room-start { width:min(100%,320px); }
+#room-start:disabled { opacity:.45; cursor:not-allowed; }
+#room-return { display:block; margin:.75rem auto; }
+.saved-actions { display:flex; flex-direction:column; gap:.35rem; flex-shrink:0; }
+.saved-room-card .saved-remove { background:transparent; border-color:#80545f; color:#ef9eaa; font-size:.78rem; }

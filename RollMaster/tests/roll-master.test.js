@@ -297,3 +297,41 @@ test('physical sprite scale excludes transparent padding and respects Finn and B
   assert.equal(Math.round(brutus.visibleHeight),Math.round(200*scale));
   assert.ok(brutus.width>0&&finn.width>0);
 });
+
+test('multiplayer lobby requires two online members and closed campaigns cannot be rejoined', async () => {
+  const {createRoomClient}=await import('../src/rooms.js');
+  let state, version=0;
+  const fetcher=async(url,options)=>{
+    if(options.method==='PATCH'){
+      state=JSON.parse(JSON.parse(options.body).fields.rollMasterState.stringValue);
+      version++;
+    }
+    return {ok:true,json:async()=>({fields:{rollMasterState:{stringValue:JSON.stringify(state)}},updateTime:String(version)})};
+  };
+  const host=createRoomClient('host',fetcher), guest=createRoomClient('guest',fetcher);
+  const profile={name:'Brutus',classId:'barbaro',gender:'homem'};
+  const room=await host('firebase','/rooms',{profile});
+  const path='/rooms/'+room.code;
+  assert.match(room.code,/^\d{5}$/);
+  assert.equal(room.canStart,false);
+  await assert.rejects(host('firebase',path+'/start',{}),e=>e.roomStatus===409);
+  await guest('firebase',path+'/join',{profile:{name:'Leroy',classId:'arqueiro',gender:'homem'}});
+  assert.equal((await host('firebase',path)).canStart,true);
+  await assert.rejects(guest('firebase',path+'/delete',{}),e=>e.roomStatus===403);
+  state.players[1].lastSeen=Date.now()-20000;
+  await assert.rejects(host('firebase',path+'/start',{}),e=>e.roomStatus===409);
+  await guest('firebase',path+'/presence',{});
+  assert.equal((await host('firebase',path+'/start',{})).started,true);
+  assert.deepEqual(await host('firebase',path+'/delete',{}),{code:room.code,deleted:true});
+  await assert.rejects(guest('firebase',path+'/presence',{}),e=>e.roomStatus===410);
+  await assert.rejects(guest('firebase',path+'/join',{profile}),e=>e.roomStatus===410);
+});
+test('removing a saved campaign leaves the other saved rooms intact',async()=>{
+  const {rememberRoom,forgetRoom,savedRooms}=await import('../src/saved-rooms.js');
+  const data=new Map(), storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const profile={name:'Brutus',classId:'barbaro',gender:'homem'};
+  rememberRoom({code:'12345'},profile,{},storage);
+  rememberRoom({code:'54321'},profile,{},storage);
+  assert.equal(forgetRoom('12345',storage),true);
+  assert.deepEqual(savedRooms(storage).map(r=>r.code),['54321']);
+});

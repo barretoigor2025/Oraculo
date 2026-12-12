@@ -79,8 +79,11 @@ function owner(game) {
   if (active?.kind === 'enemy') return alive[(state.round + state.cursor) % alive.length]?.profile.name;
   return game.narrativeTurn;
 }
+export function lobbyReady(players) {
+  return players.length >= 2 && players.every(online);
+}
 function stateFor(game, member) {
-  return { code:game.code, started:game.started, host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
+  return { code:game.code, started:game.started, canStart:lobbyReady(game.players), host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
     players:game.players.map(p=>({...p.profile,level:1,energy:p.energy,online:online(p),lastSeen:p.lastSeen||0})), revision:game.revision, turns:game.turns,
     energy:member.energy, profile:member.profile, readRevision:member.readRevision, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants, npcMemory:game.npcMemory, canon:game.canon,archiveStart:game.archiveStart,
     readBarrier:{revision:game.readRevision,waiting:waiting(game)}, ai:game.ai || null };
@@ -100,7 +103,7 @@ function profileRecord(profile, id) {
 
 export function createRoomClient(id = identity(), fetcher = fetch) {
   return async function roomRequest(_server, path, body) {
-    const match = path.match(/^\/rooms(?:\/([0-9]{5}|[A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result|presence|archive))?)?$/);
+    const match = path.match(/^\/rooms(?:\/([0-9]{5}|[A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result|presence|archive|delete))?)?$/);
     if (!match) throw failure('Código da sala inválido.');
     const [,code,operation] = match;
     if (!code) {
@@ -122,6 +125,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
       try { document=await request('GET',roomUrl(code),null,fetcher); }
       catch(error) { if(error.roomStatus===404) throw failure('Sala não encontrada. Confira o código.',404); throw error; }
       const game=decode(document);
+      if (game.deleted) throw failure('Esta campanha foi excluída pelo anfitrião.',410);
       if (game.code!==code || !Array.isArray(game.players)) throw failure('Sala inválida.');
       let member=game.players.find(p=>p.id===id);
       const archiveWrites=[];
@@ -140,12 +144,23 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
         if (!member) throw failure('Entre na sala com seu personagem.',403);
         if (!operation) return stateFor(game,member);
         if (operation==='archive') return {...stateFor(game,member),archivedTurns:await archiveTurns(game,fetcher)};
-        if (operation==='presence') {
+        if (operation==='delete') {
+          if(game.players[0].id!==id) throw failure('Apenas o anfitrião pode excluir a campanha.',403);
+          try {
+            await request('PATCH',roomUrl(code)+'?currentDocument.updateTime='+encodeURIComponent(document.updateTime),encode({code,deleted:true,deletedAt:Date.now()}),fetcher);
+            return {code,deleted:true};
+          } catch(error) {
+            if (![409,412,400].includes(error.roomStatus) || attempt===5) throw error;
+            await delay(100*(attempt+1));
+            continue;
+          }
+        } else if (operation==='presence') {
           if (Date.now()-(member.lastSeen||0)<4500) return stateFor(game,member);
           member.lastSeen=Date.now();
         } else if (operation==='start') {
           if (game.players[0].id!==id) throw failure('Apenas o anfitrião inicia a aventura.',403);
           if (game.started) return stateFor(game,member);
+          if (!lobbyReady(game.players)) throw failure('Aguarde pelo menos dois jogadores; todos precisam estar online.',409);
           game.started=true;
           game.initialInitiative=initialOrder(game);
           game.narrativeTurn=game.players[0].profile.name;
