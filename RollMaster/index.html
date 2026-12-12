@@ -33,7 +33,7 @@
           </div>
           <p id="key-status" role="status"></p>
         </form>
-        <small id="groq-help">A chave é salva neste navegador. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Abrir console da Groq</a></small>
+        <small id="groq-help">A chave é salva neste navegador. Só o anfitrião precisa dela no multiplayer. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Abrir console da Groq</a></small>
         <div class="home-actions">
           <button id="enter-game" type="button">Escolher personagem</button>
           <button id="forget-key" type="button" hidden>Esquecer chave</button>
@@ -73,11 +73,12 @@
       <section id="lobby" hidden>
         <h1>Sala multiplayer</h1>
         <form id="room-form" class="room-form">
-          <label>Endereço do servidor Cloudflare<input id="room-server" type="url" placeholder="https://…workers.dev" required></label>
+          <p>Crie uma sala ou entre com o código recebido. O anfitrião controla a conexão com o mestre Groq.</p>
           <label>Código da sala<input id="room-code" maxlength="8" autocapitalize="characters"></label>
           <div class="setup-actions"><button class="primary" type="submit" value="join">Entrar na sala</button><button type="submit" value="create" formnovalidate>Criar sala</button><button id="back-world" class="text-button" type="button">Voltar</button></div>
         </form>
         <p id="room-status" role="status"></p>
+        <button id="room-share" type="button" hidden>Copiar código</button>
         <ul id="room-members"></ul>
         <button id="room-start" class="primary" type="button" hidden>Entrar na aventura</button>
       </section>

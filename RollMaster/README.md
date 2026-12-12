@@ -24,18 +24,22 @@ Crie e edite até quatro fichas de personagens adultos neste navegador. Há seis
 uma habilidade e um recurso. Marque a habilidade junto da sua ação para
 usá-la. O custo é aplicado quando a jogada é concluída.
 
-O modo solo funciona na versão estática. As salas usam uma API separada,
-em Cloudflare Workers com Durable Objects. A configuração e o código da API
-ficam em `cloudflare/`. Com uma conta Cloudflare autorizada:
+O multiplayer usa o Firestore do projeto Firebase do Oráculo, com documentos
+de sala identificados pelo prefixo `rollmaster_` na coleção `rooms`.
+O anfitrião confirma sua chave Groq, cria uma sala e compartilha o código de
+oito caracteres. Os convidados selecionam seus personagens e entram com
+esse código. O anfitrião inicia a aventura quando todos estiverem na sala.
 
-```sh
-npx wrangler deploy --config cloudflare/wrangler.toml
-```
+A chave Groq fica apenas no navegador do anfitrião; os pedidos de narração
+dos convidados são atendidos pelo navegador dele, que precisa permanecer
+aberto. As jogadas e confirmações são sincronizadas pelo Firebase, com
+pré-condições de versão para evitar sobrescritas concorrentes. Para retomar
+uma sessão, use o mesmo navegador, personagem e código.
 
-Informe a URL pública desse Worker em **Sala multiplayer** e compartilhe o
-código da sala. Cada navegador mantém a própria chave da Groq. Ela é enviada
-apenas à API da Groq. O Worker recebe fichas, jogadas e resultados resolvidos
-em modo cooperativo entre os participantes.
+O Firebase existente possui regras abertas nas coleções legadas. O código
+da sala identifica o grupo, mas não fornece autenticação de acesso.
+As salas são destinadas ao teste cooperativo; não inclua informações
+privadas nas jogadas.
 
 ## Mhoried
 

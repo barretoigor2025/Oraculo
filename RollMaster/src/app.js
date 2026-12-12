@@ -23,6 +23,8 @@ let energy = 0;
 let room;
 let revision = 0;
 let roomTimer;
+let aiTimer;
+let servingAI = false;
 const knownNpcs = new Set();
 const combatants = new Map();
 const injuries = new Map();
@@ -86,7 +88,8 @@ function alive(entry, clash, actor) {
   return (clash && entry.name === actor ? clash.playerLife : injuries.get(entry.name) ?? 1) > 0;
 }
 function initializeInitiative() {
-  if (!room) initiative = startInitiative(partyProfiles(), Math.random, null, formation);
+  if (room?.state.initialInitiative) initiative = room.state.initialInitiative;
+  else if (!room) initiative = startInitiative(partyProfiles(), Math.random, null, formation);
   else {
     let seed = parseInt(room.state.code, 16) >>> 0;
     initiative = startInitiative(partyProfiles(), () => {
@@ -96,6 +99,7 @@ function initializeInitiative() {
   }
 }
 function turnOwner() {
+  if (room?.state.turnOwner) return room.state.turnOwner;
   if (masterCheck) return masterCheck.actor;
   if (spotlight) return spotlight;
   const active = activeTurn(initiative);
@@ -113,12 +117,12 @@ async function acknowledgeRoom() {
 }
 function canAct() {
   const active = activeTurn(initiative);
-  return Boolean(character && !waitingForReaders() && !openingPending && currentHealth() > 0 && !masterCheck && (!spotlight || spotlight === character.name) && (!active || active.kind === 'player' && active.name === character.name));
+  return Boolean(character && (!room || room.state.turnOwner === character.name) && !waitingForReaders() && !openingPending && currentHealth() > 0 && !masterCheck && (!spotlight || spotlight === character.name) && (!active || active.kind === 'player' && active.name === character.name));
 }
 function renderInitiative() {
   const node = byId('initiative');
   const active = activeTurn(initiative);
-  node.hidden = openingPending || (!active && !masterCheck && !spotlight && (!character || currentHealth() > 0));
+  node.hidden = openingPending || (!active && !masterCheck && !spotlight && !room && (!character || currentHealth() > 0));
   if (active) {
     node.textContent = active.kind === 'player' && active.name === character.name
       ? `Rodada ${initiative.round} · Sua vez`
@@ -126,6 +130,7 @@ function renderInitiative() {
   } else if (masterCheck) node.textContent = `Teste solicitado · ${masterCheck.actor}`;
   else if (spotlight) node.textContent = `Turno de ${spotlight} · O mestre aguarda sua ação`;
   else if (character && currentHealth() <= 0) node.textContent = 'Seu personagem está incapacitado.';
+  else if (room) node.textContent = room.state.turnOwner === character.name ? 'Sua vez' : `Turno de ${room.state.turnOwner || 'Mestre'}`;
 }
 function gameContext(actor, intent, mode = 'acao', recipient = '', power = null) {
   return { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene,
@@ -143,7 +148,7 @@ async function driveTurn() {
   if (waitingForReaders() || openingPending || busy || pending || feed.hidden || turnError || !character || turnOwner() !== character.name) return;
   const active = activeTurn(initiative);
   if (!masterCheck && active?.kind !== 'enemy') return;
-  if (!confirmedKey) return;
+  if (!confirmedKey && (!room || room.state.isHost)) return;
   busy = true;
   updateControls();
   const turn = element('article', 'turn');
@@ -155,7 +160,7 @@ async function driveTurn() {
   context.masterTurn = active?.kind === 'enemy' ? active : {kind:'check',name:character.name,skill:masterCheck?.skill};
   try {
     status.textContent = 'O mestre está conduzindo o turno…';
-    const decision = masterCheck ? {check:masterCheck} : await adjudicate(confirmedKey, context);
+    const decision = masterCheck ? {check:masterCheck} : await askMaster('adjudicate', context, confirmedKey);
     if (decision.check) {
       const check = checkFor(character, decision.check);
       const opponent = encounterOpponent(decision.check.combat);
@@ -490,18 +495,52 @@ function needKey() {
 }
 
 enterGame.addEventListener('click', () => {
-  if (!needKey()) return;
   showHome(true);
   home.hidden = true;
   openSetup();
 });
 backHome.addEventListener('click', () => {
   clearInterval(roomTimer);
+  clearInterval(aiTimer);
   showHome(true);
   enterGame.focus();
 });
 updateKeyStatus(confirmedKey ? 'Chave salva neste navegador.' : '');
 
+async function askMaster(kind, context, key) {
+  const action = kind === 'adjudicate' ? adjudicate : narrateRoll;
+  if (!room || room.state.isHost) return action(key, context);
+  const session = room;
+  const id = crypto.randomUUID();
+  const path = `/rooms/${session.state.code}`;
+  await roomRequest(session.server, path + '/ai-request', {id, kind, context, revision:context.revision});
+  status.textContent = 'Aguardando o mestre do anfitrião…';
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const state = await roomRequest(session.server, path);
+    if (state.revision !== context.revision) throw Object.assign(new Error('A cena avançou.'), {roomStatus:409});
+    if (state.ai?.id !== id || !state.ai.done) continue;
+    if (state.ai.error) throw new Error(state.ai.error);
+    return state.ai.result;
+  }
+  throw new Error('O anfitrião não respondeu. Verifique se está com o jogo aberto e tente novamente.');
+}
+async function serveRoomAI() {
+  if (!room?.state.isHost || servingAI || !confirmedKey || feed.hidden) return;
+  const session = room;
+  servingAI = true;
+  try {
+    const state = await roomRequest(session.server, `/rooms/${session.state.code}`);
+    const job = state.ai;
+    if (!job || job.done || Date.now() - job.created > 90000) return;
+    let result, error;
+    try { result = await (job.kind === 'adjudicate' ? adjudicate : narrateRoll)(confirmedKey, job.context); }
+    catch (reason) { error = reason.message; }
+    await roomRequest(session.server, `/rooms/${session.state.code}/ai-result`, {id:job.id,result,error});
+  } catch { /* polling resumes on the next cycle */ }
+  finally { servingAI = false; }
+}
 async function syncRoom() {
   const session = room;
   if (!session || busy || pending || feed.hidden) return;
@@ -621,6 +660,8 @@ async function readRoom(state) {
     history.push(entry);
   }
   revision = state.revision;
+  for (const [name, life] of Object.entries(state.injuries || {})) injuries.set(name, life);
+  for (const item of Object.values(state.combatants || {})) combatants.set(item.name, item);
   renderTargets();
   if (room.state.readBarrier?.waiting.includes(character.name)) await acknowledgeRoom();
 }
@@ -673,7 +714,7 @@ async function remember(turn, context, result, resolution) {
 async function finishRoll(key) {
   status.textContent = 'A Groq está narrando a consequência…';
   const { turn, context, result } = pending;
-  pending.resolution ||= await narrateRoll(key, { ...context, result });
+  pending.resolution ||= await askMaster('narrateRoll', { ...context, result }, key);
   await remember(turn, context, result, pending.resolution);
   pending = null;
 }
@@ -711,8 +752,8 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   const intent = input.value.trim();
   if (busy || pending || !intent || !canAct()) return;
-  const key = needKey();
-  if (!key) return;
+  const key = room && !room.state.isHost ? '' : needKey();
+  if (!key && (!room || room.state.isHost)) return;
   const mode = form.elements.mode.value;
   if (!character) return;
   const actor = character.name;
@@ -733,7 +774,7 @@ form.addEventListener('submit', async event => {
   reveal(card);
 
   try {
-    const decision = await adjudicate(key, context);
+    const decision = await askMaster('adjudicate', context, key);
     const check = decision.check ? checkFor(character, decision.check) : null;
     if (check) {
       status.textContent = '';
@@ -776,8 +817,8 @@ retry.addEventListener('click', async () => {
   if (busy) return;
   if (!pending && turnError) { turnError = false; void driveTurn(); return; }
   if (!pending) return;
-  const key = needKey();
-  if (!key) return;
+  const key = room && !room.state.isHost ? '' : needKey();
+  if (!key && (!room || room.state.isHost)) return;
   busy = true;
   updateControls();
   try {
@@ -860,8 +901,11 @@ byId('campaign-prologue').textContent = prologue;
 resetCampaign();
 initSetup({
   onHome: () => showHome(true),
+  hasKey: () => Boolean(confirmedKey),
   onPlay: (profile, session) => {
+    if (!session && !needKey()) return;
     clearInterval(roomTimer);
+    clearInterval(aiTimer);
     character = characterSheet(profile);
     const abilities = classAbilities(character);
     powerChoice.replaceChildren(...abilities.map(({name}) => new Option(name, name)));
@@ -886,7 +930,8 @@ initSetup({
     updateControls();
     if (room) {
       void syncRoom();
-      roomTimer = setInterval(syncRoom, 3500);
+      roomTimer = setInterval(syncRoom, 1800);
+      if (room.state.isHost) aiTimer = setInterval(serveRoomAI, 1200);
     }
     feed.focus();
     if (!room) void driveTurn();

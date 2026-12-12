@@ -117,13 +117,15 @@ async function refreshLobby() {
     if (room === current) {
       current.state = state;
       renderMembers(state);
+      byId('room-start').hidden = !state.isHost || state.started;
+      if (state.started) { navigating = true; onPlay(slots[selected], room); navigating = false; }
     }
   } catch {
     // Leave the last successful roster visible while the connection recovers.
   }
 }
 
-export function initSetup({ onHome, onPlay }) {
+export function initSetup({ onHome, onPlay, hasKey }) {
   const options = byId('class-options');
   for (const [key, value] of Object.entries(classes)) options.add(new Option(value.name, key));
   byId('back-start').addEventListener('click', onHome);
@@ -144,30 +146,34 @@ export function initSetup({ onHome, onPlay }) {
   byId('play-solo').addEventListener('click', () => onPlay(slots[selected], null));
   byId('open-room').addEventListener('click', () => show('lobby'));
   byId('back-world').addEventListener('click', () => show('world'));
-  try { byId('room-server').value = localStorage.getItem('rollMaster.roomServer') || ''; } catch {}
+
   byId('room-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (navigating) return;
     const status = byId('room-status');
-    const server = byId('room-server').value.trim();
+    const server = 'firebase';
     const code = byId('room-code').value.toUpperCase().trim();
     const create = event.submitter?.value === 'create';
-    if (!server || (!create && !/^[A-F0-9]{8}$/.test(code))) {
-      status.textContent = 'Informe o endereço do Worker e, para entrar, o código de oito caracteres.';
+    if (!create && !/^[A-F0-9]{8}$/.test(code)) {
+      status.textContent = 'Informe o código de oito caracteres.';
       return;
     }
+    if (create && !hasKey()) { status.textContent = 'O anfitrião precisa confirmar sua chave Groq na tela inicial.'; return; }
     navigating = true;
     room = null;
     byId('room-start').hidden = true;
+    byId('room-share').hidden = true;
     byId('room-members').replaceChildren();
     status.textContent = 'Conectando à sala…';
     try {
       const state = await roomRequest(server, create ? '/rooms' : `/rooms/${code}/join`, { profile: slots[selected] });
       room = { server, state };
-      try { localStorage.setItem('rollMaster.roomServer', server); } catch {}
-      status.textContent = `Sala ${state.code}. Compartilhe esse código com o grupo.`;
+      byId('room-code').value = state.code;
+      byId('room-share').hidden = false;
+      status.textContent = state.isHost ? `Sala ${state.code}. Compartilhe o código; inicie quando todos estiverem aqui.` : `Sala ${state.code}. Aguardando o anfitrião iniciar.`;
       renderMembers(state);
-      byId('room-start').hidden = false;
+      byId('room-start').hidden = !state.isHost || state.started;
+      if (state.started) onPlay(slots[selected], room);
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -175,7 +181,19 @@ export function initSetup({ onHome, onPlay }) {
     }
   });
   setInterval(refreshLobby, 3500);
-  byId('room-start').addEventListener('click', () => {
-    if (room) onPlay(slots[selected], room);
+  byId('room-share').addEventListener('click', async () => {
+    if (!room) return;
+    try { await navigator.clipboard.writeText(room.state.code); byId('room-status').textContent = 'Código copiado: ' + room.state.code; }
+    catch { byId('room-code').select(); }
+  });
+  byId('room-start').addEventListener('click', async () => {
+    if (!room || navigating || !room.state.isHost) return;
+    if (!hasKey()) { byId('room-status').textContent = 'Confirme sua chave Groq na tela inicial.'; return; }
+    navigating = true;
+    try {
+      room.state = await roomRequest(room.server, `/rooms/${room.state.code}/start`, {});
+      onPlay(slots[selected], room);
+    } catch(error) { byId('room-status').textContent = error.message; }
+    finally { navigating = false; }
   });
 }
