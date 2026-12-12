@@ -4,7 +4,8 @@ import { fairFormationFor } from './mhoried.js';
 
 const project = import.meta.env?.VITE_FIREBASE_PROJECT_ID || 'oraculo-rpg-dadfe';
 const base = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/rooms`;
-const codePattern = /^[A-F0-9]{8}$/;
+const codePattern = /^(?:[0-9]{5}|[A-F0-9]{8})$/;
+const online = player => Date.now() - (player.lastSeen || 0) < 16000;
 const tokenKey = 'rollMaster.roomToken.v1';
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let token;
@@ -40,7 +41,7 @@ function decode(document) {
 }
 function encode(game) { return {fields:{rollMasterState:{stringValue: JSON.stringify(game)}}}; }
 function waiting(game) {
-  return game.players.filter(player => player.readRevision < game.readRevision).map(player => player.profile.name);
+  return game.players.filter(player => online(player) && player.readRevision < game.readRevision).map(player => player.profile.name);
 }
 function living(game) {
   return game.players.filter(player => (game.injuries?.[player.profile.name] ?? 1) > 0);
@@ -58,7 +59,7 @@ function owner(game) {
 }
 function stateFor(game, member) {
   return { code:game.code, started:game.started, host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
-    players:game.players.map(p=>p.profile), revision:game.revision, turns:game.turns,
+    players:game.players.map(p=>({...p.profile,level:1,energy:p.energy,online:online(p),lastSeen:p.lastSeen||0})), revision:game.revision, turns:game.turns,
     energy:member.energy, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants,
     readBarrier:{revision:game.readRevision,waiting:waiting(game)}, ai:game.ai || null };
 }
@@ -72,20 +73,26 @@ function initialOrder(game) {
 function profileRecord(profile, id) {
   if (!validProfile(profile)) throw failure('Ficha inválida.');
   const {name,classId,gender} = profile;
-  return {id,profile:{name:name.trim(),classId,gender},energy:characterSheet(profile).max,readRevision:-1};
+  return {id,profile:{name:name.trim(),classId,gender},energy:characterSheet(profile).max,readRevision:-1,lastSeen:Date.now()};
 }
 
 export function createRoomClient(id = identity(), fetcher = fetch) {
   return async function roomRequest(_server, path, body) {
-    const match = path.match(/^\/rooms(?:\/([A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result))?)?$/);
+    const match = path.match(/^\/rooms(?:\/([0-9]{5}|[A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result|presence))?)?$/);
     if (!match) throw failure('Código da sala inválido.');
     const [,code,operation] = match;
     if (!code) {
-      const newCode=crypto.randomUUID().slice(0,8).toUpperCase();
       const player=profileRecord(body?.profile,id);
-      const game={code:newCode,started:false,players:[player],revision:0,readRevision:0,turns:[],injuries:{},combatants:{}};
-      await request('PATCH',roomUrl(newCode)+'?currentDocument.exists=false',encode(game),fetcher);
-      return stateFor(game,player);
+      for (let attempt=0;attempt<12;attempt++) {
+        const newCode=String(10000+crypto.getRandomValues(new Uint32Array(1))[0]%90000);
+        const game={code:newCode,started:false,players:[player],revision:0,readRevision:0,turns:[],injuries:{},combatants:{}};
+        try {
+          await request('PATCH',roomUrl(newCode)+'?currentDocument.exists=false',encode(game),fetcher);
+          return stateFor(game,player);
+        } catch(error) {
+          if (![409,412,400].includes(error.roomStatus) || attempt===11) throw error;
+        }
+      }
     }
     if (!codePattern.test(code)) throw failure('Código inválido.');
     for (let attempt=0;attempt<6;attempt++) {
@@ -99,16 +106,20 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
         const player=profileRecord(body?.profile,id);
         if (member) {
           if (JSON.stringify(member.profile)!==JSON.stringify(player.profile)) throw failure('Entre com a ficha original desta sala.',409);
-          return stateFor(game,member);
-        }
+          member.lastSeen=Date.now();
+        } else {
         if (game.started) throw failure('A aventura já começou.',409);
         if (game.players.length>=4) throw failure('A sala está cheia.',409);
         if (game.players.some(p=>p.profile.name.toLowerCase()===player.profile.name.toLowerCase())) throw failure('Já existe um personagem com esse nome.',409);
         game.players.push(player); member=player;
+        }
       } else {
         if (!member) throw failure('Entre na sala com seu personagem.',403);
         if (!operation) return stateFor(game,member);
-        if (operation==='start') {
+        if (operation==='presence') {
+          if (Date.now()-(member.lastSeen||0)<4500) return stateFor(game,member);
+          member.lastSeen=Date.now();
+        } else if (operation==='start') {
           if (game.players[0].id!==id) throw failure('Apenas o anfitrião inicia a aventura.',403);
           if (game.started) return stateFor(game,member);
           game.started=true;
@@ -121,7 +132,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           const turn=body?.turn;
           if (typeof turn?.requestId!=='string') throw failure('Jogada inválida.');
           if (game.turns.some(t=>t.requestId===turn.requestId && t.actor===member.profile.name)) return stateFor(game,member);
-          if (!game.started || body.revision!==game.revision || waiting(game).length) throw failure('Aguarde a confirmação da cena atual.',409);
+          if (!game.started || body.revision!==game.revision || member.readRevision<game.readRevision || waiting(game).length) throw failure('Aguarde a confirmação da cena atual.',409);
           if (owner(game) && owner(game)!==member.profile.name) throw failure('Aguarde seu turno.',409);
           if (turn.actor!==member.profile.name || !Array.isArray(turn.events) || turn.events.length>8 || typeof turn.scene!=='string' || !['acao','fala'].includes(turn.mode)) throw failure('Jogada inválida.');
           if (turn.power && member.energy<cost) throw failure('Recurso insuficiente.');
@@ -141,7 +152,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           // Keep the complete log until nearing Firestore's document size limit.
           while (JSON.stringify(game).length>650000 && game.turns.length>1) game.turns.shift();
         } else if (operation==='ai-request') {
-          if (!game.started || body.revision!==game.revision || waiting(game).length || (owner(game) && owner(game)!==member.profile.name)) throw failure('Aguarde seu turno.',409);
+          if (!game.started || body.revision!==game.revision || member.readRevision<game.readRevision || waiting(game).length || (owner(game) && owner(game)!==member.profile.name)) throw failure('Aguarde seu turno.',409);
           if (!['adjudicate','narrateRoll'].includes(body.kind) || body.context?.actor!==member.profile.name || typeof body.id!=='string') throw failure('Pedido do mestre inválido.');
           if (game.ai?.id===body.id) return stateFor(game,member);
           if (game.ai && !game.ai.done && Date.now()-game.ai.created<90000) throw failure('O mestre está atendendo outra solicitação.',409);
@@ -152,6 +163,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           game.ai={...game.ai,done:true,result:body.result??null,error:body.error??null};
         } else throw failure('Operação inválida.');
       }
+      member.lastSeen=Date.now();
       try {
         await request('PATCH',roomUrl(code)+'?currentDocument.updateTime='+encodeURIComponent(document.updateTime),encode(game),fetcher);
         return stateFor(game,member);

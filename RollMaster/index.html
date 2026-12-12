@@ -74,7 +74,7 @@
         <h1>Sala multiplayer</h1>
         <form id="room-form" class="room-form">
           <p>Crie uma sala ou entre com o código recebido. O anfitrião controla a conexão com o mestre Groq.</p>
-          <label>Código da sala<input id="room-code" maxlength="8" autocapitalize="characters"></label>
+          <label>Código da sala<input id="room-code" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="off"></label>
           <div class="setup-actions"><button class="primary" type="submit" value="join">Entrar na sala</button><button type="submit" value="create" formnovalidate>Criar sala</button><button id="back-world" class="text-button" type="button">Voltar</button></div>
         </form>
         <p id="room-status" role="status"></p>
@@ -107,6 +107,7 @@
   </main>
   <footer id="game-footer" hidden>
     <form id="composer">
+      <div id="party-presence" hidden aria-label="Grupo na sala"></div>
       <div id="initiative" hidden aria-live="polite"></div>
       <div class="composer-top">
         <div class="active-character">

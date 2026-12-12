@@ -23,8 +23,15 @@ export function characterSheet(profile) {
   const classId = resolveClassId(profile.classId);
   const rule = classes[classId];
   const [vigor, agilidade, investigar, influencia] = rule.stats;
-  return { ...profile, ...rule, classId, height: rule.height - (profile.gender === 'mulher' ? 3 : 0), name: profile.name, className: profile.gender === 'mulher' ? rule.female : rule.name,
-    modifiers: { vigor, agilidade, investigar, influencia } };
+  const values = { forca:vigor, agilidade, destreza:classId === 'arqueiro' || classId === 'ladrao' ? 4 : Math.max(1,agilidade-1),
+    vitalidade:classId === 'barbaro' ? 4 : vigor, inteligencia:investigar, percepcao:investigar, carisma:influencia };
+  const attributes = Object.fromEntries(Object.entries(values).map(([key, modifier]) => {
+    const base = modifier >= 3 ? 12 : 10;
+    const bonus = 10 + modifier * 2 - base;
+    return [key,{base,bonus,total:base+bonus,modifier}];
+  }));
+  return { ...profile, ...rule, level:1, attributes, classId, height: rule.height - (profile.gender === 'mulher' ? 3 : 0), name: profile.name, className: profile.gender === 'mulher' ? rule.female : rule.name,
+    modifiers: { ...values, vigor, investigar, influencia } };
 }
 
 export function validProfile(profile) {
@@ -53,3 +60,5 @@ const startingGear = {
   barbaro: ['Machado de batalha', 'Armadura de couro'],
 };
 export function equipmentFor(profile) { return startingGear[resolveClassId(profile.classId)] || []; }
+
+export const attributeLabels = {forca:'Força',agilidade:'Agilidade',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma'};

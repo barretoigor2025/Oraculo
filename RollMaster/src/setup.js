@@ -1,4 +1,4 @@
-import { characterSheet, classAbilities, classes, cost, readSlots, resolveClassId, validProfile } from './characters.js';
+import { characterSheet, classAbilities, classes, cost, attributeLabels, readSlots, resolveClassId, validProfile } from './characters.js';
 import { roomRequest } from './rooms.js';
 
 const byId = id => document.getElementById(id);
@@ -70,7 +70,7 @@ function preview() {
   stats.replaceChildren();
   for (const line of [
     ['Altura', `${sheet.height} cm`],
-    ['Atributos', `Vigor +${sheet.modifiers.vigor} · Agilidade +${sheet.modifiers.agilidade} · Investigação +${sheet.modifiers.investigar} · Influência +${sheet.modifiers.influencia}`],
+    ['Atributos', Object.entries(sheet.attributes).map(([key,value])=>`${attributeLabels[key]} ${value.total}`).join(' · ')],
     [sheet.resource, String(sheet.max)],
     ...classAbilities(sheet).map(({name, effect}) => [`${name} · ${cost} ${sheet.resource.toLowerCase()}`, effect]),
   ]) {
@@ -104,7 +104,20 @@ function renderMembers(state) {
   memberList.replaceChildren();
   for (const profile of state.players) {
     const item = document.createElement('li');
-    item.textContent = `${profile.name} · ${characterSheet(profile).className}`;
+    item.className = 'lobby-character';
+    const art = document.createElement('img');
+    art.className = 'full-art lobby-art';
+    art.alt = '';
+    setArt(art, profile);
+    const name = document.createElement('strong');
+    name.textContent = profile.name;
+    const details = document.createElement('small');
+    details.textContent = `${characterSheet(profile).className} · Nível ${profile.level || 1}`;
+    const presence = document.createElement('span');
+    presence.className = 'lobby-presence';
+    presence.textContent = (profile.online ? '● Online' : '● Offline') + (state.host === profile.name ? ' · Anfitrião' : '');
+    presence.dataset.online = String(Boolean(profile.online));
+    item.append(art, name, details, presence);
     memberList.append(item);
   }
 }
@@ -112,17 +125,18 @@ function renderMembers(state) {
 async function refreshLobby(onPlay) {
   const current = room;
   if (!current || navigating || byId('setup').hidden || byId('lobby').hidden) return;
+  navigating = true;
   try {
-    const state = await roomRequest(current.server, `/rooms/${current.state.code}`);
+    const state = await roomRequest(current.server, `/rooms/${current.state.code}/presence`, {});
     if (room === current) {
       current.state = state;
       renderMembers(state);
       byId('room-start').hidden = !state.isHost || state.started;
-      if (state.started) { navigating = true; onPlay(slots[selected], room); navigating = false; }
+      if (state.started) onPlay(slots[selected], room);
     }
   } catch {
     // Leave the last successful roster visible while the connection recovers.
-  }
+  } finally { navigating = false; }
 }
 
 export function initSetup({ onHome, onPlay, hasKey }) {
@@ -152,10 +166,10 @@ export function initSetup({ onHome, onPlay, hasKey }) {
     if (navigating) return;
     const status = byId('room-status');
     const server = 'firebase';
-    const code = byId('room-code').value.toUpperCase().trim();
+    const code = byId('room-code').value.trim();
     const create = event.submitter?.value === 'create';
-    if (!create && !/^[A-F0-9]{8}$/.test(code)) {
-      status.textContent = 'Informe o código de oito caracteres.';
+    if (!create && !/^[0-9]{5}$/.test(code)) {
+      status.textContent = 'Informe o código de cinco números.';
       return;
     }
     if (create && !hasKey()) { status.textContent = 'O anfitrião precisa confirmar sua chave Groq na tela inicial.'; return; }
@@ -180,7 +194,7 @@ export function initSetup({ onHome, onPlay, hasKey }) {
       navigating = false;
     }
   });
-  setInterval(() => refreshLobby(onPlay), 1800);
+  setInterval(() => refreshLobby(onPlay), 5000);
   byId('room-share').addEventListener('click', async () => {
     if (!room) return;
     try { await navigator.clipboard.writeText(room.state.code); byId('room-status').textContent = 'Código copiado: ' + room.state.code; }

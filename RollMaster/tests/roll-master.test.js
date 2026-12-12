@@ -185,3 +185,24 @@ test('fair scales to solo and scene atmosphere does not reveal hidden occupants'
   assert.doesNotMatch(sceneAtmosphere('acampamento_elfico'), /Kalos|Valmorien|Ysoria/);
   assert.doesNotMatch(sceneAtmosphere('encruzilhada'), /javali/);
 });
+
+test('character attributes show actual base, class bonus and total, with ability modifiers', async () => {
+  const sheet=characterSheet({name:'Brutus',classId:'barbaro',gender:'homem'});
+  assert.equal(sheet.attributes.forca.base+sheet.attributes.forca.bonus,sheet.attributes.forca.total);
+  assert.equal(sheet.attributes.forca.modifier,sheet.modifiers.forca);
+  const check=checkFor(sheet,{skill:'forca',dc:12,stakes:'Golpe',difficulties:['Terreno'],powerModifier:2},{name:'Arranque feroz'},2);
+  assert.equal(check.bonus,sheet.modifiers.forca+4);
+});
+
+test('combined blows and counterattacks calculate damage on the correct side', async () => {
+  const {combatResult}=await import('../src/combat.js');
+  const roster=new Map();
+  const combined=combatResult({name:'Espantalho',incoming:false,supporters:['Leroy']},{success:true},20,20,roster);
+  assert.equal(combined.enemyLife,2);
+  const counter=combatResult({name:'Espantalho',incoming:true,counter:true,supporters:[]},{success:true},20,20,roster);
+  assert.equal(counter.playerLife,20);
+  assert.equal(counter.enemyLife,4);
+  assert.equal(counter.counterHit,true);
+  const failed=combatResult({name:'Espantalho',incoming:true,counter:true,supporters:['Outro']},{success:false},20,20,roster);
+  assert.equal(failed.playerLife,15);
+});

@@ -27,13 +27,13 @@ usá-la. O custo é aplicado quando a jogada é concluída.
 O multiplayer usa o Firestore do projeto Firebase do Oráculo, com documentos
 de sala identificados pelo prefixo `rollmaster_` na coleção `rooms`.
 O anfitrião confirma sua chave Groq, cria uma sala e compartilha o código de
-oito caracteres. Os convidados selecionam seus personagens e entram com
+cinco dígitos. Os convidados selecionam seus personagens e entram com
 esse código. O anfitrião inicia a aventura quando todos estiverem na sala.
 
 A chave Groq fica apenas no navegador do anfitrião; os pedidos de narração
-dos convidados são atendidos pelo navegador dele, que precisa permanecer
-aberto. As jogadas e confirmações são sincronizadas pelo Firebase, com
-pré-condições de versão para evitar sobrescritas concorrentes. Para retomar
+dos convidados sem chave própria são atendidos pelo navegador dele, que precisa permanecer
+aberto. Convidados que configurarem uma chave própria podem continuar em seu turno com o anfitrião offline. As jogadas e confirmações são sincronizadas pelo Firebase, com
+pré-condições de versão para evitar sobrescritas concorrentes. A presença é consultada a cada cinco segundos e expira após 16 segundos. A partida aguarda o turno de um personagem ausente, mas as confirmações de leitura dos ausentes não bloqueiam os anteriores. Para retomar
 uma sessão, use o mesmo navegador, personagem e código.
 
 O Firebase existente possui regras abertas nas coleções legadas. O código
