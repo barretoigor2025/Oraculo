@@ -3,7 +3,8 @@ import { combatResult, combatStage, exitCombat, showImpact } from './combat.js';
 import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAttackArt, fairFormation, fairFormationFor, fairReveal, fairSetting, fairWarning, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, portraitFor, prologue, sceneAtmosphere, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost, equipmentFor, attributeLabels } from './characters.js';
-import { initSetup, openSetup, setArt } from './setup.js';
+import { initSetup, openSetup, setArt, renderSavedCampaigns } from './setup.js';
+import { savedRoom, rememberRoom } from './saved-rooms.js';
 import { roomRequest } from './rooms.js';
 import { adjudicate, narrateRoll } from './groq.js';
 
@@ -111,12 +112,16 @@ function turnOwner() {
   const living = partyProfiles().filter(profile => alive({kind:'player', name:profile.name}));
   return living[(initiative.round + initiative.cursor) % living.length]?.name;
 }
+function saveRoomProgress() {
+  if (room && character) rememberRoom(room.state,character,{opened:!openingPending,seenRevision:revision});
+}
 function waitingForReaders() {
   return Boolean(room?.state.readBarrier && room.state.readBarrier.waiting?.length);
 }
 async function acknowledgeRoom() {
   if (!room?.state.readBarrier) return;
   room.state = await roomRequest(room.server, `/rooms/${room.state.code}/ack`, {revision});
+  saveRoomProgress();
 }
 function canAct() {
   const active = activeTurn(initiative);
@@ -137,6 +142,9 @@ async function updatePresence() {
 function renderParty() {
   const bar = byId('party-presence');
   bar.hidden = !room;
+  const code=byId("current-room-code");
+  code.hidden=!room;
+  code.textContent=room ? "Sala "+room.state.code : "";
   if (!room) {bar.replaceChildren();return;}
   bar.replaceChildren();
   for (const profile of room.state.players) {
@@ -539,6 +547,7 @@ function showHome(visible) {
   home.hidden = !visible;
   feed.hidden = gameFooter.hidden = settings.hidden = visible;
   settings.open = false;
+  if (visible) renderSavedCampaigns();
 }
 
 function updateKeyStatus(message) {
@@ -739,7 +748,7 @@ async function replayCombat(node, entry) {
   panel.replaceChildren(element('h2','',entry.result.label||'Combate'),element('p','roll-result',`${entry.result.total} · ${combat.damage} de dano`));
 }
 
-async function readRoom(state) {
+async function readRoom(state, alreadyRead = 0) {
   if (state.revision < revision) return;
   room.state = state;
   if (openingPending) return;
@@ -764,22 +773,27 @@ async function readRoom(state) {
     if (Number.isInteger(entry.scarecrowsLeft)) scarecrowsLeft = entry.scarecrowsLeft;
     const visible = !entry.privateTo || entry.privateTo === character.name;
     const changedScene = entry.sceneId !== sceneId;
-    if (visible && entry.readGate && result?.combat) await replayCombat(node,entry);
-    await enterCampaignScene(entry.sceneId, node, visible);
-    if (visible && (entry.revealGate || entry.perceptionReveal) && !changedScene) await eventPause(node);
+    const unread = visible && entry.id > alreadyRead;
+    if (unread && entry.readGate && result?.combat) await replayCombat(node,entry);
+    await enterCampaignScene(entry.sceneId, node, unread);
+    if (unread && (entry.revealGate || entry.perceptionReveal) && !changedScene) await eventPause(node);
     if (visible && entry.revealGate) node.append(element('h2','battle-heading','Encontro hostil'));
     if (visible) await renderResolution(node, { events: entry.events }, false);
     else node.append(element('p', 'narration', 'O mestre concluiu um teste individual.'));
-    if (visible && entry.testGate) await eventPause(node);
+    if (unread && entry.testGate) await eventPause(node);
 
     scene = entry.scene;
     npcMemory = mergeNpcContinuity(npcMemory, entry.npcContinuity);
     if (Array.isArray(entry.visited)) for (const id of entry.visited) if (Object.hasOwn(scenes, id)) visited.add(id);
     history.push(entry);
+    revision = entry.id;
+    saveRoomProgress();
   }
   revision = state.revision;
   for (const [name, life] of Object.entries(state.injuries || {})) injuries.set(name, life);
   for (const item of Object.values(state.combatants || {})) combatants.set(item.name, item);
+  if (state.npcMemory) npcMemory={...npcMemory,...state.npcMemory};
+  saveRoomProgress();
   renderTargets();
   if (room.state.readBarrier?.waiting.includes(character.name)) await acknowledgeRoom();
 }
@@ -832,6 +846,7 @@ async function remember(turn, context, result, resolution) {
     try { await acknowledgeRoom(); } catch (error) { status.textContent = error.message; }
   }
   renderTargets();
+  saveRoomProgress();
   status.textContent = '';
 }
 
@@ -1000,33 +1015,37 @@ function eventPause(container) {
   return new Promise(resolve => button.addEventListener('click', () => { pause.remove(); resolve(); }, {once:true}));
 }
 
-byId('opening-continue').addEventListener('click', async () => {
+async function openCampaign(animate = true) {
   if (!openingPending || busy || !character) return;
   busy = true;
-  const button = byId('opening-continue');
-  button.hidden = true;
+  byId('opening-continue').hidden = true;
   const reaction = byId('opening-reaction');
   reaction.hidden = false;
   formation = fairFormationFor(partyProfiles().length);
   scarecrowsLeft = formation.length;
-  await typeText(reaction, fairReveal(formation));
-  const heading = element('h2', 'battle-heading', 'Início do combate');
-  reaction.before(heading);
-  reveal(reaction);
+  if (animate) await typeText(reaction, fairReveal(formation));
+  else reaction.textContent=fairReveal(formation);
+  reaction.before(element('h2', 'battle-heading', 'Início do combate'));
+  if (animate) reveal(reaction);
   openingPending = false;
   scene = `${fairSetting} ${fairWarning} ${fairReveal(formation)}`;
   initializeInitiative();
   updateCampaignCover();
   try {
     if (room) {
-      if (!room.state.revision) await acknowledgeRoom();
-      await readRoom(room.state);
+      const record=savedRoom(room.state.code);
+      const alreadyRead=Math.max(record?.seenRevision??0, room.state.readRevision??0);
+      if (!room.state.revision && room.state.readRevision<0) await acknowledgeRoom();
+      saveRoomProgress();
+      await readRoom(room.state,alreadyRead);
     }
   } catch (error) { status.textContent = error.message; }
   busy = false;
   updateControls();
+  if (!animate) feed.scrollTop=feed.scrollHeight;
   void driveTurn();
-});
+}
+byId('opening-continue').addEventListener('click', () => void openCampaign(true));
 
 byId('campaign-prologue').textContent = prologue;
 resetCampaign();
@@ -1061,9 +1080,11 @@ initSetup({
     renderTargets();
     updateControls();
     if (room) {
+      const record=rememberRoom(room.state,profile);
+      if (record?.opened) void openCampaign(false);
       presenceTimer = setInterval(updatePresence, 5000);
       void updatePresence();
-      void syncRoom();
+      if (!busy) void syncRoom();
       roomTimer = setInterval(syncRoom, 1800);
       if (room.state.isHost) aiTimer = setInterval(serveRoomAI, 1200);
     }

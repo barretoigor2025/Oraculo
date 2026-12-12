@@ -60,7 +60,7 @@ function owner(game) {
 function stateFor(game, member) {
   return { code:game.code, started:game.started, host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
     players:game.players.map(p=>({...p.profile,level:1,energy:p.energy,online:online(p),lastSeen:p.lastSeen||0})), revision:game.revision, turns:game.turns,
-    energy:member.energy, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants,
+    energy:member.energy, profile:member.profile, readRevision:member.readRevision, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants, npcMemory:game.npcMemory,
     readBarrier:{revision:game.readRevision,waiting:waiting(game)}, ai:game.ai || null };
 }
 function initialOrder(game) {
@@ -142,6 +142,10 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
             game.injuries[member.profile.name]=combat.playerLife;
             game.combatants??={};
             game.combatants[combat.name]={name:combat.name,maximum:combat.maximum,life:combat.enemyLife};
+          }
+          game.npcMemory ??= {};
+          for (const item of turn.npcContinuity || []) {
+            if (typeof item?.id === 'string' && typeof item.state === 'string') game.npcMemory[item.id] = item.state;
           }
           game.turns.push({...turn,id:++game.revision});
           const alive=living(game);

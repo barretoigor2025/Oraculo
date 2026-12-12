@@ -334,3 +334,11 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 .combat-enemy .combat-backup { right:calc(-8% * var(--backup-offset)); transform:scaleX(-1); }
 .combat-support-name { font-size:.62rem; color:var(--muted); }
 .combat-damage { z-index:3; }
+
+.saved-room-card { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-width:0; padding:.7rem; margin:.45rem 0; border:1px solid #80664c; border-radius:9px; background:linear-gradient(125deg,#3a2c32,#241d2b); }
+.saved-room-card div { min-width:0; overflow-wrap:anywhere; }
+.saved-room-card strong { color:var(--amber); font-variant-numeric:tabular-nums; }
+.saved-room-card p { margin:.15rem 0; font-size:.87rem; }
+.saved-room-card small { color:var(--muted); font-size:.73rem; }
+.saved-room-card button { flex-shrink:0; padding:.35rem .65rem; border:1px solid #be9154; color:#f4d4a1; background:#551e29; border-radius:6px; }
+#current-room-code { text-align:center; color:var(--amber); font-size:.68rem; font-variant-numeric:tabular-nums; margin-bottom:.18rem; }

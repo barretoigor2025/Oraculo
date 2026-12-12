@@ -1,5 +1,7 @@
 import { characterSheet, classAbilities, classes, cost, attributeLabels, readSlots, resolveClassId, validProfile } from './characters.js';
 import { roomRequest } from './rooms.js';
+import { savedRooms, rememberRoom } from './saved-rooms.js';
+import { scenes } from './mhoried.js';
 
 const byId = id => document.getElementById(id);
 const viewIds = ['roster', 'editor', 'world', 'lobby'];
@@ -9,7 +11,9 @@ const slots = readSlots(storage);
 let selected = slots.findIndex(Boolean);
 let editing = -1;
 let room;
+let roomProfile;
 let navigating;
+let resumeHandler;
 
 function show(id) {
   for (const view of viewIds) byId(view).hidden = view !== id;
@@ -130,19 +134,70 @@ async function refreshLobby(onPlay) {
     const state = await roomRequest(current.server, `/rooms/${current.state.code}/presence`, {});
     if (room === current) {
       current.state = state;
+      rememberRoom(state,roomProfile);
       renderMembers(state);
       byId('room-start').hidden = !state.isHost || state.started;
-      if (state.started) onPlay(slots[selected], room);
+      if (state.started) onPlay(roomProfile, room);
     }
   } catch {
     // Leave the last successful roster visible while the connection recovers.
   } finally { navigating = false; }
 }
 
+export function renderSavedCampaigns(onPlay = resumeHandler) {
+  const section=byId('saved-campaigns');
+  const list=byId('saved-room-list');
+  const records=savedRooms(storage);
+  section.hidden=!records.length;
+  list.replaceChildren();
+  for (const record of records) {
+    const card=document.createElement('article');
+    card.className='saved-room-card';
+    const info=document.createElement('div');
+    const title=document.createElement('strong');
+    title.textContent='Sala '+record.code;
+    const detail=document.createElement('p');
+    detail.textContent=`${record.profile.name} · ${scenes[record.sceneId]?.title || 'Mhoried'}`;
+    const state=document.createElement('small');
+    state.textContent=record.started ? (record.turnOwner ? 'Último turno: '+record.turnOwner : 'Aventura em andamento') : 'Aguardando início';
+    info.append(title,detail,state);
+    const resume=button('Continuar',async()=>{
+      if(navigating)return;
+      navigating=true;
+      resume.disabled=true;
+      const message=byId('saved-room-status');
+      message.textContent='Recuperando a campanha…';
+      try{
+        const server='firebase';
+        const current=await roomRequest(server,`/rooms/${record.code}/presence`,{});
+        room={server,state:current};
+        roomProfile=current.profile||record.profile;
+        rememberRoom(current,roomProfile);
+        message.textContent='';
+        if(current.started)onPlay(roomProfile,room);
+        else {
+          byId('home').hidden=true;
+          byId('setup').hidden=false;
+          show('lobby');
+          byId('room-code').value=current.code;
+          byId('room-share').hidden=false;
+          byId('room-start').hidden=!current.isHost;
+          byId('room-status').textContent='Sala '+current.code;
+          renderMembers(current);
+        }
+      }catch(error){message.textContent=error.message;}
+      finally{resume.disabled=false;navigating=false;}
+    });
+    card.append(info,resume);
+    list.append(card);
+  }
+}
 export function initSetup({ onHome, onPlay, hasKey }) {
+  resumeHandler=onPlay;
+  renderSavedCampaigns(onPlay);
   const options = byId('class-options');
   for (const [key, value] of Object.entries(classes)) options.add(new Option(value.name, key));
-  byId('back-start').addEventListener('click', onHome);
+  byId('back-start').addEventListener('click', () => { renderSavedCampaigns(onPlay); onHome(); });
   byId('profile-form').addEventListener('change', preview);
   byId('profile-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -182,12 +237,15 @@ export function initSetup({ onHome, onPlay, hasKey }) {
     try {
       const state = await roomRequest(server, create ? '/rooms' : `/rooms/${code}/join`, { profile: slots[selected] });
       room = { server, state };
+      roomProfile = state.profile || slots[selected];
+      rememberRoom(state, roomProfile);
+      renderSavedCampaigns(onPlay);
       byId('room-code').value = state.code;
       byId('room-share').hidden = false;
       status.textContent = state.isHost ? `Sala ${state.code}. Compartilhe o código; inicie quando todos estiverem aqui.` : `Sala ${state.code}. Aguardando o anfitrião iniciar.`;
       renderMembers(state);
       byId('room-start').hidden = !state.isHost || state.started;
-      if (state.started) onPlay(slots[selected], room);
+      if (state.started) onPlay(roomProfile, room);
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -206,7 +264,8 @@ export function initSetup({ onHome, onPlay, hasKey }) {
     navigating = true;
     try {
       room.state = await roomRequest(room.server, `/rooms/${room.state.code}/start`, {});
-      onPlay(slots[selected], room);
+      rememberRoom(room.state, roomProfile);
+      onPlay(roomProfile, room);
     } catch(error) { byId('room-status').textContent = error.message; }
     finally { navigating = false; }
   });

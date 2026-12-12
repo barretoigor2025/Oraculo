@@ -23,6 +23,11 @@
       <div class="scene-cover">
         <h1 id="home-title">Roll Master</h1>
       </div>
+      <section id="saved-campaigns" class="home-panel" hidden aria-labelledby="saved-title">
+        <h2 id="saved-title">Continuar campanha</h2>
+        <div id="saved-room-list"></div>
+        <p id="saved-room-status" role="status"></p>
+      </section>
       <section class="home-panel" aria-labelledby="groq-title">
         <h2 id="groq-title">Mestre da partida</h2>
         <form id="key-form">
@@ -107,6 +112,7 @@
   </main>
   <footer id="game-footer" hidden>
     <form id="composer">
+      <div id="current-room-code" hidden></div>
       <div id="party-presence" hidden aria-label="Grupo na sala"></div>
       <div id="initiative" hidden aria-live="polite"></div>
       <div class="composer-top">

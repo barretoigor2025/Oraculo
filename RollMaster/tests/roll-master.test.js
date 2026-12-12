@@ -206,3 +206,19 @@ test('combined blows and counterattacks calculate damage on the correct side', a
   const failed=combatResult({name:'Espantalho',incoming:true,counter:true,supporters:['Outro']},{success:false},20,20,roster);
   assert.equal(failed.playerLife,15);
 });
+
+test('saved rooms retain character, room code and reading checkpoint across refreshes', async () => {
+  const {rememberRoom,savedRoom,savedRooms}=await import('../src/saved-rooms.js');
+  const data=new Map();
+  const storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};
+  const profile={name:'Leroy',classId:'arqueiro',gender:'homem'};
+  rememberRoom({code:'12345',started:true,revision:4,readRevision:3,turns:[{sceneId:'castelo_mhoried'}]},profile,{seenRevision:4},storage);
+  rememberRoom({code:'12345',started:true,revision:5,readRevision:3,turns:[{sceneId:'blackwoods_entrada'}]},profile,{},storage);
+  const record=savedRoom('12345',storage);
+  assert.equal(record.seenRevision,4);
+  assert.equal(record.revision,5);
+  assert.equal(record.opened,true);
+  assert.equal(record.sceneId,'blackwoods_entrada');
+  assert.deepEqual(record.profile,profile);
+  assert.equal(savedRooms(storage).length,1);
+});
