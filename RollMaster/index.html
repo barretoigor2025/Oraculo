@@ -94,6 +94,7 @@
       </div>
       <section class="opening">
         <p class="scene-intro" id="campaign-intro"></p>
+        <p id="opening-warning" class="narration"></p>
         <div id="opening-continue" class="event-pause">
           <span class="event-ellipsis">…</span>
           <button class="event-continue" type="button">Continuar</button>
@@ -109,7 +110,7 @@
       <div class="composer-top">
         <div class="active-character">
           <span id="active-portrait" class="portrait" aria-hidden="true"></span>
-          <strong id="active-name"></strong>
+          <button type="button" id="sheet-open" aria-label="Abrir ficha"><strong id="active-name"></strong> <span aria-hidden="true">▾</span></button>
           <span id="resource-count"></span>
         </div>
         <fieldset class="modes" aria-label="Tipo da mensagem">
@@ -119,8 +120,14 @@
       </div>
       <div class="turn-options">
         <label id="target-label" hidden>Para <select id="speech-target"></select></label>
-        <label id="power-label"><input id="use-power" type="checkbox"> <span id="power-name"></span></label>
-        <label id="power-choice-label" hidden>Prece <select id="power-choice"></select></label>
+        <details id="abilities-menu">
+          <summary>Habilidades <span id="power-selected"></span></summary>
+          <div class="abilities-content">
+            <label id="power-label"><input id="use-power" type="checkbox"> <span id="power-name"></span></label>
+            <label id="power-choice-label" hidden>Prece <select id="power-choice"></select></label>
+            <p id="power-effect"></p>
+          </div>
+        </details>
       </div>
       <div class="input-row">
         <textarea id="intent" aria-label="Sua ação ou fala" rows="1" maxlength="600" placeholder="O que seu personagem faz?" required></textarea>
@@ -130,6 +137,10 @@
       <button id="retry" type="button" hidden>Retomar a narração</button>
     </form>
   </footer>
+  <dialog id="character-sheet" aria-labelledby="sheet-title">
+    <div class="sheet-header"><h2 id="sheet-title"></h2><button id="sheet-close" type="button" aria-label="Fechar ficha">×</button></div>
+    <div id="sheet-content"></div>
+  </dialog>
   <script type="module" src="./src/app.js"></script>
 </body>
 </html>

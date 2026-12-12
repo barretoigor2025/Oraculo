@@ -14,7 +14,16 @@ export const fairFormation = [
 
 export const fairScarecrows = fairFormation.length;
 export const fairAttackArt = 'catalogo/mhoried/cenarios/conversacao/feira_phanourios/imagem/market_ext2.png';
-export const fairAlarm = 'O violeiro corta o acorde no meio. No tablado, um espantalho arranca a foice de uma decoração e desce o degrau, fechando a rua principal. À esquerda, outro espreita entre caixotes de maçãs, com uma faca de poda na mão. À direita, um terceiro se abaixa sob a lona dos tecelões e procura espaço para contornar o grupo. O quarto, mais alto, fica junto ao poço. Seu braço comprido termina num gancho de ferro que alcança a entrada da rua lateral. Os três da frente formam um arco aberto; o do poço guarda a passagem. As pessoas fogem por trás das barracas, deixando corredores estreitos entre lonas e caixas tombadas.';
+export const fairSetting = 'A feira de St. Phanourios ocupa uma praça larga de paralelepípedos em Mhoried. Barracas de frutas e tecidos se alinham sob lonas coloridas; caixas de madeira, pilares de pedra e as tendas oferecem abrigo. Ao norte, um tablado elevado acolhe os bardos. Perto de um poço há uma passagem estreita para a rua lateral. Crianças brincam entre os adultos e o cheiro de pão quente se mistura à música.';
+export const fairWarning = 'O violeiro interrompe o acorde no meio. Um ruído seco vem de trás das barracas. A música cessa; ouvem-se gritos de crianças, agora carregados de medo. Os comerciantes voltam-se para o tablado.';
+export function fairFormationFor(partySize) {
+  return partySize === 1 ? fairFormation.filter((_, index) => index === 0 || index === 3) : fairFormation;
+}
+export function fairReveal(formation) {
+  const solo = formation.length === 2;
+  return `Dois braços de madeira estalam no tablado. A figura que se ergue tem o rosto feito de tábuas rachadas, olhos de brasa e feixes de palha entre as juntas. Ela segura uma foice enferrujada e mede pouco mais de dois metros. ${solo ? '' : 'Entre a banca de maçãs e a lona dos tecelões, outras duas figuras de tamanho médio se movem, uma com faca de poda e outra tentando contornar a praça. '}Perto do poço, uma criatura ainda mais alta arrasta um gancho de ferro e vigia a rua lateral. A multidão foge por entre os toldos. Caixas tombadas e pilastras podem servir de cobertura; os corredores estreitos limitam manobras e a altura do tablado favorece quem domina sua borda.`;
+}
+export const fairAlarm = fairReveal(fairFormation);
 export const gregorasInvitation = 'Gregoras Pellos, a serviço da Duquesa Catherine. Ela viu o que fizeram aqui e quer falar com vocês em particular. Se aceitarem, posso levá-los ao castelo.';
 
 
@@ -29,7 +38,7 @@ export function fairProgress(id, remaining, result, defeated) {
   return { remaining: remaining - count, resolved: remaining > 0 && count === remaining };
 }
 
-export function campaignContext(id, visited, memory = {}, remaining = fairScarecrows) {
+export function campaignContext(id, visited, memory = {}, remaining = fairScarecrows, formation = fairFormation) {
   const scene = scenes[id];
   return {
     title: 'Beast of Black Keep',
@@ -37,7 +46,7 @@ export function campaignContext(id, visited, memory = {}, remaining = fairScarec
     themes,
     ...(id === startScene && remaining > 0 ? { fairEncounter: {
       remaining,
-      formation: fairFormation,
+      formation,
       instruction: 'O confronto já começou. Gregoras está observando a feira e ainda não fala nem convida ninguém. Espantalhos incapacitados por uma jogada de combate bem-sucedida contam em scarecrowsDefeated. Informe apenas quantos esta ação neutralizou. Defesa, investigação, diálogo, falha e ações sem teste não reduzem o contador. Descreva a consequência de neutralizar cada um. O jogo conduz a cena de convite assim que o último cair.',
     } } : {}),
     ...(id === fairAftermath ? { invitation: 'Gregoras já convidou o grupo. Se o jogador aceitar ou disser para seguirem, conclua a caminhada e use nextScene castelo_mhoried. Se recusar ou quiser tratar de outra coisa antes, mantenha a cena.' } : {}),
@@ -47,7 +56,7 @@ export function campaignContext(id, visited, memory = {}, remaining = fairScarec
       const item = cast[npc];
       return item ? [{ id: npc, name: item.name, personality: item.personality, voice: item.voice, knowledge: item.knowledge, direction: npcDirections[npc], continuity: memory[npc] || '' }] : [];
     }),
-    routes: availableScenes(id, visited).map(next => ({ id: next, title: scenes[next].title })),
+    routes: availableScenes(id, visited).map(next => ({ id: next, title: scenes[next].title, atmosphere: sceneAtmosphere(next), arrivalNotes: scenes[next].intro.slice(0, 750), direction: (sceneDirections[next] || "").slice(0, 450) })),
   };
 }
 
@@ -85,3 +94,35 @@ function normalize(name) {
 }
 
 export { scenes };
+
+// The full campaign introductions also contain events and clues reserved for the master.
+const atmosphereCut = {
+  conversa_gregoras_feira: ' quando um homem',
+  blackwoods_entrada: ' Algo espreita',
+  acampamento_elfico: ' Sentinelas',
+  dominio_wulfram: ' No centro, uma figura',
+  ruinas_piromante: ' Uma pedra negra',
+  choupana_mutter: ' Uma voz velha',
+  cnoc_na_rithe: ' Crianças humanas',
+  kobold_town: ' Centenas de olhos',
+  gloamreach: ' De lá de baixo',
+  torre_limm: ' Lá dentro',
+  carroça_tombada: ' Dois corpos',
+  encruzilhada: ' Antes que possam',
+  drowned_grove: ' No caminho até',
+  manticore_grounds: ' Três figuras',
+  weepers_well: ' Há algo nesta água',
+  ruins_simithari: ' Sob as pedras',
+  kobolds_dissidentes: ' Três figuras',
+  ysoria_revelacao: ' Uma presença vaga',
+  sepultura_jariella: ' A pedra Selvimar',
+  twinfold_hollow: ' Dois presença',
+};
+export function sceneAtmosphere(id) {
+  if (id === 'conversa_gregoras_feira') return 'A poeira paira sobre os paralelepípedos. As lonas rasgadas balançam e restos de madeira fumegam perto das caixas tombadas.';
+  if (id === 'twinfold_hollow') return 'Árvores antigas se inclinam sobre o caminho. Rostos parecem entalhados nas cascas. No centro da clareira, flores brancas e luminosas crescem entre as raízes.';
+  const intro = scenes[id]?.intro || '';
+  const marker = atmosphereCut[id];
+  const index = marker ? intro.indexOf(marker) : -1;
+  return index > 0 ? intro.slice(0, index).trim() : intro;
+}

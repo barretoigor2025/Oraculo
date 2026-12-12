@@ -69,7 +69,7 @@ export const scenes = {
     "place": "Salão Privado da Duquesa — Após a Batalha",
     "act": 1,
     "image": "catalogo/mhoried/cenarios/conversacao/castelo_mhoried/imagem/castelo_ext.png",
-    "intro": "As chamas dos espantalhos ainda fumegam na praça lá embaixo. Gregoras conduz o grupo pelos corredores do castelo sem cerimônia — \"A Duquesa pediu para não haver anúncios formais,\" ele diz abrindo uma porta lateral. No salão privado, Catherine Laskaris está de pé junto à janela, observando o caos da feira. Quando se vira, seus olhos percorrem cada rosto com a avaliação rápida de quem precisa de aliados e não pode errar na escolha.",
+    "intro": "Os corredores do castelo sobem por escadarias de pedra fria, iluminadas por tochas. Uma porta lateral abre para um salão privado de teto alto, com tapeçarias pesadas e uma mesa de carvalho. Uma janela estreita enquadra a praça, onde ainda sobe a fumaça da feira. O ar é silencioso, distante do tumulto da cidade.",
     "requires": [
       "mhoried_market"
     ],

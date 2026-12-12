@@ -17,7 +17,7 @@ export default {
     } : {};
     if (request.method === 'OPTIONS') return new Response(null, { status: cors ? 204 : 403, headers });
     if (origin && !cors) return fail('Origem não permitida.', 403);
-    const match = new URL(request.url).pathname.match(/^\/rooms(?:\/([A-F0-9]{8})(?:\/(join|turn))?)?$/);
+    const match = new URL(request.url).pathname.match(/^\/rooms(?:\/([A-F0-9]{8})(?:\/(join|turn|ack))?)?$/);
     if (!match) return fail('Rota desconhecida.', 404);
     const [, existing, operation] = match;
     const creating = !existing && request.method === 'POST';
@@ -50,7 +50,7 @@ export class Room extends DurableObject {
       let game = await tx.get('game');
       if (operation === 'create' && request.method === 'POST') {
         if (game) return fail('Código ocupado. Tente criar outra sala.', 409);
-        game = { players: [], turns: [], revision: 0 };
+        game = { players: [], turns: [], revision: 0, readRevision: 0 };
       } else if (!game) return fail('Sala não encontrada.', 404);
 
       if (request.method === 'POST' && (operation === 'create' || operation === 'join')) {
@@ -73,12 +73,19 @@ export class Room extends DurableObject {
       } else {
         const player = game.players.find(player => player.token === token);
         if (!player) return fail('Entre na sala antes de jogar.', 403);
-        if (operation === 'turn' && request.method === 'POST') {
+        if (operation === 'ack' && request.method === 'POST') {
+          if (payload?.revision !== game.revision) return fail('A cena avançou. Atualize antes de confirmar.', 409);
+          player.readRevision = Math.max(player.readRevision ?? -1, game.revision);
+          await tx.put('game', game);
+        } else if (operation === 'turn' && request.method === 'POST') {
           const { turn } = payload || {};
           if (typeof turn?.requestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(turn.requestId)) return fail('Identificador de jogada inválido.');
           const retry = game.turns.find(entry => entry.requestId === turn.requestId && entry.actor === player.profile.name);
           if (retry) return stateFor(code, game, player);
           if (payload.revision !== game.revision) return fail('Outra jogada avançou a cena. Confira o turno novo e tente novamente.', 409);
+          if (game.readRevision !== undefined && game.players.some(member => (member.readRevision ?? -1) < game.readRevision)) {
+            return fail('Aguarde todos os participantes lerem o acontecimento.', 409);
+          }
           if (turn.power && player.energy < cost) return fail('O personagem não tem recurso suficiente para essa habilidade.');
           if (typeof turn?.intent !== 'string' || turn.intent.length > 600 || !['acao', 'fala'].includes(turn.mode)
             || !Array.isArray(turn.events) || turn.events.length > 8 || typeof turn.scene !== 'string'
@@ -88,6 +95,7 @@ export class Room extends DurableObject {
           }
           if (turn.power) player.energy -= cost;
           game.turns.push({ ...turn, actor: player.profile.name, id: ++game.revision });
+          if (turn.readGate) game.readRevision = game.revision;
           game.turns = game.turns.slice(-24);
           await tx.put('game', game);
         } else if (operation !== 'state' || request.method !== 'GET') return fail('Método inválido.', 405);
@@ -99,5 +107,7 @@ export class Room extends DurableObject {
 
 function stateFor(code, game, player) {
   return json({ code, players: game.players.map(member => member.profile), turns: game.turns,
-    revision: game.revision, energy: player?.energy });
+    revision: game.revision, energy: player?.energy,
+    readBarrier: { revision: game.readRevision ?? -1,
+      waiting: game.players.filter(member => (member.readRevision ?? -1) < (game.readRevision ?? -1)).map(member => member.profile.name) } });
 }

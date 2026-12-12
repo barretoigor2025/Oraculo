@@ -43,3 +43,13 @@ export function readSlots(storage) {
     return Array(4).fill(null);
   }
 }
+
+const startingGear = {
+  guerreiro: ['Espada', 'Escudo', 'Armadura de metal'],
+  mago: ['Cajado', 'Vestes de viagem'],
+  ladrao: ['Adaga', 'Armadura leve'],
+  arqueiro: ['Arco', 'Aljava com flechas'],
+  novico: ['Cajado', 'Vestes de acólito'],
+  barbaro: ['Machado de batalha', 'Armadura de couro'],
+};
+export function equipmentFor(profile) { return startingGear[resolveClassId(profile.classId)] || []; }

@@ -234,7 +234,7 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 }
 .combat-enemy { --entry: 100%; color: #decafc; }
 .combat-player { --entry: -100%; color: #f4cc98; }
-.combat-second { animation-delay: .21s; }
+.combat-second { animation-delay: 1.5s; }
 @keyframes combat-enter {
   from { transform: translateX(var(--entry)); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
@@ -285,3 +285,22 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 .event-ellipsis { color: #cbabc5; font: 1.5rem Georgia, serif; letter-spacing: .22em; }
 .event-continue { color: #22192a; background: #edbd88; border: 1px solid #ecbf91; border-radius: 8px; padding: .4rem 1.5rem; font-size: .88rem; font-weight: 650; }
 #initiative { font-size: .76rem; overflow-wrap: anywhere; }
+
+.event-continue { color: #f9d79c; font: 600 1rem Georgia, serif; letter-spacing: .035em; background: linear-gradient(#7b2529,#3b1119); border: 1px solid #c69a5c; box-shadow: inset 0 0 0 2px #34151c, 0 3px 9px #0008; padding: .55rem 1.8rem; }
+.battle-heading { color: #eac28d; text-align: center; font: 600 1.15rem Georgia, serif; margin: 1rem 0 .5rem; }
+#sheet-open { padding: 0; color: inherit; border: 0; background: none; text-align: left; }
+#abilities-menu { position: relative; min-width: 0; }
+#abilities-menu summary { padding: .15rem .45rem; border: 1px solid #65536a; border-radius: 6px; color: #e9cdac; font-size: .78rem; }
+#power-selected { color: var(--amber); }
+.abilities-content { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: min(250px, 80vw); background: #292130; border: 1px solid #8b6e58; padding: 10px; border-radius: 8px; box-shadow: 0 8px 22px #0009; }
+.abilities-content p { margin: .5rem 0 0; }
+#character-sheet { width: min(92vw, 480px); max-height: 85dvh; overflow: auto; padding: 16px; color: #eee3d5; border: 1px solid #99794f; border-radius: 10px; background: #221c2c; }
+#character-sheet::backdrop { background: #06040cbb; }
+.sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sheet-header h2 { color: #efc692; font-family: Georgia,serif; margin: 0; }
+#sheet-close { color: #f3d9bd; border: 1px solid #80634f; background: transparent; border-radius: 5px; font-size: 1.4rem; }
+.sheet-class { color: var(--muted); }
+.sheet-art { max-height: 180px; max-width: 140px; margin: 0 auto; border: none; }
+.sheet-attributes { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 12px; }
+.sheet-attributes dd { margin: 0; color: var(--amber); }
+#sheet-content h3 { font-size: .92rem; color: var(--amber); margin: 1rem 0 .2rem; }

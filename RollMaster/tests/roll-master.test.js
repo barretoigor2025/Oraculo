@@ -173,3 +173,15 @@ test('Groq quota errors retry once with the alternate model and retain the exact
   assert.deepEqual(models, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
   assert.deepEqual(answer.resolution, verdict);
 });
+
+test('fair scales to solo and scene atmosphere does not reveal hidden occupants', async () => {
+  const { fairFormationFor, fairReveal, fairSetting, fairWarning, sceneAtmosphere } = await import('../src/mhoried.js');
+  assert.equal(fairFormationFor(1).length,2);
+  assert.equal(fairFormationFor(3).length,4);
+  assert.match(fairSetting,/pilares/);
+  assert.match(fairWarning,/gritos/);
+  assert.doesNotMatch(fairWarning,/espantalho/i);
+  assert.doesNotMatch(fairReveal(fairFormationFor(1)), /outras duas figuras/);
+  assert.doesNotMatch(sceneAtmosphere('acampamento_elfico'), /Kalos|Valmorien|Ysoria/);
+  assert.doesNotMatch(sceneAtmosphere('encruzilhada'), /javali/);
+});

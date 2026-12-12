@@ -51,7 +51,7 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
   else setArt(hero, player);
   left.figure.append(hero);
   const center = create('div', 'combat-center');
-  (enemy.incoming ? left : right).column.classList.add('combat-second');
+  right.column.classList.add('combat-second');
   stage.append(left.column, center, right.column);
   return { stage, center, attacker: enemy.incoming ? sprite : hero, victim: enemy.incoming ? left : right, fighters: [left.column, right.column] };
 }

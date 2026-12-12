@@ -1,8 +1,8 @@
 import { startInitiative, advanceInitiative, activeTurn, encounterProposal } from './initiative.js';
 import { combatResult, combatStage, exitCombat, showImpact } from './combat.js';
-import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAlarm, fairAttackArt, fairFormation, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
+import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAttackArt, fairFormation, fairFormationFor, fairReveal, fairSetting, fairWarning, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, portraitFor, prologue, sceneAtmosphere, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
-import { characterSheet, classAbilities, cost } from './characters.js';
+import { characterSheet, classAbilities, cost, equipmentFor } from './characters.js';
 import { initSetup, openSetup, setArt } from './setup.js';
 import { roomRequest } from './rooms.js';
 import { adjudicate, narrateRoll } from './groq.js';
@@ -37,9 +37,9 @@ function recordCombat(actor, combat) {
 
 function encounterOpponent(data) {
   if (!data || typeof data.name !== 'string' || !data.name.trim() || typeof data.incoming !== 'boolean') return null;
-  const formation = sceneId === startScene && scarecrowsLeft > 0 ? fairFormation : [];
+  const activeFormation = sceneId === startScene && scarecrowsLeft > 0 ? formation : [];
   const name = data.name.trim().slice(0, 80);
-  const canonical = formation.find(item => item.name.toLowerCase() === name.toLowerCase());
+  const canonical = activeFormation.find(item => item.name.toLowerCase() === name.toLowerCase());
   const opponent = { name, height: Number.isInteger(data.height) ? Math.max(40, Math.min(480, data.height)) : 180,
     incoming: data.incoming, beast: data.beast === true, fair: Boolean(canonical) };
   if (canonical) Object.assign(opponent, canonical);
@@ -48,6 +48,7 @@ function encounterOpponent(data) {
   return opponent;
 }
 let sceneId = startScene;
+let formation = fairFormation;
 let scarecrowsLeft = fairScarecrows;
 let npcMemory = {};
 const visited = new Set(['prologo', startScene]);
@@ -69,7 +70,7 @@ try {
 }
 const reset = byId('reset');
 const history = [];
-const openingScene = `${mhoriedOpening.intro} ${fairAlarm}`;
+const openingScene = fairSetting;
 let scene = openingScene;
 let pending = null;
 let busy = false;
@@ -85,13 +86,13 @@ function alive(entry, clash, actor) {
   return (clash && entry.name === actor ? clash.playerLife : injuries.get(entry.name) ?? 1) > 0;
 }
 function initializeInitiative() {
-  if (!room) initiative = startInitiative(partyProfiles());
+  if (!room) initiative = startInitiative(partyProfiles(), Math.random, null, formation);
   else {
     let seed = parseInt(room.state.code, 16) >>> 0;
     initiative = startInitiative(partyProfiles(), () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
-    });
+    }, null, formation);
   }
 }
 function turnOwner() {
@@ -103,9 +104,16 @@ function turnOwner() {
   const living = partyProfiles().filter(profile => alive({kind:'player', name:profile.name}));
   return living[(initiative.round + initiative.cursor) % living.length]?.name;
 }
+function waitingForReaders() {
+  return Boolean(room?.state.readBarrier && room.state.readBarrier.waiting?.length);
+}
+async function acknowledgeRoom() {
+  if (!room?.state.readBarrier) return;
+  room.state = await roomRequest(room.server, `/rooms/${room.state.code}/ack`, {revision});
+}
 function canAct() {
   const active = activeTurn(initiative);
-  return Boolean(character && !openingPending && currentHealth() > 0 && !masterCheck && (!spotlight || spotlight === character.name) && (!active || active.kind === 'player' && active.name === character.name));
+  return Boolean(character && !waitingForReaders() && !openingPending && currentHealth() > 0 && !masterCheck && (!spotlight || spotlight === character.name) && (!active || active.kind === 'player' && active.name === character.name));
 }
 function renderInitiative() {
   const node = byId('initiative');
@@ -121,7 +129,7 @@ function renderInitiative() {
 }
 function gameContext(actor, intent, mode = 'acao', recipient = '', power = null) {
   return { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene,
-    campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft), partySheets: partyProfiles().map(profile => { const sheet = characterSheet(profile); return { name: sheet.name, className: sheet.className, modifiers: sheet.modifiers, life: injuries.get(sheet.name) ?? 12 + 2 * sheet.modifiers.vigor }; }), combatants: [...combatants.values()], playerLife: currentHealth(),
+    campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft, formation), partySheets: partyProfiles().map(profile => { const sheet = characterSheet(profile); return { name: sheet.name, className: sheet.className, equipment: equipmentFor(profile), modifiers: sheet.modifiers, life: injuries.get(sheet.name) ?? 12 + 2 * sheet.modifiers.vigor }; }), combatants: [...combatants.values()], playerLife: currentHealth(),
     initiative, spotlight, history: history.slice(-4).map(({actor, mode, intent, recipient, result, events, masterTurn, privateTo}) =>
       ({actor, mode, intent, recipient, result, events, masterTurn, privateTo})) };
 }
@@ -132,7 +140,7 @@ function validMasterCheck(proposal) {
 }
 
 async function driveTurn() {
-  if (openingPending || busy || pending || feed.hidden || turnError || !character || turnOwner() !== character.name) return;
+  if (waitingForReaders() || openingPending || busy || pending || feed.hidden || turnError || !character || turnOwner() !== character.name) return;
   const active = activeTurn(initiative);
   if (!masterCheck && active?.kind !== 'enemy') return;
   if (!confirmedKey) return;
@@ -200,7 +208,7 @@ function requestRoll(check, turn, opponent, forced = false) {
   choices.append(confirm);
   if (!forced) choices.append(cancel);
   panel.append(title, details);
-  if (opponent?.position) panel.append(element('p', 'roll-meta', `${opponent.name} · ${opponent.position}`));
+  if (opponent?.position) panel.append(element('p', 'roll-meta', `${opponent.name} · ${opponent.height < 160 ? 'Pequeno' : opponent.height <= 200 ? 'Médio' : 'Grande'} · ${opponent.position}`));
   panel.append(factors, prompt, choices);
   turn.append(panel);
   reveal(panel);
@@ -225,7 +233,7 @@ function requestRoll(check, turn, opponent, forced = false) {
         view.center.append(stage, resultText);
         const position = element('p', 'roll-meta', opponent.position || opponent.name);
         panel.replaceChildren(title, position, view.stage);
-        await new Promise(done => setTimeout(done, die.animate ? 520 : 0));
+        await new Promise(done => setTimeout(done, die.animate && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 1900 : 0));
       } else panel.replaceChildren(title, stage, resultText);
       reveal(panel);
 
@@ -321,6 +329,10 @@ function renderResource() {
   byId('power-name').textContent = abilities.length > 1 ? `Usar prece · ${cost}` : `${abilities[0].name} · ${cost}`;
   powerChoice.disabled = busy || Boolean(pending) || !canAct() || energy < cost;
   usePower.disabled = busy || Boolean(pending) || !canAct() || energy < cost;
+  const selected = abilities[powerChoice.selectedIndex] || abilities[0];
+  byId('power-effect').textContent = selected.effect;
+  byId('power-selected').textContent = usePower.checked ? '· ' + selected.name : '';
+  byId('sheet-open').disabled = false;
 }
 
 function typeText(node, value) {
@@ -417,6 +429,11 @@ function updateControls() {
   retry.disabled = busy;
   retry.hidden = !pending && !turnError;
   renderInitiative();
+  if (waitingForReaders() && !openingPending && !busy) {
+    const node = byId('initiative');
+    node.hidden = false;
+    node.textContent = 'Aguardando a leitura dos demais jogadores…';
+  }
 }
 
 function showHome(visible) {
@@ -491,7 +508,9 @@ async function syncRoom() {
   try {
     const state = await roomRequest(session.server, `/rooms/${session.state.code}`);
     if (room !== session || busy || pending) return;
-    await readRoom(state);
+    busy = true;
+    updateControls();
+    try { await readRoom(state); } finally { busy = false; }
     updateControls();
     void driveTurn();
   } catch (error) {
@@ -504,14 +523,14 @@ function updateCampaignCover() {
   const fighting = !openingPending && sceneId === startScene && scarecrowsLeft > 0;
   byId('campaign-title').textContent = current.title;
   byId('campaign-location').textContent = `Ato ${current.act} · ${current.place}`;
-  byId('campaign-objective').textContent = fighting ? `Espantalhos ativos: ${scarecrowsLeft}/${fairScarecrows}`
+  byId('campaign-objective').textContent = fighting ? `Espantalhos ativos: ${scarecrowsLeft}/${formation.length}`
     : sceneId === fairAftermath ? 'Convite de Gregoras · Castelo de Mhoried' : '';
   const art = fighting ? fairAttackArt : current.image;
   if (art) byId('campaign-cover').style.setProperty('--scene-art', `url("${campaignAsset(art)}")`);
   else byId('campaign-cover').style.removeProperty('--scene-art');
 }
 
-function enterCampaignScene(id, turn) {
+async function enterCampaignScene(id, turn, pause = true) {
   if (sceneId === id) {
     updateCampaignCover();
     return;
@@ -524,15 +543,16 @@ function enterCampaignScene(id, turn) {
   const current = scenes[id];
   const arrival = element('section', 'scene-arrival');
   arrival.append(element('h2', 'scene-marker', current.title));
-  if (firstVisit && current.intro) arrival.append(element('p', 'scene-intro', current.intro));
+  if (firstVisit && current.intro) arrival.append(element('p', 'scene-intro', sceneAtmosphere(id)));
+  turn.append(arrival);
+  reveal(arrival);
+  if (firstVisit && pause) await eventPause(turn);
   if (id === fairAftermath && firstVisit) {
     const { card, body } = characterCard('Gregoras Pellos', 'npc');
     body.append(element('p', 'card-speech', quote(gregorasInvitation)));
     knownNpcs.add('Gregoras Pellos');
-    arrival.append(card);
+    turn.append(card);
   }
-  turn.append(arrival);
-  reveal(arrival);
 }
 
 function resetCampaign() {
@@ -548,26 +568,25 @@ function resetCampaign() {
   visited.add('prologo');
   visited.add(startScene);
   sceneId = startScene;
-  scarecrowsLeft = fairScarecrows;
+  formation = fairFormationFor(character ? partyProfiles().length : 1);
+  scarecrowsLeft = formation.length;
   updateCampaignCover();
-  byId('campaign-intro').textContent = mhoriedOpening.intro;
+  byId('campaign-intro').textContent = fairSetting;
+  byId('opening-warning').textContent = fairWarning;
+  const previous = byId('opening-reaction').previousElementSibling;
+  if (previous?.classList.contains('battle-heading')) previous.remove();
   byId('opening-reaction').textContent = '';
   byId('opening-reaction').hidden = true;
   byId('opening-continue').hidden = false;
   byId('opening-continue').disabled = false;
-  scene = mhoriedOpening.intro;
+  scene = fairSetting;
   knownNpcs.clear();
 }
 
 async function readRoom(state) {
   if (state.revision < revision) return;
   room.state = state;
-  if (state.revision > 0 && openingPending) {
-    openingPending = false;
-    byId('opening-continue').hidden = true;
-    byId('opening-reaction').hidden = false;
-    byId('opening-reaction').textContent = fairAlarm;
-  }
+  if (openingPending) return;
   energy = state.energy ?? energy;
   renderResource();
   for (const entry of state.turns.filter(turn => turn.id > revision)) {
@@ -588,9 +607,14 @@ async function readRoom(state) {
     turns.append(node);
     if (Number.isInteger(entry.scarecrowsLeft)) scarecrowsLeft = entry.scarecrowsLeft;
     const visible = !entry.privateTo || entry.privateTo === character.name;
-    if (visible) void renderResolution(node, { events: entry.events }, false);
+    const changedScene = entry.sceneId !== sceneId;
+    await enterCampaignScene(entry.sceneId, node, visible);
+    if (visible && (entry.revealGate || entry.perceptionReveal) && !changedScene) await eventPause(node);
+    if (visible && entry.revealGate) node.append(element('h2','battle-heading','Encontro hostil'));
+    if (visible) await renderResolution(node, { events: entry.events }, false);
     else node.append(element('p', 'narration', 'O mestre concluiu um teste individual.'));
-    enterCampaignScene(entry.sceneId, node);
+    if (visible && entry.testGate) await eventPause(node);
+
     scene = entry.scene;
     npcMemory = mergeNpcContinuity(npcMemory, entry.npcContinuity);
     if (Array.isArray(entry.visited)) for (const id of entry.visited) if (Object.hasOwn(scenes, id)) visited.add(id);
@@ -598,6 +622,7 @@ async function readRoom(state) {
   }
   revision = state.revision;
   renderTargets();
+  if (room.state.readBarrier?.waiting.includes(character.name)) await acknowledgeRoom();
 }
 
 async function remember(turn, context, result, resolution) {
@@ -614,7 +639,8 @@ async function remember(turn, context, result, resolution) {
   const noticed = !nextInitiative && context.masterTurn?.kind === 'check' && result?.skill === 'percepcao' && result.success;
   const nextSpotlight = noticed ? context.actor : null;
   const nextCheck = nextInitiative || noticed ? null : validMasterCheck(resolution.nextTurn);
-  const entry = { spotlight: nextSpotlight, privateTo: context.masterTurn?.kind === "check" && result?.skill === "percepcao" && result.success ? context.actor : undefined, initiative: nextInitiative, masterCheck: nextCheck, masterTurn: context.masterTurn, actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
+  const perceptionReveal = context.masterTurn?.kind === "check" && result?.skill === "percepcao";
+  const entry = { perceptionReveal, revealGate: Boolean(proposal), testGate: Boolean(nextCheck), readGate: Boolean(proposal || perceptionReveal || nextCheck || next !== sceneId), spotlight: nextSpotlight, privateTo: context.masterTurn?.kind === "check" && result?.skill === "percepcao" && result.success ? context.actor : undefined, initiative: nextInitiative, masterCheck: nextCheck, masterTurn: context.masterTurn, actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
     requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, scarecrowsLeft: encounter.remaining, npcContinuity: resolution.npcContinuity, visited: [...new Set([...visited, next])] };
   if (room) {
     const state = await roomRequest(room.server, `/rooms/${room.state.code}/turn`, { revision: context.revision, turn: entry });
@@ -631,10 +657,15 @@ async function remember(turn, context, result, resolution) {
   scarecrowsLeft = encounter.remaining;
   history.push(entry);
   if (context.power) usePower.checked = false;
-  if (proposal) await eventPause(turn);
+  const changedScene = next !== sceneId;
+  await enterCampaignScene(next, turn);
+  if ((proposal || perceptionReveal) && !changedScene) await eventPause(turn);
+  if (proposal) turn.append(element('h2', 'battle-heading', 'Encontro hostil'));
   await renderResolution(turn, resolution);
   if (nextCheck) await eventPause(turn);
-  enterCampaignScene(next, turn);
+  if (entry.readGate) {
+    try { await acknowledgeRoom(); } catch (error) { status.textContent = error.message; }
+  }
   renderTargets();
   status.textContent = '';
 }
@@ -647,7 +678,35 @@ async function finishRoll(key) {
   pending = null;
 }
 
-form.addEventListener('change', updateMode);
+form.addEventListener('change', () => { updateMode(); if (character) renderResource(); });
+usePower.addEventListener('change', () => { if (usePower.checked) byId('abilities-menu').open = false; });
+byId('sheet-open').addEventListener('click', () => {
+  if (!character) return;
+  byId('sheet-title').textContent = character.name;
+  const content = byId('sheet-content');
+  content.replaceChildren(element('p', 'sheet-class', `${character.className} · ${character.height} cm`),
+    element('p', '', `Vida ${currentHealth()}/${maxHealth()} · ${character.resource} ${energy}/${character.max}`));
+  const art = element('img', 'full-art sheet-art');
+  art.alt = character.className;
+  setArt(art, character);
+  content.append(art);
+  const attributes = element('dl', 'sheet-attributes');
+  const labels = {vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação / percepção',influencia:'Influência'};
+  for (const [key,value] of Object.entries(character.modifiers)) {
+    attributes.append(element('dt','',labels[key]), element('dd','',`+${value}`));
+  }
+  content.append(element('h3','','Atributos'), attributes, element('h3','','Equipamento inicial'));
+  const gear = element('ul');
+  for (const item of equipmentFor(character)) gear.append(element('li','',item));
+  content.append(gear, element('h3','','Habilidades'));
+  for (const ability of classAbilities(character)) content.append(element('strong','',`${ability.name} · ${cost} ${character.resource}`), element('p','',ability.effect));
+  const values = Object.entries(character.modifiers);
+  content.append(element('h3','','Vantagens e limitações'),
+    element('p','',`Maior aptidão: ${values.filter(([,v]) => v === Math.max(...values.map(([,n]) => n))).map(([k])=>labels[k]).join(', ')}.`),
+    element('p','',`Menor aptidão: ${values.filter(([,v]) => v === Math.min(...values.map(([,n]) => n))).map(([k])=>labels[k]).join(', ')}.`));
+  byId('character-sheet').showModal();
+});
+byId('sheet-close').addEventListener('click', () => byId('character-sheet').close());
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const intent = input.value.trim();
@@ -776,11 +835,22 @@ byId('opening-continue').addEventListener('click', async () => {
   button.hidden = true;
   const reaction = byId('opening-reaction');
   reaction.hidden = false;
-  await typeText(reaction, fairAlarm);
+  formation = fairFormationFor(partyProfiles().length);
+  scarecrowsLeft = formation.length;
+  await typeText(reaction, fairReveal(formation));
+  const heading = element('h2', 'battle-heading', 'Início do combate');
+  reaction.before(heading);
+  reveal(reaction);
   openingPending = false;
-  scene = openingScene;
+  scene = `${fairSetting} ${fairWarning} ${fairReveal(formation)}`;
   initializeInitiative();
   updateCampaignCover();
+  try {
+    if (room) {
+      if (!room.state.revision) await acknowledgeRoom();
+      await readRoom(room.state);
+    }
+  } catch (error) { status.textContent = error.message; }
   busy = false;
   updateControls();
   void driveTurn();
@@ -815,7 +885,7 @@ initSetup({
     renderTargets();
     updateControls();
     if (room) {
-      void readRoom(room.state).then(() => { updateControls(); void driveTurn(); });
+      void syncRoom();
       roomTimer = setInterval(syncRoom, 3500);
     }
     feed.focus();

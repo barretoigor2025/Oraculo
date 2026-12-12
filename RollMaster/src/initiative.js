@@ -1,16 +1,16 @@
 import { characterSheet } from './characters.js';
 import { fairFormation } from './mhoried.js';
 
-export function startInitiative(profiles, random = Math.random, proposal = null) {
+export function startInitiative(profiles, random = Math.random, proposal = null, formation = fairFormation) {
   const players = profiles.map(profile => {
     const sheet = characterSheet(profile);
     const situational = proposal?.players?.find(entry => entry.name === sheet.name);
     const bonus = Math.max(-5, Math.min(5, situational?.bonus || 0));
     return { kind: 'player', name: sheet.name, bonus: sheet.modifiers.agilidade + bonus, reason: situational?.reason || 'Agilidade da ficha' };
   });
-  const enemies = proposal ? proposal.enemies.map(enemy => ({ ...enemy, kind: 'enemy' })) : fairFormation.map((enemy, index) => ({
-    kind: 'enemy', name: enemy.name, bonus: [2, 1, 3, 0][index],
-    reason: ['Posição frontal no tablado', 'Cobertura dos caixotes', 'Cobertura e possibilidade de flanquear', 'Distância inicial do poço'][index],
+  const enemies = proposal ? proposal.enemies.map(enemy => ({ ...enemy, kind: 'enemy' })) : formation.map(enemy => ({
+    kind: 'enemy', name: enemy.name, bonus: [2, 1, 3, 0][fairFormation.indexOf(enemy)],
+    reason: ['Posição frontal no tablado', 'Cobertura dos caixotes', 'Cobertura e possibilidade de flanquear', 'Distância inicial do poço'][fairFormation.indexOf(enemy)],
   }));
   const order = [...players, ...enemies].map(entry => {
     const die = Math.floor(random() * 20) + 1;
