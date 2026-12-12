@@ -1,10 +1,10 @@
 import {species,sceneSpecies} from './bestiary-data.js';
 const normalize=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 const adapted = {
-  espantalho_assombrado:{height:190,art:new URL('../assets/monsters/espantalho.webp',import.meta.url).href},
-  javali_ensandecido:{height:150,art:new URL('../assets/monsters/javali.webp',import.meta.url).href},
-  quay_grabber:{height:245,art:new URL('../assets/monsters/quay.webp',import.meta.url).href},
-  caranguejo_gigante:{height:115,art:new URL('../assets/monsters/caranguejo.webp',import.meta.url).href},
+  espantalho_assombrado:{height:190,art:new URL('../assets/monsters/espantalho.webp',import.meta.url).href,avatar:new URL('../assets/monsters/espantalho-avatar.webp',import.meta.url).href},
+  javali_ensandecido:{height:150,art:new URL('../assets/monsters/javali.webp',import.meta.url).href,avatar:new URL('../assets/monsters/javali-avatar.webp',import.meta.url).href},
+  quay_grabber:{height:245,art:new URL('../assets/monsters/quay.webp',import.meta.url).href,avatar:new URL('../assets/monsters/quay-avatar.webp',import.meta.url).href},
+  caranguejo_gigante:{height:115,art:new URL('../assets/monsters/caranguejo.webp',import.meta.url).href,avatar:new URL('../assets/monsters/caranguejo-avatar.webp',import.meta.url).href},
 };
 export function speciesFor(value){
   if(species[value])return species[value];
@@ -24,7 +24,7 @@ export function monsterArt(value){
 }
 export function monsterPortrait(value){
   const s=monsterFor(value);
-  return s?.art||(s&&typeof document!=='undefined'?new URL('../'+s.portrait,document.baseURI).href:null);
+  return s?.avatar||(s&&typeof document!=='undefined'?new URL('../'+s.portrait,document.baseURI).href:null);
 }
 export function enemyLabel(value){
   const s=speciesFor(value);

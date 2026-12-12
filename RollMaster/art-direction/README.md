@@ -97,3 +97,29 @@ três quartos enfrentando a direita, postura hostil, sem fundo, texto ou moldura
   braços compridos e gancho de ferro.
 - Caranguejo Gigante: carapaça azul-violeta espinhosa, pinças assimétricas,
   patas segmentadas e olhos em pedúnculos.
+
+### Revisão de traço — dezembro de 2026
+
+A anatomia e os equipamentos são consultados nos `dados.json` e retratos
+originais do Oráculo. A primeira tentativa utilizando o retrato original como
+segunda referência visual trouxe renderização realista demais. O acabamento
+final usa apenas Brutus B como referência visual, com as características do
+Oráculo descritas textualmente: contornos finos, cores sólidas e sombras de cel
+bem delimitadas, sem gradiente fotográfico, caricatura ou exagero anatômico.
+A transparência original é preservada.
+A largura de 200 cm do caranguejo é a dimensão canônica publicada no bestiário.
+Os 150 cm no ombro do javali e 245 cm do troll são estimativas de adaptação,
+pois seu cadastro original indica porte grande, sem altura exata em centímetros.
+Para o javali, a base de medição é o ombro, não a lança; para o caranguejo,
+a largura da silhueta é calibrada sem deformação. Os demais usam altura total.
+
+### Pose de guerra — padrão para monstros
+
+- Arte de corpo inteiro de inimigos é usada em combate: sempre em postura
+  ofensiva com intenção clara de atacar (não em pose neutra de apresentação).
+- Use o avatar derivado da identidade aprovada para conversação e ações.
+- Preserve a aparência e as proporções da arma, do corpo e dos membros.
+  A ação deve ser transmitida pelo centro de gravidade, inclinação, apoio,
+  movimento e expressão; não por armas infladas ou perspectiva exagerada.
+- Os quatro sprites foram solicitados em investida: espantalho com foice,
+  javali em carga, Quay Grabber com gancho e garra, caranguejo com pinça aberta.

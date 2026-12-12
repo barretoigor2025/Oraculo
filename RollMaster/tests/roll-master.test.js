@@ -485,3 +485,32 @@ test('bestiary species and instance identities are independent of location',asyn
   assert.equal(speciesForScene('encruzilhada')[0].id,'javali_ensandecido');
   assert.deepEqual(fixedEnemyRoster([{name:'Javali Ensandecido'},{name:'Javali Ensandecido'},{name:'dragão inventado'}],'encruzilhada').map(e=>e.name),['Javali Ensandecido']);
 });
+
+test('a two-meter-wide crab uses the same physical width scale as Brutus height',async()=>{
+  const {commonScale,spriteLayout}=await import('../art-direction/scale.js');
+  const figures=[{key:'barbaro-homem',heightCm:200,availableWidth:120},{key:'caranguejo_gigante',heightCm:115,availableWidth:120}];
+  const scale=commonScale(figures,220);
+  const hero=spriteLayout('barbaro-homem',200,scale),crab=spriteLayout('caranguejo_gigante',115,scale);
+  assert.ok(Math.abs(crab.visibleWidth-hero.visibleHeight)<.01);
+  assert.ok(crab.visibleWidth<=120.001);
+});
+
+test('boar shoulder height excludes the shaft protruding above its back',async()=>{
+  const {spriteLayout}=await import('../art-direction/scale.js');
+  const {spriteMetrics}=await import('../art-direction/metrics.js');
+  const m=spriteMetrics.javali_ensandecido;
+  const scale=.5;
+  const layout=spriteLayout('javali_ensandecido',150,scale);
+  assert.ok(Math.abs(layout.height*m.referenceHeightPx/m.height-75)<.01);
+});
+
+test('adapted monsters have separate battle sprite and face avatar',async()=>{
+  const {monsterFor,monsterArt,monsterPortrait}=await import('../src/bestiary.js');
+  const {existsSync}=await import('node:fs');
+  for(const id of ['espantalho_assombrado','javali_ensandecido','quay_grabber','caranguejo_gigante']){
+    assert.equal(monsterFor(id).adapted,true);
+    assert.ok(existsSync(new URL(monsterArt(id))));
+    assert.ok(existsSync(new URL(monsterPortrait(id))));
+    assert.notEqual(monsterArt(id),monsterPortrait(id));
+  }
+});

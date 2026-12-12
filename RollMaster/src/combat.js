@@ -97,7 +97,7 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     const scale=commonScale(heights,maxHeight);
     for(const figure of [left.figure,right.figure]){
       const same=art.filter(item=>item.figure===figure);
-      figure.style.height=Math.ceil(Math.max(...same.map(item=>item.heightCm*scale+(item.depth||0)*8)))+'px';
+      figure.style.height=Math.ceil(Math.max(...same.map(item=>(spriteLayout(item.key,item.heightCm,scale,item.mirrored)?.visibleHeight??item.heightCm*scale)+(item.depth||0)*8)))+'px';
     }
     for(const item of art){
       const layout=spriteLayout(item.key,item.heightCm,scale,item.mirrored);

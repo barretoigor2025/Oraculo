@@ -200,43 +200,47 @@ export const spriteMetrics = {
     ]
   },
   "espantalho_assombrado": {
-    "width": 427,
-    "height": 640,
+    "width": 640,
+    "height": 427,
     "bounds": [
       5,
-      6,
-      424,
-      638
-    ]
+      2,
+      637,
+      420
+    ],
+    "poseHeightRatio": 0.82
   },
   "javali_ensandecido": {
     "width": 640,
     "height": 427,
     "bounds": [
-      8,
-      6,
+      7,
+      17,
       633,
-      424
-    ]
+      403
+    ],
+    "referenceHeightPx": 360
   },
   "quay_grabber": {
-    "width": 631,
-    "height": 640,
+    "width": 640,
+    "height": 427,
     "bounds": [
-      3,
-      1,
-      630,
-      639
-    ]
+      9,
+      12,
+      629,
+      420
+    ],
+    "poseHeightRatio": 0.85
   },
   "caranguejo_gigante": {
     "width": 640,
-    "height": 360,
+    "height": 320,
     "bounds": [
-      5,
-      1,
+      6,
+      32,
       636,
-      358
-    ]
+      291
+    ],
+    "physicalWidthCm": 200
   }
 };
