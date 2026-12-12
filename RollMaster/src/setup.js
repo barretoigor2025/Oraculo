@@ -109,7 +109,7 @@ function renderMembers(state) {
   }
 }
 
-async function refreshLobby() {
+async function refreshLobby(onPlay) {
   const current = room;
   if (!current || navigating || byId('setup').hidden || byId('lobby').hidden) return;
   try {
@@ -180,7 +180,7 @@ export function initSetup({ onHome, onPlay, hasKey }) {
       navigating = false;
     }
   });
-  setInterval(refreshLobby, 3500);
+  setInterval(() => refreshLobby(onPlay), 1800);
   byId('room-share').addEventListener('click', async () => {
     if (!room) return;
     try { await navigator.clipboard.writeText(room.state.code); byId('room-status').textContent = 'Código copiado: ' + room.state.code; }
