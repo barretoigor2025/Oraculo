@@ -461,11 +461,27 @@ test('shared battle roll is visible to guest before narrative and cannot be repl
   await guest('firebase',path+'/join',{profile:{name:'Leroy',classId:'arqueiro',gender:'homem'}});
   await host('firebase',path+'/start',{});
   state.initialInitiative=null;state.narrativeTurn='Gengar';
-  const battle={id:'r1',actor:'Gengar',context:{requestId:'r1'},result:{die:15,combat:{name:'Espantalho das maçãs'}}};
+  const battle={id:'r1',actor:'Gengar',context:{requestId:'r1'},result:{die:15,combat:{name:'Espantalho 2'}}};
   await assert.rejects(host('firebase',path+'/battle',{revision:0,battle:{...battle,result:{combat:{name:'Gengar'}}}}),/Alvo de batalha inválido/);
   await host('firebase',path+'/battle',{revision:0,battle});
   assert.deepEqual((await guest('firebase',path)).battle,battle);
   await assert.rejects(host('firebase',path+'/battle',{revision:0,battle:{...battle,id:'r2',context:{requestId:'r2'}}}),/rolagem aguardando/);
   const same=await host('firebase',path+'/battle',{revision:0,battle:{...battle,result:{...battle.result,die:20}}});
   assert.equal(same.battle.result.die,15);
+});
+
+test('bestiary species and instance identities are independent of location',async()=>{
+  const {fairFormationFor}=await import('../src/mhoried.js');
+  const {speciesFor,enemyLabel,fixedEnemyRoster,speciesForScene}=await import('../src/bestiary.js');
+  const formation=fairFormationFor(2);
+  assert.deepEqual(formation.map(e=>e.name),['Espantalho 1','Espantalho 2','Espantalho 3','Espantalho 4']);
+  assert.equal(new Set(formation.map(e=>e.instanceId)).size,4);
+  assert.equal(new Set(formation.map(e=>e.speciesId)).size,1);
+  assert.equal(speciesFor('Espantalho das maçãs').id,'espantalho_assombrado');
+  assert.equal(enemyLabel('Espantalho das maçãs'),'Espantalho 2');
+  const legacy=fairFormationFor(2,{order:[{kind:'enemy',name:'Espantalho das maçãs'}]});
+  assert.equal(legacy[1].name,'Espantalho das maçãs');
+  assert.equal(legacy[1].instanceId,formation[1].instanceId);
+  assert.equal(speciesForScene('encruzilhada')[0].id,'javali_ensandecido');
+  assert.deepEqual(fixedEnemyRoster([{name:'Javali Ensandecido'},{name:'Javali Ensandecido'},{name:'dragão inventado'}],'encruzilhada').map(e=>e.name),['Javali Ensandecido']);
 });

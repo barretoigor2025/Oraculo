@@ -19,7 +19,8 @@ export function canonicalOpponent(context,check){
   const roster=names.length?names:(context.initiative?.order||[]).filter(e=>e.kind==='enemy').map(e=>e.name);
   const players=[context.actor,...(context.party||[]),...(context.partySheets||[]).map(p=>p.name)].filter(Boolean);
   const isPlayer=players.some(n=>norm(n)===norm(raw));
-  const match=roster.find(n=>norm(n)===norm(raw));
+  const instance=(context.campaign?.fairEncounter?.formation||context.initiative?.order||[]).find(e=>e.instanceId&&norm(e.instanceId)===norm(raw));
+  const match=instance?.name||roster.find(n=>norm(n)===norm(raw));
   if(context.masterTurn?.kind==='enemy')return context.masterTurn.name;
   if(match&&!isPlayer)return match;
   if(roster.length)return namedOpponent(context,check);

@@ -70,3 +70,30 @@ anime moderno ou chibi. A migração das artes legadas será feita por personage
 - A: ilustração levemente pixelizada, estética de RPG de console dos anos 1990.
 - **B: animação de fantasia clássica, traços desenhados e cores de cel — APROVADO.**
 - C: ilustração de fantasia sombria em estilo anime moderno.
+
+
+## Cadastro de criaturas
+
+O bestiário original de Mhoried define as espécies e os encontros. O nome da
+espécie não muda por deslocamento. Cada criatura recebe um ID de espécie,
+um ID de instância e uma posição separada; múltiplos exemplares são numerados.
+As quatro primeiras artes adaptadas são Espantalho, Javali Ensandecido,
+Quay Grabber e Caranguejo Gigante. Estaturas de apresentação: 190 cm,
+150 cm no ombro, 245 cm e 115 cm de altura (200 cm de largura), respectivamente.
+A feira preserva as alturas individuais já definidas.
+As espécies ainda não adaptadas usam a arte original do catálogo, nunca
+um guerreiro genérico. IDs antigos da feira são aceitos para preservar salas.
+
+### Prompts das quatro artes
+
+Geração de imagens integrada, referência Brutus B: corpo inteiro isolado,
+transparência real, contorno escuro, sombras em cel, fantasia clássica,
+três quartos enfrentando a direita, postura hostil, sem fundo, texto ou moldura.
+- Espantalho: estrutura de galhos, face de madeira, olhos de brasa, trapos,
+  palha e foice enferrujada.
+- Javali: quadrúpede colossal de cerdas escuras, presas grandes, olhos vermelhos,
+  lança quebrada e prótese metálica presa às costas.
+- Quay Grabber: troll anfíbio verde-musgo, algas, garras membranosas,
+  braços compridos e gancho de ferro.
+- Caranguejo Gigante: carapaça azul-violeta espinhosa, pinças assimétricas,
+  patas segmentadas e olhos em pedúnculos.

@@ -182,7 +182,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
         } else if(operation==='battle'){
           const battle=body?.battle, active=game.turns.at(-1)?.initiative||game.initialInitiative;
           if(!game.started||body.revision!==game.revision||owner(game)!==member.profile.name||battle?.actor!==member.profile.name||typeof battle.id!=='string'||battle.context?.requestId!==battle.id)throw failure('Batalha fora do turno.',409);
-          const fair=(!game.turns.length||game.turns.at(-1)?.sceneId==='mhoried_market')?fairFormationFor(game.players.length):[];
+          const fair=(!game.turns.length||game.turns.at(-1)?.sceneId==='mhoried_market')?fairFormationFor(game.players.length,game.initialInitiative):[];
           if(!validBattleTarget(battle.result?.combat,game.players.map(p=>p.profile),fair,active))throw failure('Alvo de batalha inválido.');
           if(game.battle){if(game.battle.id===battle.id)return stateFor(game,member);throw failure('Já existe uma rolagem aguardando narração.',409);}
           game.battle=battle;
@@ -196,7 +196,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           if (turn.power && member.energy<cost) throw failure('Recurso insuficiente.');
           if (turn.power) member.energy-=cost;
           if (turn.result?.combat) {
-            const fair=(!game.turns.length||game.turns.at(-1)?.sceneId==='mhoried_market')?fairFormationFor(game.players.length):[];
+            const fair=(!game.turns.length||game.turns.at(-1)?.sceneId==='mhoried_market')?fairFormationFor(game.players.length,game.initialInitiative):[];
             if(!validBattleTarget(turn.result.combat,game.players.map(p=>p.profile),fair,game.turns.at(-1)?.initiative||game.initialInitiative))throw failure('Alvo de combate inválido.');
             if(game.battle && (game.battle.id!==turn.requestId||JSON.stringify(game.battle.result)!==JSON.stringify(turn.result)))throw failure('Rolagem não corresponde ao registro da batalha.',409);
             const combat=turn.result.combat;

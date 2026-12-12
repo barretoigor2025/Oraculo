@@ -198,5 +198,45 @@ export const spriteMetrics = {
       318,
       572
     ]
+  },
+  "espantalho_assombrado": {
+    "width": 427,
+    "height": 640,
+    "bounds": [
+      5,
+      6,
+      424,
+      638
+    ]
+  },
+  "javali_ensandecido": {
+    "width": 640,
+    "height": 427,
+    "bounds": [
+      8,
+      6,
+      633,
+      424
+    ]
+  },
+  "quay_grabber": {
+    "width": 631,
+    "height": 640,
+    "bounds": [
+      3,
+      1,
+      630,
+      639
+    ]
+  },
+  "caranguejo_gigante": {
+    "width": 640,
+    "height": 360,
+    "bounds": [
+      5,
+      1,
+      636,
+      358
+    ]
   }
 };

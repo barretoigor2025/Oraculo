@@ -1,3 +1,4 @@
+import { enemyLabel, monsterFor, monsterArt } from './bestiary.js';
 import { setArt } from './setup.js';
 import { fairFormation, fullBodyFor, npcHeightFor, npcSpriteKeyFor } from './mhoried.js';
 import { characterSheet } from './characters.js';
@@ -37,24 +38,19 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     column.append(figure);
     return { column, figure };
   }
-  const right = fighter(enemy.name, enemy.height, [['Vida', enemyLife, enemyMaximum]], 'combat-enemy');
+  const right = fighter(enemyLabel(enemy.name), enemy.height, [['Vida', enemyLife, enemyMaximum]], 'combat-enemy');
   const left = fighter(player.name, player.height, [['Vida', health, maximum], [player.resource, energy, player.max]], 'combat-player');
   const sprite = create('img', 'combat-sprite');
   let enemyKey;
-  if (enemy.fair) {
-    enemyKey=enemy.sprite === 'espantalho-poco' ? 'espantalho-poco' : 'espantalho';
-    sprite.src = enemy.sprite === 'espantalho-poco'
-      ? new URL('../assets/npcs/espantalho-poco.webp', import.meta.url).href
-      : new URL('../assets/npcs/espantalho.webp', import.meta.url).href;
+  const monster=monsterFor(enemy.speciesId||enemy.name);
+  if(monster){
+    enemyKey=monster.id;sprite.src=monsterArt(monster.id);
   } else if (fullBodyFor(enemy.name)) {
-    enemyKey=npcSpriteKeyFor(enemy.name);
-    sprite.src = fullBodyFor(enemy.name);
+    enemyKey=npcSpriteKeyFor(enemy.name);sprite.src=fullBodyFor(enemy.name);
   } else {
-    sprite.classList.add('full-art');
-    enemyKey=(enemy.beast ? 'barbaro' : 'guerreiro')+'-homem';
-    setArt(sprite, { classId: enemy.beast ? 'barbaro' : 'guerreiro', gender: 'homem' });
+    sprite.alt=enemy.name;
   }
-  sprite.alt = '';
+  sprite.alt = sprite.src?'':enemyLabel(enemy.name);
   right.figure.append(sprite);
   const readyBarbarian = player.classId === 'barbaro' && player.gender === 'homem';
   const hero = create('img', readyBarbarian ? 'combat-sprite combat-ready' : 'combat-sprite full-art');
@@ -72,12 +68,11 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     backup.alt=profile.name;
     let backupKey, backupHeight;
     if (enemy.incoming) {
-      const fair = fairFormation.find(item=>item.name===profile.name);
-      backupHeight=fair?.height || npcHeightFor(profile.name) || profile.height || 180;
-      backupKey=fair ? (fair.sprite==='espantalho-poco'?'espantalho-poco':'espantalho') : npcSpriteKeyFor(profile.name)||'guerreiro-homem';
-      if (fair) backup.src = fair.sprite === 'espantalho-poco' ? new URL('../assets/npcs/espantalho-poco.webp',import.meta.url).href : new URL('../assets/npcs/espantalho.webp',import.meta.url).href;
-      else if(fullBodyFor(profile.name)) backup.src=fullBodyFor(profile.name);
-      else { backup.classList.add('full-art'); setArt(backup,{classId:'guerreiro',gender:'homem'}); }
+      const monster=monsterFor(profile.speciesId||profile.name);
+      backupHeight=monster?.height || npcHeightFor(profile.name) || profile.height || 180;
+      backupKey=monster?.id || npcSpriteKeyFor(profile.name);
+      if(monster)backup.src=monsterArt(monster.id);
+      else if(fullBodyFor(profile.name))backup.src=fullBodyFor(profile.name);
     } else {
       backup.classList.add('full-art');
       const sheet=characterSheet(profile);

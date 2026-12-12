@@ -8,6 +8,7 @@ import { savedRoom, rememberRoom, forgetRoom } from './saved-rooms.js';
 import { applyCanon, newCanon, canonicalRecall, visibleRelations } from './canon.js';
 import { roomRequest, masterStatus } from './rooms.js';
 import { adjudicate, narrateRoll, compactContext } from './groq.js';
+import { enemyLabel, monsterFor, monsterPortrait } from './bestiary.js';
 import { legacyNeutralized, validBattleTarget } from './combat-policy.js';
 
 const byId = id => document.getElementById(id);
@@ -50,7 +51,8 @@ function encounterOpponent(data) {
   if(!validBattleTarget(data,partyProfiles(),activeFormation,initiative))throw new Error('Alvo inválido. O mestre deve identificar um inimigo da cena.');
   const name = data.name.trim().slice(0, 80);
   const canonical = activeFormation.find(item => item.name.toLowerCase() === name.toLowerCase());
-  const opponent = { name, height: npcHeightFor(name) || (Number.isInteger(data.height) ? Math.max(40, Math.min(480, data.height)) : 180),
+  const species=monsterFor(canonical?.speciesId||name);
+  const opponent = { name, speciesId:species?.id, height: species?.height || npcHeightFor(name) || (Number.isInteger(data.height) ? Math.max(40, Math.min(480, data.height)) : 180),
     incoming: data.incoming, counter:data.counter===true, supporters:Array.isArray(data.supporters)?data.supporters:[], beast: data.beast === true, fair: Boolean(canonical) };
   if (canonical) Object.assign(opponent, canonical);
   if (typeof data.position === 'string' && data.position.trim()) opponent.position = data.position.trim().slice(0, 200);
@@ -174,7 +176,7 @@ function announceTurn() {
   if (openingPending || busy || waitingForReaders() || !character) return;
   const active=activeTurn(initiative);
   const owner=turnOwner() || (!room && !active ? character.name : null);
-  const label=active?.kind==='enemy' ? `Turno dos inimigos · ${active.name}`
+  const label=active?.kind==='enemy' ? `Turno dos inimigos · ${enemyLabel(active.name)}`
     : owner ? `Turno de ${owner}` : '';
   const stamp=label ? `${revision}:${initiative?.round||0}:${initiative?.cursor||0}:${label}` : '';
   if (!stamp || stamp===lastTurnNotice) return;
@@ -190,7 +192,7 @@ function renderInitiative() {
   if (active) {
     node.textContent = active.kind === 'player' && active.name === character.name
       ? `Rodada ${initiative.round} · Sua vez`
-      : `Rodada ${initiative.round} · Turno de ${active.name}`;
+      : `Rodada ${initiative.round} · Turno de ${enemyLabel(active.name)}`;
   } else if (masterCheck) node.textContent = `Teste solicitado · ${masterCheck.actor}`;
   else if (spotlight) node.textContent = `Turno de ${spotlight} · O mestre aguarda sua ação`;
   else if (character && currentHealth() <= 0) node.textContent = 'Seu personagem está incapacitado.';
@@ -236,7 +238,7 @@ async function driveTurn() {
   updateControls();
   const turn = element('article', 'turn');
   const name = active?.kind === 'enemy' ? active.name : 'Mestre';
-  turn.append(element('div', 'narration', active?.kind === 'enemy' ? `Turno de ${name}` : `${character.name}, faça um teste solicitado pelo mestre.`));
+  turn.append(element('div', 'narration', active?.kind === 'enemy' ? `Turno de ${enemyLabel(name)}` : `${character.name}, faça um teste solicitado pelo mestre.`));
   turns.append(turn);
   reveal(turn);
   const context = gameContext(character.name, masterCheck?.stakes || `Turno autônomo de ${name}; determine sua ação conforme o terreno e o alcance.`);
@@ -357,7 +359,7 @@ function requestRoll(check, turn, opponent, forced = false, context = null) {
       stage.append(die);
       title.textContent = check.label;
       const view = opponent && combatStage(character, opponent, currentHealth(), maxHealth(),
-        combatants.get(opponent.name)?.life ?? 8, combatants.get(opponent.name)?.maximum ?? 8, energy, element, opponent.supporters.map(name => opponent.incoming ? (fairFormation.find(item=>item.name===name) || {name,height:180}) : partyProfiles().find(p=>p.name===name)).filter(Boolean));
+        combatants.get(opponent.name)?.life ?? 8, combatants.get(opponent.name)?.maximum ?? 8, energy, element, opponent.supporters.map(name => opponent.incoming ? (formation.find(item=>item.name===name) || {name,height:180}) : partyProfiles().find(p=>p.name===name)).filter(Boolean));
       if (view) {
         view.center.append(stage, resultText);
         const position = element('p', 'roll-meta', opponent.position || opponent.name);
@@ -413,7 +415,7 @@ function avatar(name, receiver = false, portraitId = "") {
     setArt(face, profile);
   } else if (['Lia', 'Teo', 'Nara'].includes(name)) face.dataset.portrait = name.toLowerCase();
   else {
-    const portrait = portraitFor(portraitId || name);
+    const portrait = monsterPortrait(name)||portraitFor(portraitId || name);
     if (portrait) face.style.backgroundImage = `url("${portrait}")`;
     else face.textContent = Array.from(name)[0];
   }
@@ -427,7 +429,7 @@ function characterCard(speaker, kind, badgeText = '', recipient = '', portraitId
   const body = element('div', 'card-body');
   const header = element('div', 'card-head');
   const badge = element('span', 'badge', badgeText);
-  const name = element('strong', '', speaker);
+  const name = element('strong', '', kind==='npc'?enemyLabel(speaker):speaker);
   if (recipient) name.append(element('small', 'recipient-name', ` → ${recipient}`));
   const gesture = element('span', 'card-gesture');
   const lead = element('div', 'card-lead');
@@ -783,7 +785,7 @@ function resetCampaign() {
   visited.add('prologo');
   visited.add(startScene);
   sceneId = startScene;
-  formation = fairFormationFor(character ? partyProfiles().length : 1);
+  formation = fairFormationFor(character ? partyProfiles().length : 1,room?.state.initialInitiative);
   scarecrowsLeft = formation.length;
   updateCampaignCover();
   byId('campaign-intro').textContent = fairSetting;
@@ -804,7 +806,7 @@ async function replayCombat(node, entry) {
   if (!combat || !profile) return;
   const hero=characterSheet(profile);
   const supporters=(combat.supporters||[]).map(name=>combat.incoming
-    ? fairFormation.find(item=>item.name===name)||{name,height:180} : partyProfiles().find(p=>p.name===name)).filter(Boolean);
+    ? formation.find(item=>item.name===name)||{name,height:180} : partyProfiles().find(p=>p.name===name)).filter(Boolean);
   const view=combatStage(hero,combat,combat.health,combat.maxHealth,combat.before,combat.maximum,profile.energy??hero.max,element,supporters);
   const panel=element('section','roll-panel');
   const face=element('span','die-face','?');
@@ -853,7 +855,7 @@ async function readRoom(state, alreadyRead = 0) {
     if (Object.hasOwn(entry, "masterCheck")) masterCheck = entry.masterCheck;
     if (Object.hasOwn(entry, "spotlight")) spotlight = entry.spotlight;
     const badge = result ? `${result.die} + ${result.bonus} = ${result.total} · ${result.success ? 'Sucesso' : 'Falha'}${result.combat?.damage ? ' · Dano '+result.combat.damage : ''}` : '';
-    if (entry.masterTurn) node.append(element('div', 'narration', entry.privateTo && entry.privateTo !== character.name ? 'Teste individual do mestre' : `Turno de ${entry.masterTurn.name} · ${badge}`));
+    if (entry.masterTurn) node.append(element('div', 'narration', entry.privateTo && entry.privateTo !== character.name ? 'Teste individual do mestre' : `Turno de ${enemyLabel(entry.masterTurn.name)} · ${badge}`));
     else {
       const presentation = characterCard(entry.actor, 'player', badge, entry.recipient);
       writePlayer(presentation, entry.mode, entry.intent);
@@ -901,7 +903,7 @@ async function remember(turn, context, result, resolution) {
   const encounter = fairProgress(sceneId, scarecrowsLeft, result, defeated);
   const next = encounter.resolved ? fairAftermath
     : availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;
-  const proposal = !initiative && encounterProposal(resolution.encounter, partyProfiles());
+  const proposal = !initiative && encounterProposal(resolution.encounter, partyProfiles(),next);
   const nextInitiative = next !== sceneId || (sceneId !== startScene && resolution.encounterEnd)
     ? null : initiative ? advanceInitiative(initiative, entry => alive(entry, clash, context.actor))
     : proposal && partyProfiles().some(p => alive({kind:'player',name:p.name}, clash, context.actor))
@@ -1164,7 +1166,7 @@ async function openCampaign(animate = true) {
   byId('opening-continue').hidden = true;
   const reaction = byId('opening-reaction');
   reaction.hidden = false;
-  formation = fairFormationFor(partyProfiles().length);
+  formation = fairFormationFor(partyProfiles().length,room?.state.initialInitiative);
   scarecrowsLeft = formation.length;
   if (animate) await typeText(reaction, fairReveal(formation));
   else reaction.textContent=fairReveal(formation);

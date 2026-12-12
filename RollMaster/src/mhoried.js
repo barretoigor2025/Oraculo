@@ -1,4 +1,5 @@
 import { themes, sceneDirections, npcDirections } from './mhoried-director.js';
+import { speciesForScene } from './bestiary.js';
 import { cast, scenes } from './mhoried-data.js';
 
 export const startScene = 'mhoried_market';
@@ -16,8 +17,10 @@ export const fairScarecrows = fairFormation.length;
 export const fairAttackArt = 'catalogo/mhoried/cenarios/conversacao/feira_phanourios/imagem/market_ext2.png';
 export const fairSetting = 'A feira de St. Phanourios ocupa uma praça larga de paralelepípedos em Mhoried. Barracas de frutas e tecidos se alinham sob lonas coloridas; caixas de madeira, pilares de pedra e as tendas oferecem abrigo. Ao norte, um tablado elevado acolhe os bardos. Perto de um poço há uma passagem estreita para a rua lateral. Crianças brincam entre os adultos e o cheiro de pão quente se mistura à música.';
 export const fairWarning = 'O violeiro interrompe o acorde no meio. Um ruído seco vem de trás das barracas. A música cessa; ouvem-se gritos de crianças, agora carregados de medo. Os comerciantes voltam-se para o tablado.';
-export function fairFormationFor(partySize) {
-  return partySize === 1 ? fairFormation.filter((_, index) => index === 0 || index === 3) : fairFormation;
+export function fairFormationFor(partySize,initialInitiative=null) {
+  const legacy=initialInitiative?.order?.some(e=>e.kind==='enemy'&&/^Espantalho (do|das) /.test(e.name));
+  const entries=partySize===1?fairFormation.filter((_,index)=>index===0||index===3):fairFormation;
+  return entries.map(e=>{const index=fairFormation.indexOf(e);return {...e,name:legacy?e.name:'Espantalho '+(index+1),speciesId:'espantalho_assombrado',instanceId:'espantalho_assombrado_'+(index+1),initiativeBonus:[2,1,3,0][index],initiativeReason:['Posição frontal no tablado','Cobertura dos caixotes','Cobertura e possibilidade de flanquear','Distância inicial do poço'][index]};});
 }
 export function fairReveal(formation) {
   const solo = formation.length === 2;
@@ -56,6 +59,7 @@ export function campaignContext(id, visited, memory = {}, remaining = fairScarec
   const scene = scenes[id];
   return {
     title: 'Beast of Black Keep',
+    bestiary:speciesForScene(id),
     setting: prologue,
     themes,
     ...(id === startScene && remaining > 0 ? { fairEncounter: {
