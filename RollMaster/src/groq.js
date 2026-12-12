@@ -41,28 +41,35 @@ O jogo já mostra a entrada do jogador uma única vez. Nunca cite, parafraseie, 
 Preencha events na ordem em que os fatos acontecem. Para diálogos simples, responda diretamente com um evento npc. Quando uma consequência causa uma reação, descreva primeiro a consequência num evento narrador e só depois a reação da pessoa num evento npc. Por exemplo: primeiro o impacto e a queda, depois Nara ergue a lanterna para ver quem caiu. Nunca mencione uma consequência como já ocorrida antes de mostrá-la. Eventos narrador usam action para descrever o fato e deixam speaker e line vazios. Eventos npc usam speaker com o nome, action para gesto ou movimento como verbo em terceira pessoa sem repetir o nome, e line para fala direta sem aspas externas. Em recipient use o nome exato do destinatário se houver fala dirigida a ele, ou vazio para fala geral, ação e narração. Quando power estiver presente, interprete a habilidade e seu efeito dentro da cena. Deixe action ou line vazio se não houver. Use frases curtas e evite repetir fatos entre os eventos. Em scene, devolva o estado cumulativo atualizado em texto conciso: local, condições, entidades e suas atitudes/posições, pistas e mudanças duráveis. Preserve fatos anteriores ainda relevantes. Não invente números do dado nem altere um resultado recebido.`;
 
 async function ask(key, instruction, context, name, schema, request) {
-  let response;
-  try {
-    response = await request(endpoint, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(50000),
-      body: JSON.stringify({
-        model,
-        reasoning_effort: 'low',
-        max_completion_tokens: 3500,
-        response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
-        messages: [
-          { role: 'system', content: gm + '\n' + instruction },
-          { role: 'user', content: JSON.stringify(context) },
-        ],
-      }),
-    });
-  } catch {
-    throw new Error('Não consegui conectar à Groq. Confira a conexão e tente novamente.');
-  }
+  const send = async selectedModel => {
+    try {
+      return await request(endpoint, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(50000),
+        body: JSON.stringify({
+          model: selectedModel,
+          reasoning_effort: 'low',
+          max_completion_tokens: 2200,
+          response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
+          messages: [
+            { role: 'system', content: gm + '\n' + instruction },
+            { role: 'user', content: JSON.stringify(context) },
+          ],
+        }),
+      });
+    } catch {
+      throw new Error('Não consegui conectar à Groq. Confira a conexão e tente novamente.');
+    }
+  };
+  let response = await send(model);
+  if (response.status === 429) response = await send('openai/gpt-oss-20b');
   if (response.status === 401 || response.status === 403) throw new Error('A Groq recusou a chave. Confira em Partida.');
-  if (response.status === 429) throw new Error('A Groq limitou as chamadas. Confira a cota da API e tente novamente.');
+  if (response.status === 429) {
+    const seconds = Number(response.headers?.get('retry-after'));
+    const wait = Number.isFinite(seconds) && seconds > 0 ? ` Aguarde ${Math.ceil(seconds)} s e tente novamente.` : ' Aguarde um pouco e tente novamente.';
+    throw new Error('Groq: limite de chamadas atingido (429).' + wait);
+  }
   if (!response.ok) throw new Error(`A API da Groq retornou HTTP ${response.status}. Confira a chave, os créditos e o acesso ao modelo.`);
   try {
     const data = await response.json();

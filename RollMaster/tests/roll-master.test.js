@@ -160,3 +160,16 @@ test('surprise applies situational initiative bonuses and perception uses invest
   assert.equal(state.order[1].bonus, 0);
   assert.equal(checkFor(characterSheet(profile), {skill:'percepcao',dc:10,stakes:'Observar',difficulties:['Escuridão']}).bonus, 1);
 });
+
+test('Groq quota errors retry once with the alternate model and retain the exact context', async () => {
+  const models = [];
+  const context = { actor: 'Brutus', intent: 'Ataco o mais próximo.' };
+  const answer = await adjudicate('mock', context, async (_, options) => {
+    const payload = JSON.parse(options.body);
+    models.push(payload.model);
+    assert.deepEqual(JSON.parse(payload.messages[1].content), context);
+    return models.length === 1 ? { ok: false, status: 429 } : response({check:null,resolution:verdict})();
+  });
+  assert.deepEqual(models, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+  assert.deepEqual(answer.resolution, verdict);
+});

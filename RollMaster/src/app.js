@@ -74,6 +74,7 @@ let scene = openingScene;
 let pending = null;
 let busy = false;
 let initiative = null;
+let openingPending = true;
 let masterCheck = null;
 let spotlight = null;
 let turnError = false;
@@ -104,21 +105,16 @@ function turnOwner() {
 }
 function canAct() {
   const active = activeTurn(initiative);
-  return Boolean(character && currentHealth() > 0 && !masterCheck && (!spotlight || spotlight === character.name) && (!active || active.kind === 'player' && active.name === character.name));
+  return Boolean(character && !openingPending && currentHealth() > 0 && !masterCheck && (!spotlight || spotlight === character.name) && (!active || active.kind === 'player' && active.name === character.name));
 }
 function renderInitiative() {
   const node = byId('initiative');
   const active = activeTurn(initiative);
-  node.hidden = !active && !masterCheck && !spotlight && (!character || currentHealth() > 0);
+  node.hidden = openingPending || (!active && !masterCheck && !spotlight && (!character || currentHealth() > 0));
   if (active) {
-    node.replaceChildren(element('strong', '', `Rodada ${initiative.round} · ${active.name}`));
-    const order = element('div', 'initiative-order');
-    for (const entry of initiative.order.filter(e => alive(e))) {
-      const chip = element('span', entry === active ? 'initiative-active' : '', `${entry.name} · ${entry.total}`);
-      chip.title = `d20 ${entry.die} + ${entry.bonus} · ${entry.reason}`;
-      order.append(chip);
-    }
-    node.append(order);
+    node.textContent = active.kind === 'player' && active.name === character.name
+      ? `Rodada ${initiative.round} · Sua vez`
+      : `Rodada ${initiative.round} · Turno de ${active.name}`;
   } else if (masterCheck) node.textContent = `Teste solicitado · ${masterCheck.actor}`;
   else if (spotlight) node.textContent = `Turno de ${spotlight} · O mestre aguarda sua ação`;
   else if (character && currentHealth() <= 0) node.textContent = 'Seu personagem está incapacitado.';
@@ -126,7 +122,8 @@ function renderInitiative() {
 function gameContext(actor, intent, mode = 'acao', recipient = '', power = null) {
   return { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene,
     campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft), partySheets: partyProfiles().map(profile => { const sheet = characterSheet(profile); return { name: sheet.name, className: sheet.className, modifiers: sheet.modifiers, life: injuries.get(sheet.name) ?? 12 + 2 * sheet.modifiers.vigor }; }), combatants: [...combatants.values()], playerLife: currentHealth(),
-    initiative, spotlight, history: history.slice(-6) };
+    initiative, spotlight, history: history.slice(-4).map(({actor, mode, intent, recipient, result, events, masterTurn, privateTo}) =>
+      ({actor, mode, intent, recipient, result, events, masterTurn, privateTo})) };
 }
 function validMasterCheck(proposal) {
   if (!proposal || !partyProfiles().some(p => p.name === proposal.actor && alive({kind:'player',name:p.name}))) return null;
@@ -135,7 +132,7 @@ function validMasterCheck(proposal) {
 }
 
 async function driveTurn() {
-  if (busy || pending || feed.hidden || turnError || !character || turnOwner() !== character.name) return;
+  if (openingPending || busy || pending || feed.hidden || turnError || !character || turnOwner() !== character.name) return;
   const active = activeTurn(initiative);
   if (!masterCheck && active?.kind !== 'enemy') return;
   if (!confirmedKey) return;
@@ -504,7 +501,7 @@ async function syncRoom() {
 
 function updateCampaignCover() {
   const current = scenes[sceneId];
-  const fighting = sceneId === startScene && scarecrowsLeft > 0;
+  const fighting = !openingPending && sceneId === startScene && scarecrowsLeft > 0;
   byId('campaign-title').textContent = current.title;
   byId('campaign-location').textContent = `Ato ${current.act} · ${current.place}`;
   byId('campaign-objective').textContent = fighting ? `Espantalhos ativos: ${scarecrowsLeft}/${fairScarecrows}`
@@ -541,6 +538,7 @@ function enterCampaignScene(id, turn) {
 function resetCampaign() {
   npcMemory = {};
   initiative = null;
+  openingPending = true;
   masterCheck = null;
   spotlight = null;
   turnError = false;
@@ -553,13 +551,23 @@ function resetCampaign() {
   scarecrowsLeft = fairScarecrows;
   updateCampaignCover();
   byId('campaign-intro').textContent = mhoriedOpening.intro;
-  byId('opening-reaction').textContent = fairAlarm;
+  byId('opening-reaction').textContent = '';
+  byId('opening-reaction').hidden = true;
+  byId('opening-continue').hidden = false;
+  byId('opening-continue').disabled = false;
+  scene = mhoriedOpening.intro;
   knownNpcs.clear();
 }
 
 async function readRoom(state) {
   if (state.revision < revision) return;
   room.state = state;
+  if (state.revision > 0 && openingPending) {
+    openingPending = false;
+    byId('opening-continue').hidden = true;
+    byId('opening-reaction').hidden = false;
+    byId('opening-reaction').textContent = fairAlarm;
+  }
   energy = state.energy ?? energy;
   renderResource();
   for (const entry of state.turns.filter(turn => turn.id > revision)) {
@@ -623,7 +631,9 @@ async function remember(turn, context, result, resolution) {
   scarecrowsLeft = encounter.remaining;
   history.push(entry);
   if (context.power) usePower.checked = false;
+  if (proposal) await eventPause(turn);
   await renderResolution(turn, resolution);
+  if (nextCheck) await eventPause(turn);
   enterCampaignScene(next, turn);
   renderTargets();
   status.textContent = '';
@@ -735,7 +745,6 @@ reset.addEventListener('click', () => {
   history.length = 0;
   scene = openingScene;
   resetCampaign();
-  initializeInitiative();
   renderTargets();
   pending = null;
   turns.replaceChildren();
@@ -745,6 +754,34 @@ reset.addEventListener('click', () => {
   settings.open = false;
   feed.scrollTop = 0;
   updateMode();
+  updateControls();
+  void driveTurn();
+});
+
+function eventPause(container) {
+  const pause = element('div', 'event-pause');
+  const button = element('button', 'event-continue', 'Continuar');
+  button.type = 'button';
+  pause.append(element('span', 'event-ellipsis', '…'), button);
+  container.append(pause);
+  reveal(pause);
+  button.focus({ preventScroll: true });
+  return new Promise(resolve => button.addEventListener('click', () => { pause.remove(); resolve(); }, {once:true}));
+}
+
+byId('opening-continue').addEventListener('click', async () => {
+  if (!openingPending || busy || !character) return;
+  busy = true;
+  const button = byId('opening-continue');
+  button.hidden = true;
+  const reaction = byId('opening-reaction');
+  reaction.hidden = false;
+  await typeText(reaction, fairAlarm);
+  openingPending = false;
+  scene = openingScene;
+  initializeInitiative();
+  updateCampaignCover();
+  busy = false;
   updateControls();
   void driveTurn();
 });
@@ -767,7 +804,6 @@ initSetup({
     history.length = 0;
     turns.replaceChildren();
     resetCampaign();
-    initializeInitiative();
     input.value = '';
     usePower.checked = false;
     status.textContent = '';
