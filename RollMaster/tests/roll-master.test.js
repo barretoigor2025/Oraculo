@@ -222,3 +222,29 @@ test('saved rooms retain character, room code and reading checkpoint across refr
   assert.deepEqual(record.profile,profile);
   assert.equal(savedRooms(storage).length,1);
 });
+
+test('canonical relationships are directional, persist reasons and are not assigned to another player', async () => {
+  const {newCanon,applyCanon,visibleRelations}=await import('../src/canon.js');
+  const party=[{name:'Brutus'},{name:'Leroy'}];
+  let memory=applyCanon(newCanon(),{id:1,actor:'Brutus',relations:[
+    {from:'Gregoras',to:'Brutus',trustDelta:-20,affinityDelta:-10,bond:'Desconfiança',reason:'Insulto',knownTo:['Brutus']},
+    {from:'Leroy',to:'Gregoras',trustDelta:30,reason:'Não declarado',knownTo:['Brutus']},
+  ],facts:[{key:'ofensa',detail:'Brutus insultou Gregoras',entities:['Brutus','Gregoras'],knownTo:['Brutus']}]},party);
+  assert.equal(memory.relations['npc_gregoras_pellos→player:brutus'].trust,-20);
+  assert.equal(memory.relations['player:leroy→npc_gregoras_pellos'],undefined);
+  assert.equal(memory.relations['player:brutus→npc_gregoras_pellos'],undefined);
+  assert.equal(visibleRelations(memory,party[1],party).length,0);
+  memory=applyCanon(memory,{id:2,actor:'Brutus',relations:[{from:'npc_gregoras_pellos',to:'Brutus',trustDelta:8,affinityDelta:4,bond:'',reason:'Desculpas',knownTo:['Brutus']}]},party);
+  assert.equal(memory.relations['npc_gregoras_pellos→player:brutus'].trust,-12);
+  assert.equal(memory.facts.ofensa.detail,'Brutus insultou Gregoras');
+  assert.equal(visibleRelations(memory,party[0],party).length,1);
+});
+
+test('canonical recall includes old relevant events outside the last four turns', async () => {
+  const {newCanon,canonicalRecall}=await import('../src/canon.js');
+  const history=Array.from({length:12},(_,i)=>({id:i+1,actor:'Brutus',intent:i===0?'Prometo devolver a espada de Gregoras':'Ando pela floresta',events:[],sceneId:'mhoried_market'}));
+  const recalled=canonicalRecall(newCanon(),history,{actor:'Brutus',recipient:'Gregoras',intent:'Devolvo a espada',cast:[]});
+  assert.equal(recalled.recordedTurns,12);
+  assert.ok(recalled.recalledEvents.some(e=>e.id===1));
+  assert.equal(recalled.chronology.length,12);
+});

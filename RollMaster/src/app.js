@@ -5,6 +5,7 @@ import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost, equipmentFor, attributeLabels } from './characters.js';
 import { initSetup, openSetup, setArt, renderSavedCampaigns } from './setup.js';
 import { savedRoom, rememberRoom } from './saved-rooms.js';
+import { applyCanon, newCanon, canonicalRecall, visibleRelations } from './canon.js';
 import { roomRequest } from './rooms.js';
 import { adjudicate, narrateRoll } from './groq.js';
 
@@ -57,6 +58,7 @@ let sceneId = startScene;
 let formation = fairFormation;
 let scarecrowsLeft = fairScarecrows;
 let npcMemory = {};
+let canon = newCanon();
 const visited = new Set(['prologo', startScene]);
 const keyInput = byId('key');
 const keyForm = byId('key-form');
@@ -203,8 +205,9 @@ function combatSupporters(opponent, context) {
     .map(item=>item.source);
 }
 function gameContext(actor, intent, mode = 'acao', recipient = '', power = null) {
+  const campaign=campaignContext(sceneId, visited, npcMemory, scarecrowsLeft, formation);
   return { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene,
-    campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft, formation), partySheets: partyProfiles().map(profile => { const sheet = characterSheet(profile); return { name: sheet.name, className: sheet.className, equipment: equipmentFor(profile), attributes: sheet.attributes, modifiers: sheet.modifiers, life: injuries.get(sheet.name) ?? 12 + 2 * sheet.modifiers.vigor }; }), combatants: [...combatants.values()], playerLife: currentHealth(),
+    campaign, canonical:{...canonicalRecall(canon,history,{actor,recipient,intent,cast:campaign.cast}),opening:`${fairSetting} ${fairWarning} ${fairReveal(formation)}`}, partySheets: partyProfiles().map(profile => { const sheet = characterSheet(profile); return { name: sheet.name, className: sheet.className, equipment: equipmentFor(profile), attributes: sheet.attributes, modifiers: sheet.modifiers, life: injuries.get(sheet.name) ?? 12 + 2 * sheet.modifiers.vigor }; }), combatants: [...combatants.values()], playerLife: currentHealth(),
     initiative, spotlight, preparedAssists:preparedAssists(), history: history.slice(-4).map(({actor, mode, intent, recipient, result, events, masterTurn, privateTo}) =>
       ({actor, mode, intent, recipient, result, events, masterTurn, privateTo})) };
 }
@@ -437,6 +440,7 @@ function renderResource() {
   byId('power-effect').textContent = selected.effect;
   byId('power-selected').textContent = usePower.checked ? '· ' + selected.name : '';
   byId('sheet-open').disabled = false;
+  byId('diary-open').disabled = false;
 }
 
 function typeText(node, value) {
@@ -699,6 +703,7 @@ async function enterCampaignScene(id, turn, pause = true) {
 
 function resetCampaign() {
   npcMemory = {};
+  canon = newCanon();
   initiative = null;
   lastTurnNotice = "";
   openingPending = true;
@@ -752,9 +757,21 @@ async function readRoom(state, alreadyRead = 0) {
   if (state.revision < revision) return;
   room.state = state;
   if (openingPending) return;
+  let entries=state.turns;
+  if(state.archiveStart && entries[0]?.id>revision+1 && state.archiveStart<=revision+1){
+    const archived=await roomRequest(room.server,`/rooms/${state.code}/archive`);
+    // The archive response can include a newer revision; keep it as a consistent snapshot.
+    state=archived;
+    room.state=state;
+    entries=[...(state.archivedTurns||[]),...state.turns];
+  } else if (state.archiveStart && revision===0 && entries[0]?.id>state.archiveStart) {
+    const archived=await roomRequest(room.server,`/rooms/${state.code}/archive`);
+    state=archived;room.state=state;
+    entries=[...(state.archivedTurns||[]),...state.turns];
+  }
   energy = state.energy ?? energy;
   renderResource();
-  for (const entry of state.turns.filter(turn => turn.id > revision)) {
+  for (const entry of entries.filter(turn => turn.id > revision)) {
     if (!Object.hasOwn(scenes, entry.sceneId)) continue;
     const node = element('article', 'turn');
     const result = entry.result;
@@ -786,6 +803,7 @@ async function readRoom(state, alreadyRead = 0) {
     npcMemory = mergeNpcContinuity(npcMemory, entry.npcContinuity);
     if (Array.isArray(entry.visited)) for (const id of entry.visited) if (Object.hasOwn(scenes, id)) visited.add(id);
     history.push(entry);
+    canon=applyCanon(canon,entry,partyProfiles());
     revision = entry.id;
     saveRoomProgress();
   }
@@ -793,6 +811,7 @@ async function readRoom(state, alreadyRead = 0) {
   for (const [name, life] of Object.entries(state.injuries || {})) injuries.set(name, life);
   for (const item of Object.values(state.combatants || {})) combatants.set(item.name, item);
   if (state.npcMemory) npcMemory={...npcMemory,...state.npcMemory};
+  if (state.canon) canon=state.canon;
   saveRoomProgress();
   renderTargets();
   if (room.state.readBarrier?.waiting.includes(character.name)) await acknowledgeRoom();
@@ -819,14 +838,18 @@ async function remember(turn, context, result, resolution) {
   const foes=context.masterTurn?.kind==='enemy' ? partyProfiles().map(p=>p.name) : (initiative?.order||[]).filter(e=>e.kind==='enemy').map(e=>e.name);
   const assistance=!result && next===sceneId && initiative && proposedHelp && proposedHelp.ally!==source && allies.includes(proposedHelp.ally) && foes.includes(proposedHelp.target)
     ? {source,ally:proposedHelp.ally,target:proposedHelp.target,round:initiative.round} : null;
-  const entry = { assistance, perceptionReveal, revealGate: Boolean(proposal), testGate: Boolean(nextCheck), readGate: Boolean(clash || proposal || perceptionReveal || nextCheck || next !== sceneId), spotlight: nextSpotlight, privateTo: context.masterTurn?.kind === "check" && result?.skill === "percepcao" && result.success ? context.actor : undefined, initiative: nextInitiative, masterCheck: nextCheck, masterTurn: context.masterTurn, actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
+  const entry = { reaction:context.reaction, ability:context.power, sceneBefore:sceneId, arrival: next!==sceneId ? [sceneAtmosphere(next), ...(next===fairAftermath?[gregorasInvitation]:[])] : [], facts:resolution.facts, relations:resolution.relations, assistance, perceptionReveal, revealGate: Boolean(proposal), testGate: Boolean(nextCheck), readGate: Boolean(clash || proposal || perceptionReveal || nextCheck || next !== sceneId), spotlight: nextSpotlight, privateTo: context.masterTurn?.kind === "check" && result?.skill === "percepcao" && result.success ? context.actor : undefined, initiative: nextInitiative, masterCheck: nextCheck, masterTurn: context.masterTurn, actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
     requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, scarecrowsLeft: encounter.remaining, npcContinuity: resolution.npcContinuity, visited: [...new Set([...visited, next])] };
   if (room) {
     const state = await roomRequest(room.server, `/rooms/${room.state.code}/turn`, { revision: context.revision, turn: entry });
     room.state = state;
     revision = state.turns.find(item => item.requestId === context.requestId)?.id ?? state.revision;
     energy = state.energy ?? energy;
-  } else if (context.power) energy -= cost;
+    entry.id=revision;
+  } else {
+    entry.id=history.length+1;
+    if(context.power) energy-=cost;
+  }
   recordCombat(context.actor, clash);
   initiative = nextInitiative;
   masterCheck = nextCheck;
@@ -835,6 +858,7 @@ async function remember(turn, context, result, resolution) {
   npcMemory = mergeNpcContinuity(npcMemory, resolution.npcContinuity);
   scarecrowsLeft = encounter.remaining;
   history.push(entry);
+  canon=room?.state.canon || applyCanon(canon,entry,partyProfiles());
   if (context.power) usePower.checked = false;
   const changedScene = next !== sceneId;
   await enterCampaignScene(next, turn);
@@ -893,6 +917,43 @@ byId('sheet-open').addEventListener('click', () => {
   byId('character-sheet').showModal();
 });
 byId('sheet-close').addEventListener('click', () => byId('character-sheet').close());
+function renderDiary() {
+  const list=byId('diary-content');
+  list.replaceChildren();
+  const query=byId('diary-search').value.trim().toLocaleLowerCase('pt-BR');
+  const visible=history.filter(entry=>!entry.privateTo||entry.privateTo===character.name);
+  const found=visible.filter(entry=>!query||JSON.stringify([entry.actor,entry.intent,entry.reaction,entry.ability,entry.events,entry.sceneId,entry.arrival]).toLocaleLowerCase('pt-BR').includes(query));
+  byId('diary-count').textContent=`${found.length} acontecimentos disponíveis`;
+  for(const entry of [...found].reverse()){
+    const card=element('article','diary-entry');
+    card.append(element('strong','',`#${entry.id} · ${entry.masterTurn?.name||entry.actor} · ${scenes[entry.sceneId]?.title||entry.sceneId}`));
+    if(!entry.masterTurn&&entry.intent)card.append(element('p','card-gesture',entry.intent));
+    if(entry.reaction)card.append(element('p','card-gesture','Reação: '+entry.reaction));
+    if(entry.ability)card.append(element('p','roll-meta','Habilidade: '+entry.ability.name));
+    for(const line of entry.arrival||[])card.append(element('p','',line));
+    if(entry.result)card.append(element('p','roll-meta',`d20 ${entry.result.die} · Total ${entry.result.total} · ${entry.result.success?'Sucesso':'Falha'}`));
+    for(const event of entry.events||[]) card.append(element('p','', [event.speaker,event.action,event.line].filter(Boolean).join(' ')));
+    list.append(card);
+  }
+  if(!query && !openingPending){
+    const opening=element('article','diary-entry');
+    opening.append(element('strong','','Abertura · Feira de St. Phanourios'),element('p','',fairSetting),element('p','',fairWarning),element('p','',fairReveal(formation)));
+    list.append(opening);
+  }
+  const relations=byId('diary-relations');
+  relations.replaceChildren();
+  for(const relation of visibleRelations(canon,character,partyProfiles())){
+    const item=element('article','diary-entry');
+    item.append(element('strong','',`${relation.fromName} → ${relation.toName}`),
+      element('p','',`${relation.bond} · Confiança ${relation.trust} · Afinidade ${relation.affinity}`),
+      element('small','',relation.reason));
+    relations.append(item);
+  }
+  if(!relations.children.length)relations.append(element('p','', 'Nenhuma relação descoberta ainda.'));
+}
+byId('diary-open').addEventListener('click',()=>{if(!character)return;renderDiary();byId('campaign-diary').showModal();});
+byId('diary-search').addEventListener('input',renderDiary);
+byId('diary-close').addEventListener('click',()=>byId('campaign-diary').close());
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const intent = input.value.trim();

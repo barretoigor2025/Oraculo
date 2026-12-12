@@ -1,9 +1,11 @@
 import { characterSheet, cost, validProfile } from './characters.js';
 import { startInitiative, activeTurn } from './initiative.js';
 import { fairFormationFor } from './mhoried.js';
+import { applyCanon, newCanon } from './canon.js';
 
 const project = import.meta.env?.VITE_FIREBASE_PROJECT_ID || 'oraculo-rpg-dadfe';
-const base = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/rooms`;
+const database = `projects/${project}/databases/(default)/documents`;
+const base = `https://firestore.googleapis.com/v1/${database}/rooms`;
 const codePattern = /^(?:[0-9]{5}|[A-F0-9]{8})$/;
 const online = player => Date.now() - (player.lastSeen || 0) < 16000;
 const tokenKey = 'rollMaster.roomToken.v1';
@@ -36,6 +38,26 @@ async function request(method, url, body, fetcher) {
   return response.json();
 }
 function roomUrl(code) { return `${base}/rollmaster_${code}`; }
+function logPath(code,id) { return `rollmaster_${code}_canon_${String(id).padStart(10,'0')}`; }
+function documentWrite(path, value, condition) {
+  return {update:{name:`${database}/rooms/${path}`,...encode(value)},currentDocument:condition};
+}
+async function archiveTurns(game, fetcher) {
+  if (!game.archiveStart) return [];
+  const firstLive=game.turns[0]?.id??game.revision+1;
+  const archived=[];
+  if (game.legacyThrough && firstLive>game.archiveStart) {
+    const document=await request('GET',`${base}/${logPath(game.code,'legacy')}`,null,fetcher);
+    archived.push(...decode(document).turns.filter(t=>t.id<firstLive));
+  }
+  const start=Math.max(game.archiveStart,(game.legacyThrough||0)+1);
+  for(let id=start;id<firstLive;id+=12){
+    const batch=Array.from({length:Math.min(12,firstLive-id)},(_,index)=>id+index);
+    const documents=await Promise.all(batch.map(n=>request('GET',`${base}/${logPath(game.code,n)}`,null,fetcher)));
+    archived.push(...documents.map(decode));
+  }
+  return archived.sort((a,b)=>a.id-b.id);
+}
 function decode(document) {
   return JSON.parse(document.fields?.rollMasterState?.stringValue || '{}');
 }
@@ -60,7 +82,7 @@ function owner(game) {
 function stateFor(game, member) {
   return { code:game.code, started:game.started, host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
     players:game.players.map(p=>({...p.profile,level:1,energy:p.energy,online:online(p),lastSeen:p.lastSeen||0})), revision:game.revision, turns:game.turns,
-    energy:member.energy, profile:member.profile, readRevision:member.readRevision, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants, npcMemory:game.npcMemory,
+    energy:member.energy, profile:member.profile, readRevision:member.readRevision, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants, npcMemory:game.npcMemory, canon:game.canon,archiveStart:game.archiveStart,
     readBarrier:{revision:game.readRevision,waiting:waiting(game)}, ai:game.ai || null };
 }
 function initialOrder(game) {
@@ -78,14 +100,14 @@ function profileRecord(profile, id) {
 
 export function createRoomClient(id = identity(), fetcher = fetch) {
   return async function roomRequest(_server, path, body) {
-    const match = path.match(/^\/rooms(?:\/([0-9]{5}|[A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result|presence))?)?$/);
+    const match = path.match(/^\/rooms(?:\/([0-9]{5}|[A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result|presence|archive))?)?$/);
     if (!match) throw failure('Código da sala inválido.');
     const [,code,operation] = match;
     if (!code) {
       const player=profileRecord(body?.profile,id);
       for (let attempt=0;attempt<12;attempt++) {
         const newCode=String(10000+crypto.getRandomValues(new Uint32Array(1))[0]%90000);
-        const game={code:newCode,started:false,players:[player],revision:0,readRevision:0,turns:[],injuries:{},combatants:{}};
+        const game={code:newCode,started:false,players:[player],revision:0,readRevision:0,turns:[],injuries:{},combatants:{},canon:newCanon()};
         try {
           await request('PATCH',roomUrl(newCode)+'?currentDocument.exists=false',encode(game),fetcher);
           return stateFor(game,player);
@@ -102,6 +124,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
       const game=decode(document);
       if (game.code!==code || !Array.isArray(game.players)) throw failure('Sala inválida.');
       let member=game.players.find(p=>p.id===id);
+      const archiveWrites=[];
       if (operation==='join') {
         const player=profileRecord(body?.profile,id);
         if (member) {
@@ -116,6 +139,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
       } else {
         if (!member) throw failure('Entre na sala com seu personagem.',403);
         if (!operation) return stateFor(game,member);
+        if (operation==='archive') return {...stateFor(game,member),archivedTurns:await archiveTurns(game,fetcher)};
         if (operation==='presence') {
           if (Date.now()-(member.lastSeen||0)<4500) return stateFor(game,member);
           member.lastSeen=Date.now();
@@ -147,7 +171,16 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           for (const item of turn.npcContinuity || []) {
             if (typeof item?.id === 'string' && typeof item.state === 'string') game.npcMemory[item.id] = item.state;
           }
-          game.turns.push({...turn,id:++game.revision});
+          if (!game.archiveStart) {
+            game.archiveStart=game.turns[0]?.id || game.revision+1;
+            game.legacyThrough=game.revision;
+            if(game.turns.length)archiveWrites.push(documentWrite(logPath(code,'legacy'),{turns:game.turns.slice()},{exists:false}));
+            game.canon=game.turns.reduce((memory,entry)=>applyCanon(memory,entry,game.players.map(p=>p.profile)),game.canon||newCanon());
+          }
+          const committed={...turn,id:++game.revision};
+          game.canon=applyCanon(game.canon,committed,game.players.map(p=>p.profile));
+          game.turns.push(committed);
+          archiveWrites.push(documentWrite(logPath(code,committed.id),committed,{exists:false}));
           const alive=living(game);
           const index=alive.findIndex(p=>p.id===id);
           game.narrativeTurn=alive[(index+1)%alive.length]?.profile.name || null;
@@ -169,7 +202,9 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
       }
       member.lastSeen=Date.now();
       try {
-        await request('PATCH',roomUrl(code)+'?currentDocument.updateTime='+encodeURIComponent(document.updateTime),encode(game),fetcher);
+        if(archiveWrites.length){
+          await request('POST',`https://firestore.googleapis.com/v1/${database}:commit`,{writes:[documentWrite(`rollmaster_${code}`,game,{updateTime:document.updateTime}),...archiveWrites]},fetcher);
+        }else await request('PATCH',roomUrl(code)+'?currentDocument.updateTime='+encodeURIComponent(document.updateTime),encode(game),fetcher);
         return stateFor(game,member);
       } catch(error) {
         if (![409,412,400].includes(error.roomStatus) || attempt===5) throw error;

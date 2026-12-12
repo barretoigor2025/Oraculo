@@ -112,7 +112,8 @@
   </main>
   <footer id="game-footer" hidden>
     <form id="composer">
-      <div id="current-room-code" hidden></div>
+      <div class="campaign-meta"><div id="current-room-code" hidden></div>
+      <button type="button" id="diary-open" class="diary-link">Diário da campanha</button></div>
       <div id="party-presence" hidden aria-label="Grupo na sala"></div>
       <div id="initiative" hidden aria-live="polite"></div>
       <div class="composer-top">
@@ -148,6 +149,15 @@
   <dialog id="character-sheet" aria-labelledby="sheet-title">
     <div class="sheet-header"><h2 id="sheet-title"></h2><button id="sheet-close" type="button" aria-label="Fechar ficha">×</button></div>
     <div id="sheet-content"></div>
+  </dialog>
+  <dialog id="campaign-diary" aria-labelledby="diary-title">
+    <div class="sheet-header"><h2 id="diary-title">Diário da campanha</h2><button id="diary-close" type="button" aria-label="Fechar diário">×</button></div>
+    <h3>Relações conhecidas</h3>
+    <div id="diary-relations"></div>
+    <h3>Acontecimentos</h3>
+    <label>Buscar no diário<input id="diary-search" type="search" placeholder="Nome, lugar ou acontecimento"></label>
+    <p id="diary-count" class="roll-meta"></p>
+    <div id="diary-content"></div>
   </dialog>
   <script type="module" src="./src/app.js"></script>
 </body>
