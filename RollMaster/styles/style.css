@@ -369,3 +369,6 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 
 #master-status { font-size:.75rem; color:var(--muted); margin:.25rem 0 0; overflow-wrap:anywhere; }
 #master-status[data-error=true] { color:#f3a2aa; }
+
+.master-error-detail { font-size:.72rem; }
+.master-error-detail p { max-height:7rem; overflow:auto; overflow-wrap:anywhere; }

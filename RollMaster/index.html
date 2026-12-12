@@ -38,7 +38,7 @@
           </div>
           <p id="key-status" role="status"></p>
         </form>
-        <small id="groq-help">A chave é salva neste navegador. Só o anfitrião precisa dela no multiplayer. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Abrir console da Groq</a></small>
+        <small id="groq-help">A chave é salva neste navegador. Cada jogador pode usar a própria chave; sem ela, o mestre usa a chave do anfitrião. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Abrir console da Groq</a></small>
         <div class="home-actions">
           <button id="enter-game" type="button">Escolher personagem</button>
           <button id="forget-key" type="button" hidden>Esquecer chave</button>
@@ -78,7 +78,7 @@
       <section id="lobby" hidden>
         <h1>Sala multiplayer</h1>
         <form id="room-form" class="room-form">
-          <p>Crie uma sala ou entre com o código recebido. O anfitrião controla a conexão com o mestre Groq.</p>
+          <p>Crie uma sala ou entre com o código recebido. Cada jogador pode usar sua chave Groq; o Firebase sincroniza uma única resposta.</p>
           <label>Código da sala<input id="room-code" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="off"></label>
           <div class="setup-actions"><button class="primary" type="submit" value="join">Entrar na sala</button><button type="submit" value="create" formnovalidate>Criar sala</button><button id="back-world" class="text-button" type="button">Voltar</button></div>
         </form>

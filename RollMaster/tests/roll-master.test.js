@@ -372,3 +372,46 @@ test('shared master status explains failures and waiting to all players',async()
   assert.match(masterStatus({turnOwner:'Leroy',ai:{created:1000,context:{actor:'Leroy'}}},'Brutus',2000).text,/interpretando/);
   assert.match(masterStatus({turnOwner:'Leroy',ai:{created:1000}},'Brutus',100000).text,/demorou demais/);
 });
+
+test('the two actual schema failures recover using JSON mode and normalized envelope',async()=>{
+  const models=[];
+  const ctx={actor:'Leroy',intent:'Turno inimigo'};
+  const result=await adjudicate('mock',ctx,async(_,options)=>{
+    const p=JSON.parse(options.body);models.push(p.response_format.type);
+    if(models.length===1)return {ok:false,status:400,json:async()=>({error:{code:'json_validate_failed',message:'expected boolean, but got null'}})};
+    return response({check:null,resolution:{...verdict,encounterEnd:null},facts:[{key:'f',detail:'teste'}],nextScene:'',relations:[],nextTurn:null})();
+  });
+  assert.deepEqual(models,['json_schema','json_object']);
+  assert.equal(result.resolution.encounterEnd,undefined);
+  assert.equal(result.resolution.facts[0].key,'f');
+  assert.deepEqual(result.resolution.events,verdict.events);
+  const flat=await adjudicate('mock',ctx,response({...verdict,encounterEnd:null}));
+  assert.deepEqual(flat.resolution,verdict);
+});
+test('shared master request is assigned to the turn owner with key or to the host',async()=>{
+  const {createRoomClient}=await import('../src/rooms.js');
+  let state,version=0;
+  const fetcher=async(url,options)=>{
+    if(options.method==='PATCH'){state=JSON.parse(JSON.parse(options.body).fields.rollMasterState.stringValue);version++;}
+    return {ok:true,json:async()=>({fields:{rollMasterState:{stringValue:JSON.stringify(state)}},updateTime:String(version)})};
+  };
+  const host=createRoomClient('host',fetcher),guest=createRoomClient('guest',fetcher);
+  const room=await host('firebase','/rooms',{profile:{name:'Brutus',classId:'barbaro',gender:'homem'}});
+  const path='/rooms/'+room.code;
+  await guest('firebase',path+'/join',{profile:{name:'Leroy',classId:'arqueiro',gender:'homem'}});
+  await host('firebase',path+'/start',{});
+  state.initialInitiative=null;state.narrativeTurn='Leroy';
+  await host('firebase',path+'/ack',{revision:0});await guest('firebase',path+'/ack',{revision:0});
+  const context={actor:'Leroy',intent:'Teste'};
+  const own=await guest('firebase',path+'/ai-request',{id:'j1',kind:'adjudicate',context,revision:0,useOwnKey:true});
+  assert.equal(own.ai.canExecute,true);
+  assert.equal((await host('firebase',path)).ai.canExecute,false);
+  await assert.rejects(host('firebase',path+'/ai-result',{id:'j1',result:{x:2}}),e=>e.roomStatus===403);
+  await guest('firebase',path+'/ai-result',{id:'j1',result:{x:1}});
+  assert.deepEqual((await host('firebase',path)).ai.result,{x:1});
+  const fallback=await guest('firebase',path+'/ai-request',{id:'j2',kind:'adjudicate',context,revision:0,useOwnKey:false});
+  assert.equal(fallback.ai.canExecute,false);
+  assert.equal((await host('firebase',path)).ai.canExecute,true);
+  await host('firebase',path+'/ai-result',{id:'j2',result:{x:3}});
+  assert.deepEqual((await guest('firebase',path)).ai.result,{x:3});
+});

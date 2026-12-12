@@ -255,7 +255,7 @@ async function driveTurn() {
     if (error.roomStatus === 409) pending = null;
     if (!pending) turn.remove();
     turnError = true;
-    status.textContent = error.message;
+    status.textContent = room?.state.ai?.error ? '' : error.message;
   } finally {
     busy = false;
     updateControls();
@@ -538,7 +538,15 @@ function renderMasterStatus() {
   const node=byId('master-status');
   const info=room && !openingPending ? masterStatus(room.state,character?.name) : null;
   node.hidden=!info;
-  node.textContent=info?.text||'';
+  if(node.dataset.message===(info?.text||''))return;
+  node.dataset.message=info?.text||'';
+  node.replaceChildren();
+  if(info?.error){
+    const summary=element('span','',info.text.includes('Groq')?'Mestre interrompido. '+(room.state.turnOwner===character.name?'Retome a narração.':'Aguardando '+room.state.turnOwner+' retomar.'):info.text);
+    const detail=element('details','master-error-detail');
+    detail.append(element('summary','','Detalhes técnicos'),element('p','',info.text));
+    node.append(summary,detail);
+  }else node.textContent=info?.text||'';
   node.dataset.error=String(Boolean(info?.error));
 }
 function updateControls() {
@@ -633,13 +641,13 @@ async function askMaster(kind, context, key) {
   const action = kind === 'adjudicate' ? adjudicate : narrateRoll;
   if (!room) return action(key, context);
   const session = room;
-  if (!session.state.isHost && !session.state.players.find(p=>p.name===session.state.host)?.online) throw new Error('O anfitrião está offline. Aguarde seu retorno para retomar o mestre.');
+  if (!confirmedKey && !session.state.isHost && !session.state.players.find(p=>p.name===session.state.host)?.online) throw new Error('O anfitrião está offline. Aguarde seu retorno para retomar o mestre.');
   const id = crypto.randomUUID();
   const path = `/rooms/${session.state.code}`;
-  const queued=await roomRequest(session.server, path + '/ai-request', {id, kind, context:compactContext(context), revision:context.revision});
+  const queued=await roomRequest(session.server, path + '/ai-request', {id, kind, context:compactContext(context), revision:context.revision,useOwnKey:Boolean(confirmedKey)});
   if(room===session){session.state.ai=queued.ai;renderMasterStatus();}
-  status.textContent = 'Aguardando o mestre do anfitrião…';
-  if(session.state.isHost)void serveRoomAI();
+  status.textContent = 'Aguardando a interpretação do mestre…';
+  if(queued.ai?.canExecute)void serveRoomAI();
   const deadline = Date.now() + 100000;
   while (Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 1000));
@@ -654,16 +662,16 @@ async function askMaster(kind, context, key) {
   throw new Error('O anfitrião não respondeu. Verifique se está com o jogo aberto e tente novamente.');
 }
 async function serveRoomAI() {
-  if (!room?.state.isHost || servingAI || feed.hidden) return;
+  if (!room || servingAI || feed.hidden) return;
   const session = room;
   servingAI = true;
   try {
     const state = await roomRequest(session.server, `/rooms/${session.state.code}`);
     const job = state.ai;
-    if (!job || job.done || Date.now() - job.created > 90000) return;
+    if (!job || !job.canExecute || job.done || Date.now() - job.created > 90000) return;
     let result, error;
     try {
-      if(!confirmedKey)throw new Error('O anfitrião precisa confirmar a chave Groq na tela inicial.');
+      if(!confirmedKey)throw new Error('O executor do mestre precisa confirmar a chave Groq na tela inicial.');
       result = await (job.kind === 'adjudicate' ? adjudicate : narrateRoll)(confirmedKey, job.context);
     }
     catch (reason) { error = reason.message; }
@@ -1182,7 +1190,7 @@ initSetup({
       void updatePresence();
       if (!busy) void syncRoom();
       roomTimer = setInterval(syncRoom, 1800);
-      if (room.state.isHost) aiTimer = setInterval(serveRoomAI, 1200);
+      aiTimer = setInterval(serveRoomAI, 1600);
     }
     feed.focus();
     if (!room) void driveTurn();

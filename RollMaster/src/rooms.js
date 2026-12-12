@@ -97,7 +97,7 @@ function stateFor(game, member) {
   return { code:game.code, started:game.started, canStart:lobbyReady(game.players), host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
     players:game.players.map(p=>({...p.profile,level:1,energy:p.energy,online:online(p),lastSeen:p.lastSeen||0})), revision:game.revision, turns:game.turns,
     energy:member.energy, profile:member.profile, readRevision:member.readRevision, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants, npcMemory:game.npcMemory, canon:game.canon,archiveStart:game.archiveStart,
-    readBarrier:{revision:game.readRevision,waiting:waiting(game)}, ai:game.ai || null };
+    readBarrier:{revision:game.readRevision,waiting:waiting(game)}, ai:game.ai ? {...game.ai,canExecute:(game.ai.executorId||game.players[0].id)===member.id} : null };
 }
 function initialOrder(game) {
   let seed = parseInt(game.code,16) >>> 0;
@@ -219,9 +219,10 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           if (!['adjudicate','narrateRoll'].includes(body.kind) || body.context?.actor!==member.profile.name || typeof body.id!=='string') throw failure('Pedido do mestre inválido.');
           if (game.ai?.id===body.id) return stateFor(game,member);
           if (game.ai && !game.ai.done && Date.now()-game.ai.created<90000) throw failure('O mestre está atendendo outra solicitação.',409);
-          game.ai={id:body.id,kind:body.kind,context:body.context,created:Date.now(),done:false};
+          const executor=body.useOwnKey===true?member:game.players[0];
+          game.ai={id:body.id,kind:body.kind,context:body.context,executorId:executor.id,executor:executor.profile.name,created:Date.now(),done:false};
         } else if (operation==='ai-result') {
-          if (game.players[0].id!==id) throw failure('Apenas o anfitrião responde pelo mestre.',403);
+          if (game.ai && (game.ai.executorId||game.players[0].id)!==id) throw failure('Apenas o executor designado pode responder pelo mestre.',403);
           if (game.ai?.id!==body.id || game.ai.done) return stateFor(game,member);
           game.ai={...game.ai,done:true,result:body.result??null,error:body.error??null};
         } else throw failure('Operação inválida.');

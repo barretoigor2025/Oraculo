@@ -107,7 +107,7 @@ async function apiDetail(response,key){
 
 async function ask(key, instruction, context, name, schema, request) {
   const deadline=Date.now()+72000;
-  const send = async (selectedModel, reduced = false) => {
+  const send = async (selectedModel, reduced = false, flexible = false) => {
     const payloadContext=JSON.stringify(compactContext(context,reduced || selectedModel!==model));
     const remaining=deadline-Date.now();
     if(remaining<1000) throw new Error('O mestre excedeu o tempo de resposta. Retome a narração.');
@@ -120,9 +120,9 @@ async function ask(key, instruction, context, name, schema, request) {
           model: selectedModel,
           reasoning_effort: 'low',
           max_completion_tokens: 2200,
-          response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
+          response_format: flexible ? {type:'json_object'} : { type: 'json_schema', json_schema: { name, strict: true, schema } },
           messages: [
-            { role: 'system', content: gm + '\n' + instruction },
+            { role: 'system', content: gm + '\n' + instruction + '\n' + (name==='jogada'?'JSON raiz EXATAMENTE {check,resolution}; um deve ser null. Todos os fatos, relações, nextScene e nextTurn ficam DENTRO de resolution. encounterEnd false quando não terminar; nunca null.':'JSON raiz é a resolução; encounterEnd false quando não terminar.') + (flexible?'\nRetorne JSON conforme esta estrutura: '+JSON.stringify(schema):'') },
             { role: 'user', content: payloadContext },
           ],
         }),
@@ -145,7 +145,7 @@ async function ask(key, instruction, context, name, schema, request) {
     firstFailure=await apiDetail(response,key);
     if(deadline-Date.now()>10000){
       selected='openai/gpt-oss-20b';
-      response=await send(selected,true);
+      response=await send(selected,true,/json_validate_failed|schema|structured/i.test(firstFailure));
     }
   }
   if (response.status===429 && selected===model) {
@@ -183,6 +183,27 @@ async function ask(key, instruction, context, name, schema, request) {
   }
 }
 
+export function normalizeAdjudication(answer) {
+  if(!answer || typeof answer!=='object' || Array.isArray(answer))return answer;
+  const {check:proposal,resolution:resolved,...extra}=answer;
+  if(proposal && typeof proposal==='object' && !resolved){
+    return {check:proposal,resolution:null};
+  }
+  // Some models put resolution fields at root or alongside the resolution envelope.
+  const candidate=resolved && typeof resolved==='object' ? {...extra,...resolved} : extra;
+  if(!proposal && Array.isArray(candidate.events) && typeof candidate.scene==='string'){
+    return {check:null,resolution:candidate};
+  }
+  return answer;
+}
+function normalizeResolution(value){
+  if(!value || typeof value!=='object')return value;
+  return {...value,encounterEnd:value.encounterEnd===true,
+    events:Array.isArray(value.events)?value.events.map(e=>e&&typeof e==='object'?{
+      ...e,speaker:e.speaker??'',recipient:e.recipient??'',action:e.action??'',line:e.line??''
+    }:e):value.events};
+}
+
 function comparable(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR')
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -217,13 +238,14 @@ function validateResolution(value, context) {
 }
 
 export async function adjudicate(key, context, request = fetch) {
-  const answer = await ask(key, 'Decida se só existe um resultado plausível. Em ações ordinárias, perguntas, deslocamentos aceitos sem obstáculos e reações naturais, dê a resolução completa agora com check null, incluindo a chegada e o primeiro acontecimento relevante. Em ações incertas com consequências concretas, escolha perícia pelo método tentado, CD inteira de 5 a 25 (12 padrão, 16 difícil) e descreva brevemente o que o jogador tenta obter em stakes. Em difficulties, descreva uma a três causas concretas da dificuldade, baseadas apenas na cena (por exemplo, distância, iluminação ou piso molhado). Cada item deve explicar como afeta a tentativa. Não invente clima, obstáculos ou probabilidades. Nesse caso, retorne resolution null e aguarde o d20. Uma fala só pede teste quando busca efetivamente um resultado incerto, como convencer alguém relutante.', context, 'jogada', adjudication, request);
+  const raw = await ask(key, 'Decida se só existe um resultado plausível. Em ações ordinárias, perguntas, deslocamentos aceitos sem obstáculos e reações naturais, dê a resolução completa agora com check null, incluindo a chegada e o primeiro acontecimento relevante. Em ações incertas com consequências concretas, escolha perícia pelo método tentado, CD inteira de 5 a 25 (12 padrão, 16 difícil) e descreva brevemente o que o jogador tenta obter em stakes. Em difficulties, descreva uma a três causas concretas da dificuldade, baseadas apenas na cena (por exemplo, distância, iluminação ou piso molhado). Cada item deve explicar como afeta a tentativa. Não invente clima, obstáculos ou probabilidades. Nesse caso, retorne resolution null e aguarde o d20. Uma fala só pede teste quando busca efetivamente um resultado incerto, como convencer alguém relutante.', context, 'jogada', adjudication, request);
+  const answer=normalizeAdjudication(raw);
   if (answer?.check && answer.resolution === null) return { check: answer.check };
-  if (answer?.check === null) return { resolution: validateResolution(answer.resolution, context) };
+  if (answer?.check === null) return { resolution: validateResolution(normalizeResolution(answer.resolution), context) };
   throw new Error('A Groq devolveu uma decisão incompleta. Tente novamente.');
 }
 
 export async function narrateRoll(key, context, request = fetch) {
   const answer = await ask(key, 'Resolva a tentativa conforme result.success, respeitando os riscos definidos em result.stakes. Primeiro mostre a consequência direta da tentativa. Depois mostre como as entidades reagem a ela em ordem cronológica. Faça a narração seguir adiante mesmo em uma falha; a falha não concede o objetivo do teste.', context, 'consequencia', resolution, request);
-  return validateResolution(answer, context);
+  return validateResolution(normalizeResolution(answer?.resolution||answer), context);
 }
