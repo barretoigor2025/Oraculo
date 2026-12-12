@@ -286,3 +286,14 @@ test('five NPCs have separate full body assets and canonical heights', async () 
     assert.ok(existsSync(new URL(portrait)));
   }
 });
+
+test('physical sprite scale excludes transparent padding and respects Finn and Brutus height ratio', async () => {
+  const {commonScale,spriteLayout}=await import('../art-direction/scale.js');
+  const figures=[{key:'barbaro-homem',heightCm:200,availableWidth:95},{key:'npc_finn_willowheel',heightCm:162,availableWidth:95}];
+  const scale=commonScale(figures,220);
+  const brutus=spriteLayout(figures[0].key,200,scale);
+  const finn=spriteLayout(figures[1].key,162,scale,true);
+  assert.equal(Math.round(finn.visibleHeight/brutus.visibleHeight*100),81);
+  assert.equal(Math.round(brutus.visibleHeight),Math.round(200*scale));
+  assert.ok(brutus.width>0&&finn.width>0);
+});

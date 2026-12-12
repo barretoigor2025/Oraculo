@@ -126,6 +126,11 @@ export function npcHeightFor(name) {
   return npcHeights[resolveNpc(name)] || null;
 }
 
+export function npcSpriteKeyFor(name) {
+  const id=resolveNpc(name);
+  return npcBodies[id] ? id : "";
+}
+
 export function fullBodyFor(name) {
   return npcBodies[resolveNpc(name)] || '';
 }
