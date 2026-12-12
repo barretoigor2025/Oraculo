@@ -274,3 +274,8 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 
 .combat-summary { margin: .7rem 0; font-size: .86rem; color: var(--muted); }
 .combat-continue { padding: 8px 20px; border: 1px solid #a46261; border-radius: 7px; font-size: .88rem; }
+
+#initiative { border-bottom: 1px solid var(--line); padding: .2rem 0 .45rem; margin-bottom: .35rem; font-size: .78rem; color: #e9c496; }
+.initiative-order { display: flex; gap: .3rem; overflow-x: auto; white-space: nowrap; margin-top: .25rem; }
+.initiative-order span { padding: .15rem .35rem; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); }
+.initiative-order .initiative-active { color: #ffe0b3; border-color: #ca9668; background: #3b2c2b; }

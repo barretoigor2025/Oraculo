@@ -1,3 +1,4 @@
+import { startInitiative, advanceInitiative, activeTurn, encounterProposal } from './initiative.js';
 import { combatResult, combatStage, exitCombat, showImpact } from './combat.js';
 import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAlarm, fairAttackArt, fairFormation, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
@@ -72,6 +73,104 @@ const openingScene = `${mhoriedOpening.intro} ${fairAlarm}`;
 let scene = openingScene;
 let pending = null;
 let busy = false;
+let initiative = null;
+let masterCheck = null;
+let spotlight = null;
+let turnError = false;
+
+function partyProfiles() { return room?.state.players || [character]; }
+function alive(entry, clash, actor) {
+  if (entry.kind === 'enemy') return (clash?.name === entry.name ? clash.enemyLife : combatants.get(entry.name)?.life ?? 8) > 0;
+  return (clash && entry.name === actor ? clash.playerLife : injuries.get(entry.name) ?? 1) > 0;
+}
+function initializeInitiative() {
+  if (!room) initiative = startInitiative(partyProfiles());
+  else {
+    let seed = parseInt(room.state.code, 16) >>> 0;
+    initiative = startInitiative(partyProfiles(), () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    });
+  }
+}
+function turnOwner() {
+  if (masterCheck) return masterCheck.actor;
+  if (spotlight) return spotlight;
+  const active = activeTurn(initiative);
+  if (!active) return null;
+  if (active.kind === 'player') return active.name;
+  const living = partyProfiles().filter(profile => alive({kind:'player', name:profile.name}));
+  return living[(initiative.round + initiative.cursor) % living.length]?.name;
+}
+function canAct() {
+  const active = activeTurn(initiative);
+  return Boolean(character && currentHealth() > 0 && !masterCheck && (!spotlight || spotlight === character.name) && (!active || active.kind === 'player' && active.name === character.name));
+}
+function renderInitiative() {
+  const node = byId('initiative');
+  const active = activeTurn(initiative);
+  node.hidden = !active && !masterCheck && !spotlight && (!character || currentHealth() > 0);
+  if (active) {
+    node.replaceChildren(element('strong', '', `Rodada ${initiative.round} · ${active.name}`));
+    const order = element('div', 'initiative-order');
+    for (const entry of initiative.order.filter(e => alive(e))) {
+      const chip = element('span', entry === active ? 'initiative-active' : '', `${entry.name} · ${entry.total}`);
+      chip.title = `d20 ${entry.die} + ${entry.bonus} · ${entry.reason}`;
+      order.append(chip);
+    }
+    node.append(order);
+  } else if (masterCheck) node.textContent = `Teste solicitado · ${masterCheck.actor}`;
+  else if (spotlight) node.textContent = `Turno de ${spotlight} · O mestre aguarda sua ação`;
+  else if (character && currentHealth() <= 0) node.textContent = 'Seu personagem está incapacitado.';
+}
+function gameContext(actor, intent, mode = 'acao', recipient = '', power = null) {
+  return { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene,
+    campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft), partySheets: partyProfiles().map(profile => { const sheet = characterSheet(profile); return { name: sheet.name, className: sheet.className, modifiers: sheet.modifiers, life: injuries.get(sheet.name) ?? 12 + 2 * sheet.modifiers.vigor }; }), combatants: [...combatants.values()], playerLife: currentHealth(),
+    initiative, spotlight, history: history.slice(-6) };
+}
+function validMasterCheck(proposal) {
+  if (!proposal || !partyProfiles().some(p => p.name === proposal.actor && alive({kind:'player',name:p.name}))) return null;
+  try { checkFor(characterSheet(partyProfiles().find(p => p.name === proposal.actor)), proposal); } catch { return null; }
+  return proposal.combat && !proposal.combat.incoming ? null : proposal;
+}
+
+async function driveTurn() {
+  if (busy || pending || feed.hidden || turnError || !character || turnOwner() !== character.name) return;
+  const active = activeTurn(initiative);
+  if (!masterCheck && active?.kind !== 'enemy') return;
+  if (!confirmedKey) return;
+  busy = true;
+  updateControls();
+  const turn = element('article', 'turn');
+  const name = active?.kind === 'enemy' ? active.name : 'Mestre';
+  turn.append(element('div', 'narration', active?.kind === 'enemy' ? `Turno de ${name}` : `${character.name}, faça um teste solicitado pelo mestre.`));
+  turns.append(turn);
+  reveal(turn);
+  const context = gameContext(character.name, masterCheck?.stakes || `Turno autônomo de ${name}; determine sua ação conforme o terreno e o alcance.`);
+  context.masterTurn = active?.kind === 'enemy' ? active : {kind:'check',name:character.name,skill:masterCheck?.skill};
+  try {
+    status.textContent = 'O mestre está conduzindo o turno…';
+    const decision = masterCheck ? {check:masterCheck} : await adjudicate(confirmedKey, context);
+    if (decision.check) {
+      const check = checkFor(character, decision.check);
+      const opponent = encounterOpponent(decision.check.combat);
+      if (active?.kind === 'enemy' && (!opponent?.incoming || opponent.name !== active.name)) throw new Error('O mestre devolveu um ataque incompatível com a iniciativa.');
+      status.textContent = '';
+      const result = await requestRoll(check, turn, opponent, true);
+      pending = {turn,context,result};
+      await finishRoll(confirmedKey);
+    } else await remember(turn, context, null, decision.resolution);
+  } catch (error) {
+    if (error.roomStatus === 409) pending = null;
+    if (!pending) turn.remove();
+    turnError = true;
+    status.textContent = error.message;
+  } finally {
+    busy = false;
+    updateControls();
+    if (!turnError) void driveTurn();
+  }
+}
 
 function element(tag, className, value) {
   const node = document.createElement(tag);
@@ -90,18 +189,19 @@ function updateMode() {
   input.placeholder = speaking ? 'O que seu personagem diz?' : 'O que seu personagem faz?';
 }
 
-function requestRoll(check, turn, opponent) {
+function requestRoll(check, turn, opponent, forced = false) {
   const panel = element('section', 'roll-panel');
   const title = element('h2', '', 'Esta ação exige um d20');
   const details = element('p', 'roll-meta', check.stakes);
   const factors = element('ul', 'roll-factors');
   for (const difficulty of check.difficulties) factors.append(element('li', '', difficulty));
-  const prompt = element('p', 'roll-question', 'Quer tentar mesmo assim?');
+  const prompt = element('p', 'roll-question', forced ? 'O mestre solicitou este teste.' : 'Quer tentar mesmo assim?');
   const choices = element('div', 'roll-choices');
   const confirm = element('button', 'roll-confirm', 'Confirmar e rolar');
   const cancel = element('button', 'roll-cancel', 'Voltar');
   confirm.type = cancel.type = 'button';
-  choices.append(confirm, cancel);
+  choices.append(confirm);
+  if (!forced) choices.append(cancel);
   panel.append(title, details);
   if (opponent?.position) panel.append(element('p', 'roll-meta', `${opponent.name} · ${opponent.position}`));
   panel.append(factors, prompt, choices);
@@ -219,11 +319,11 @@ function renderTargets() {
 }
 
 function renderResource() {
-  byId('resource-count').textContent = `${character.resource} ${energy}/${character.max}`;
+  byId('resource-count').textContent = `Vida ${currentHealth()}/${maxHealth()} · ${character.resource} ${energy}/${character.max}`;
   const abilities = classAbilities(character);
   byId('power-name').textContent = abilities.length > 1 ? `Usar prece · ${cost}` : `${abilities[0].name} · ${cost}`;
-  powerChoice.disabled = busy || Boolean(pending) || energy < cost;
-  usePower.disabled = busy || Boolean(pending) || energy < cost;
+  powerChoice.disabled = busy || Boolean(pending) || !canAct() || energy < cost;
+  usePower.disabled = busy || Boolean(pending) || !canAct() || energy < cost;
 }
 
 function typeText(node, value) {
@@ -311,14 +411,15 @@ async function renderResolution(turn, { events }, animate = true) {
 }
 
 function updateControls() {
-  for (const control of form.elements) control.disabled = busy || Boolean(pending);
+  for (const control of form.elements) control.disabled = busy || Boolean(pending) || !canAct();
   if (character) renderResource();
   keyInput.disabled = busy;
   confirmKey.disabled = busy;
   reset.disabled = busy;
   backHome.disabled = busy;
   retry.disabled = busy;
-  retry.hidden = !pending;
+  retry.hidden = !pending && !turnError;
+  renderInitiative();
 }
 
 function showHome(visible) {
@@ -394,6 +495,8 @@ async function syncRoom() {
     const state = await roomRequest(session.server, `/rooms/${session.state.code}`);
     if (room !== session || busy || pending) return;
     await readRoom(state);
+    updateControls();
+    void driveTurn();
   } catch (error) {
     if (room === session && !busy) status.textContent = error.message;
   }
@@ -437,6 +540,10 @@ function enterCampaignScene(id, turn) {
 
 function resetCampaign() {
   npcMemory = {};
+  initiative = null;
+  masterCheck = null;
+  spotlight = null;
+  turnError = false;
   combatants.clear();
   injuries.clear();
   visited.clear();
@@ -460,14 +567,21 @@ async function readRoom(state) {
     const node = element('article', 'turn');
     const result = entry.result;
     recordCombat(entry.actor, result?.combat);
+    if (Object.hasOwn(entry, "initiative")) initiative = entry.initiative;
+    if (Object.hasOwn(entry, "masterCheck")) masterCheck = entry.masterCheck;
+    if (Object.hasOwn(entry, "spotlight")) spotlight = entry.spotlight;
     const badge = result ? `${result.die} + ${result.bonus} = ${result.total} · ${result.success ? 'Sucesso' : 'Falha'}` : '';
-    const presentation = characterCard(entry.actor, 'player', badge, entry.recipient);
-    const { card } = presentation;
-    writePlayer(presentation, entry.mode, entry.intent);
-    node.append(card);
+    if (entry.masterTurn) node.append(element('div', 'narration', entry.privateTo && entry.privateTo !== character.name ? 'Teste individual do mestre' : `Turno de ${entry.masterTurn.name} · ${badge}`));
+    else {
+      const presentation = characterCard(entry.actor, 'player', badge, entry.recipient);
+      writePlayer(presentation, entry.mode, entry.intent);
+      node.append(presentation.card);
+    }
     turns.append(node);
     if (Number.isInteger(entry.scarecrowsLeft)) scarecrowsLeft = entry.scarecrowsLeft;
-    void renderResolution(node, { events: entry.events }, false);
+    const visible = !entry.privateTo || entry.privateTo === character.name;
+    if (visible) void renderResolution(node, { events: entry.events }, false);
+    else node.append(element('p', 'narration', 'O mestre concluiu um teste individual.'));
     enterCampaignScene(entry.sceneId, node);
     scene = entry.scene;
     npcMemory = mergeNpcContinuity(npcMemory, entry.npcContinuity);
@@ -484,7 +598,15 @@ async function remember(turn, context, result, resolution) {
   const encounter = fairProgress(sceneId, scarecrowsLeft, result, defeated);
   const next = encounter.resolved ? fairAftermath
     : availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;
-  const entry = { actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
+  const proposal = !initiative && encounterProposal(resolution.encounter, partyProfiles());
+  const nextInitiative = next !== sceneId || (sceneId !== startScene && resolution.encounterEnd)
+    ? null : initiative ? advanceInitiative(initiative, entry => alive(entry, clash, context.actor))
+    : proposal && partyProfiles().some(p => alive({kind:'player',name:p.name}, clash, context.actor))
+      ? startInitiative(partyProfiles().filter(p => alive({kind:'player',name:p.name}, clash, context.actor)), Math.random, proposal) : null;
+  const noticed = !nextInitiative && context.masterTurn?.kind === 'check' && result?.skill === 'percepcao' && result.success;
+  const nextSpotlight = noticed ? context.actor : null;
+  const nextCheck = nextInitiative || noticed ? null : validMasterCheck(resolution.nextTurn);
+  const entry = { spotlight: nextSpotlight, privateTo: context.masterTurn?.kind === "check" && result?.skill === "percepcao" && result.success ? context.actor : undefined, initiative: nextInitiative, masterCheck: nextCheck, masterTurn: context.masterTurn, actor: context.actor, mode: context.mode, intent: context.intent, recipient: context.recipient,
     requestId: context.requestId, power: Boolean(context.power), result, events: resolution.events, scene: resolution.scene, sceneId: next, scarecrowsLeft: encounter.remaining, npcContinuity: resolution.npcContinuity, visited: [...new Set([...visited, next])] };
   if (room) {
     const state = await roomRequest(room.server, `/rooms/${room.state.code}/turn`, { revision: context.revision, turn: entry });
@@ -493,6 +615,9 @@ async function remember(turn, context, result, resolution) {
     energy = state.energy ?? energy;
   } else if (context.power) energy -= cost;
   recordCombat(context.actor, clash);
+  initiative = nextInitiative;
+  masterCheck = nextCheck;
+  spotlight = nextSpotlight;
   scene = resolution.scene;
   npcMemory = mergeNpcContinuity(npcMemory, resolution.npcContinuity);
   scarecrowsLeft = encounter.remaining;
@@ -516,7 +641,7 @@ form.addEventListener('change', updateMode);
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const intent = input.value.trim();
-  if (busy || pending || !intent) return;
+  if (busy || pending || !intent || !canAct()) return;
   const key = needKey();
   if (!key) return;
   const mode = form.elements.mode.value;
@@ -524,7 +649,7 @@ form.addEventListener('submit', async event => {
   const actor = character.name;
   const recipient = mode === 'fala' ? target.value : '';
   const power = usePower.checked && energy >= cost ? classAbilities(character)[powerChoice.selectedIndex] : null;
-  const context = { actor, requestId: room ? crypto.randomUUID() : undefined, party: room?.state.players.map(player => player.name), recipient, power, revision, mode, intent, scene, campaign: campaignContext(sceneId, visited, npcMemory, scarecrowsLeft), combatants: [...combatants.values()], playerLife: currentHealth(), history: history.slice(-6) };
+  const context = gameContext(actor, intent, mode, recipient, power);
 
   busy = true;
   updateControls();
@@ -543,7 +668,9 @@ form.addEventListener('submit', async event => {
     const check = decision.check ? checkFor(character, decision.check) : null;
     if (check) {
       status.textContent = '';
-      const result = await requestRoll(check, turn, encounterOpponent(decision.check.combat));
+      const opponent = encounterOpponent(decision.check.combat);
+      if (initiative && opponent?.incoming) throw new Error('Aguarde o turno do inimigo para defender.');
+      const result = await requestRoll(check, turn, opponent);
       if (!result) {
         turn.remove();
         return;
@@ -572,17 +699,21 @@ form.addEventListener('submit', async event => {
     busy = false;
     updateControls();
     if (room) void syncRoom();
+    void driveTurn();
   }
 });
 
 retry.addEventListener('click', async () => {
-  if (!pending || busy) return;
+  if (busy) return;
+  if (!pending && turnError) { turnError = false; void driveTurn(); return; }
+  if (!pending) return;
   const key = needKey();
   if (!key) return;
   busy = true;
   updateControls();
   try {
     await finishRoll(key);
+    turnError = false;
   } catch (error) {
     if (error.roomStatus === 409) {
       input.value = pending.context.intent;
@@ -594,6 +725,7 @@ retry.addEventListener('click', async () => {
     busy = false;
     updateControls();
     if (room) void syncRoom();
+    void driveTurn();
   }
 });
 
@@ -603,6 +735,7 @@ reset.addEventListener('click', () => {
   history.length = 0;
   scene = openingScene;
   resetCampaign();
+  initializeInitiative();
   renderTargets();
   pending = null;
   turns.replaceChildren();
@@ -613,6 +746,7 @@ reset.addEventListener('click', () => {
   feed.scrollTop = 0;
   updateMode();
   updateControls();
+  void driveTurn();
 });
 
 byId('campaign-prologue').textContent = prologue;
@@ -633,6 +767,7 @@ initSetup({
     history.length = 0;
     turns.replaceChildren();
     resetCampaign();
+    initializeInitiative();
     input.value = '';
     usePower.checked = false;
     status.textContent = '';
@@ -644,9 +779,10 @@ initSetup({
     renderTargets();
     updateControls();
     if (room) {
-      void readRoom(room.state);
+      void readRoom(room.state).then(() => { updateControls(); void driveTurn(); });
       roomTimer = setInterval(syncRoom, 3500);
     }
     feed.focus();
+    if (!room) void driveTurn();
   },
 });

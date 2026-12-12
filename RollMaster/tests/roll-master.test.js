@@ -133,3 +133,30 @@ test('combat applies damage to the right participant and caps it at remaining li
   assert.equal(failedDodge.playerLife, 0);
   assert.equal(failedDodge.enemyLife, 3);
 });
+
+test('initiative rolls for both sides, rotates, and skips incapacitated participants', async () => {
+  const { startInitiative, advanceInitiative, activeTurn } = await import('../src/initiative.js');
+  const profile = { name: 'Brutus', classId: 'barbaro', gender: 'homem' };
+  const dice = [0, .95, .5, .4, .1];
+  let state = startInitiative([profile], () => dice.shift());
+  assert.equal(activeTurn(state).name, 'Espantalho do tablado');
+  const alive = entry => entry.name !== 'Espantalho das maçãs';
+  const played = [];
+  while (state.round === 1) {
+    played.push(activeTurn(state).name);
+    state = advanceInitiative(state, alive);
+  }
+  assert.equal(played.length, 4);
+  assert.ok(played.includes('Brutus'));
+  assert.equal(advanceInitiative(state, entry => entry.kind === 'player'), null);
+});
+
+test('surprise applies situational initiative bonuses and perception uses investigation', async () => {
+  const { encounterProposal, startInitiative, activeTurn } = await import('../src/initiative.js');
+  const profile = { name: 'Brutus', classId: 'barbaro', gender: 'homem' };
+  const proposal = encounterProposal({enemies:[{name:'Fera',bonus:4,reason:'Emboscada'}],players:[{name:'Brutus',bonus:-3,reason:'Surpresa'}]}, [profile]);
+  const state = startInitiative([profile], () => .5, proposal);
+  assert.equal(activeTurn(state).name, 'Fera');
+  assert.equal(state.order[1].bonus, 0);
+  assert.equal(checkFor(characterSheet(profile), {skill:'percepcao',dc:10,stakes:'Observar',difficulties:['Escuridão']}).bonus, 1);
+});

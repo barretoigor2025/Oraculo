@@ -1,5 +1,6 @@
 export const skills = {
   investigar: 'Investigação',
+  percepcao: 'Percepção',
   agilidade: 'Agilidade',
   influencia: 'Influência',
   vigor: 'Vigor',
@@ -11,7 +12,7 @@ export function checkFor(character, { skill, dc, stakes, difficulties }) {
       || !Array.isArray(difficulties) || !difficulties.length || difficulties.some(item => typeof item !== 'string' || !item.trim())) {
     throw new Error('A Groq retornou um teste inválido.');
   }
-  return { skill, label: skills[skill], dc, bonus: character.modifiers[skill], stakes: stakes.trim().slice(0, 400),
+  return { skill, label: skills[skill], dc, bonus: character.modifiers[skill === "percepcao" ? "investigar" : skill], stakes: stakes.trim().slice(0, 400),
     difficulties: difficulties.slice(0, 3).map(item => item.trim().slice(0, 180)) };
 }
 
