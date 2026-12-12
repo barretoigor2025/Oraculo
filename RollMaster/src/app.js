@@ -1,4 +1,4 @@
-import { combatResult, combatStage, showImpact } from './combat.js';
+import { combatResult, combatStage, exitCombat, showImpact } from './combat.js';
 import { availableScenes, campaignAsset, campaignContext, fairAftermath, fairAlarm, fairAttackArt, fairFormation, fairProgress, fairScarecrows, gregorasInvitation, mergeNpcContinuity, opening as mhoriedOpening, portraitFor, prologue, scenes, startScene } from './mhoried.js';
 import { checkFor, roll } from './rules.js';
 import { characterSheet, classAbilities, cost } from './characters.js';
@@ -153,6 +153,18 @@ function requestRoll(check, turn, opponent) {
         result.combat = combatResult(opponent, result, currentHealth(), maxHealth(), combatants);
         await showImpact(view, result.combat, element);
         if (!result.combat.damage && !reduced && die.animate) await new Promise(done => setTimeout(done, 480));
+        const summary = element('p', 'combat-summary', result.combat.damage
+          ? `${result.combat.damage} de dano · ${result.combat.incoming ? character.name : opponent.name}: ${result.combat.incoming ? result.combat.playerLife : result.combat.enemyLife} de vida`
+          : 'Nenhum dano causado.');
+        const acknowledge = element('button', 'roll-confirm combat-continue', 'Continuar');
+        acknowledge.type = 'button';
+        panel.append(summary, acknowledge);
+        reveal(acknowledge);
+        acknowledge.focus({ preventScroll: true });
+        await new Promise(done => acknowledge.addEventListener('click', done, { once: true }));
+        acknowledge.disabled = true;
+        await exitCombat(view);
+        panel.replaceChildren(title, resultText, summary);
       } else if (!reduced && die.animate) await new Promise(done => setTimeout(done, 480));
       resolve(result);
     }, { once: true });

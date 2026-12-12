@@ -31,8 +31,8 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     column.append(figure);
     return { column, figure };
   }
-  const left = fighter(enemy.name, enemy.height, [['Vida', enemyLife, enemyMaximum]], 'combat-enemy');
-  const right = fighter(player.name, player.height, [['Vida', health, maximum], [player.resource, energy, player.max]], 'combat-player');
+  const right = fighter(enemy.name, enemy.height, [['Vida', enemyLife, enemyMaximum]], 'combat-enemy');
+  const left = fighter(player.name, player.height, [['Vida', health, maximum], [player.resource, energy, player.max]], 'combat-player');
   const sprite = create('img', 'combat-sprite');
   if (enemy.fair) {
     sprite.src = enemy.sprite === 'espantalho-poco'
@@ -43,24 +43,24 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     setArt(sprite, { classId: enemy.beast ? 'barbaro' : 'guerreiro', gender: 'homem' });
   }
   sprite.alt = '';
-  left.figure.append(sprite);
+  right.figure.append(sprite);
   const readyBarbarian = player.classId === 'barbaro' && player.gender === 'homem';
   const hero = create('img', readyBarbarian ? 'combat-sprite combat-ready' : 'combat-sprite full-art');
   hero.alt = '';
   if (readyBarbarian) hero.src = new URL('../assets/batalha/barbaro-homem.webp', import.meta.url).href;
   else setArt(hero, player);
-  right.figure.append(hero);
+  left.figure.append(hero);
   const center = create('div', 'combat-center');
-  (enemy.incoming ? right : left).column.classList.add('combat-second');
+  (enemy.incoming ? left : right).column.classList.add('combat-second');
   stage.append(left.column, center, right.column);
-  return { stage, center, attacker: enemy.incoming ? sprite : hero, victim: enemy.incoming ? right : left };
+  return { stage, center, attacker: enemy.incoming ? sprite : hero, victim: enemy.incoming ? left : right, fighters: [left.column, right.column] };
 }
 
 export async function showImpact(view, result, create) {
   if (!result.damage) return;
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   if (!reduced && view.attacker.animate) {
-    const step = result.incoming ? '18%' : '-18%';
+    const step = result.incoming ? '-18%' : '18%';
     const advance = view.attacker.animate([
       { transform: 'none', offset: 0 },
       { transform: `translateX(${step})`, offset: .38 },
@@ -84,4 +84,14 @@ export async function showImpact(view, result, create) {
   }
   await new Promise(resolve => setTimeout(resolve, 2000));
   number.remove();
+}
+
+export async function exitCombat(view) {
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  if (!reduced && view.fighters.every(fighter => fighter.animate)) {
+    await Promise.all(view.fighters.map((fighter, index) => fighter.animate([
+      { transform: 'translateX(0)', opacity: 1 },
+      { transform: `translateX(${index === 0 ? '-100%' : '100%'})`, opacity: 0 },
+    ], { duration: 350, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})));
+  }
 }
