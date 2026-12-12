@@ -223,6 +223,14 @@ function validateResolution(value, context) {
   const intent = comparable(context.intent || '');
   const omitEcho = value => comparable(value) === intent ? '' : value.trim();
   const events = value.events
+    .map(event=>{
+      // Scarecrows are non-speaking constructs; the model sometimes puts prose in line.
+      if(event.kind==='npc' && context.campaign?.fairEncounter?.formation?.some(enemy=>comparable(enemy.name)===comparable(event.speaker)) && event.line?.trim()){
+        const label=/^(movimento|ação|acao|attack|ataque|reação|reacao)$/i.test(event.action?.trim()||'');
+        return {kind:'narrador',speaker:'',recipient:'',action:[label?'':event.action,event.line].filter(Boolean).join(' '),line:''};
+      }
+      return event;
+    })
     .map(({kind, speaker, speakerId, recipient, action, line}) => ({
       kind,
       ...(kind==='npc' && typeof speakerId==='string' && /^npc_[a-z0-9_]+$/.test(speakerId) ? {speakerId} : {}),

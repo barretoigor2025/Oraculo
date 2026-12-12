@@ -1,6 +1,6 @@
 // Guard the contract between the GM and the deterministic combat engine.
 const norm=v=>String(v??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-const hostile=/\b(atac\w*|golpe\w*|soco\w*|chut\w*|ombrad\w*|flech\w*|dispar\w*|machadad\w*|facad\w*|cort\w*|rasteir\w*|voador\w*|agarr\w*|esmaga\w*|arremess\w*|ating\w*|acert\w*|invest\w* contra)\b/;
+const hostile=/\b(atac\w*|golpe\w*|soco\w*|chut\w*|ombrad\w*|flech\w*|dispar\w*|machadad\w*|facad\w*|cort\w*|rasteir\w*|voador\w*|agarr\w*|esmaga\w*|arremess\w*|lanc\w*|centelha|ating\w*|acert\w*|invest\w* contra)\b/;
 const placeholder=/^(attack|neutralized|neutralizado|neutralizada|success|failure|hit|miss|ataca|atacou|ataque|golpe|defeated|derrotado|move|movement|acao|reacao)[.! ]*$/i;
 export function attackIntent(context){
   return Boolean(context.initiative && context.mode!=='fala' && !context.masterTurn && hostile.test(norm(context.intent)));
@@ -12,6 +12,18 @@ export function namedOpponent(context,check){
   const text=norm([context.intent,check?.stakes].join(' '));
   const matches=live.filter(name=>text.includes(norm(name)));
   return matches.length===1?matches[0]:null;
+}
+export function canonicalOpponent(context,check){
+  const raw=check?.combat?.name;
+  const names=(context.campaign?.fairEncounter?.formation||[]).map(e=>e.name);
+  const roster=names.length?names:(context.initiative?.order||[]).filter(e=>e.kind==='enemy').map(e=>e.name);
+  const players=[context.actor,...(context.party||[]),...(context.partySheets||[]).map(p=>p.name)].filter(Boolean);
+  const isPlayer=players.some(n=>norm(n)===norm(raw));
+  const match=roster.find(n=>norm(n)===norm(raw));
+  if(context.masterTurn?.kind==='enemy')return context.masterTurn.name;
+  if(match&&!isPlayer)return match;
+  if(roster.length)return namedOpponent(context,check);
+  return isPlayer?null:raw;
 }
 export function combatDecision(decision,context){
   const check=decision.check;
@@ -26,7 +38,11 @@ export function combatDecision(decision,context){
     }
     if(enemy && (!check.combat?.incoming || check.combat.name!==context.masterTurn.name))throw new Error('Defesa incompatível com o inimigo ativo.');
     if(check.combat){
-      const name=check.combat.name;
+      const name=canonicalOpponent(context,check);
+      if(!name)throw new Error('Alvo inválido: escolha um inimigo presente, nunca o próprio jogador.');
+      check.combat.name=name;
+      const canonical=context.campaign?.fairEncounter?.formation?.find(e=>e.name===name);
+      if(canonical)Object.assign(check.combat,{height:canonical.height,position:canonical.position,beast:true});
       if(typeof name!=='string'||!name.trim()||typeof check.combat.incoming!=='boolean')throw new Error('Ataque sem alvo ou direção válida.');
       if(context.combatants?.some(e=>e.name===name&&e.life===0))throw new Error('O alvo já foi neutralizado.');
     }
@@ -35,6 +51,11 @@ export function combatDecision(decision,context){
   if(attackIntent(context))throw new Error('Ataque exige teste e alvo antes da resolução.');
   if(enemy && decision.resolution?.events?.some(e=>/^(attack|ataca|ataque)$/i.test(e.action?.trim())))throw new Error('Ataque inimigo exige defesa, não uma etiqueta de ação.');
   return decision;
+}
+export function validBattleTarget(combat,players,formation,initiative){
+  if(!combat || typeof combat.name!=='string'||players.some(p=>norm(p.name)===norm(combat.name)))return false;
+  const roster=formation?.length?formation:(initiative?.order||[]).filter(e=>e.kind==='enemy');
+  return !roster.length||roster.some(e=>norm(e.name)===norm(combat.name));
 }
 export function requireNarrative(resolution,context){
   const fighting=Boolean(context.result?.combat || context.masterTurn?.kind==='enemy' || attackIntent(context));

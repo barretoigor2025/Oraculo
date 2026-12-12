@@ -437,3 +437,35 @@ test('placeholder narration triggers a new AI request before a turn is committed
   assert.equal(calls,2);
   assert.deepEqual(answer.events,good.events);
 });
+
+test('Gengar cannot be his own opponent: canonical target from stakes replaces invalid AI target',async()=>{
+  const {combatDecision,validBattleTarget}=await import('../src/combat-policy.js');
+  const {fairFormation}=await import('../src/mhoried.js');
+  const ctx={actor:'Gengar',party:['Gengar','Leroy'],intent:'Tento lançar a centelha num dos espantalhos mais próximos',mode:'acao',initiative:{order:[]},campaign:{fairEncounter:{formation:fairFormation}}};
+  const result=combatDecision({check:{stakes:'Espantalho das maçãs',combat:{name:'Gengar',incoming:false}}},ctx);
+  assert.equal(result.check.combat.name,'Espantalho das maçãs');
+  assert.equal(result.check.combat.height,177);
+  assert.equal(validBattleTarget({name:'Gengar'},[{name:'Gengar'}],fairFormation),false);
+  assert.throws(()=>combatDecision({check:{stakes:'Atacar alguém',combat:{name:'Leroy',incoming:false}}},ctx),/Alvo inválido/);
+});
+test('shared battle roll is visible to guest before narrative and cannot be replaced',async()=>{
+  const {createRoomClient}=await import('../src/rooms.js');
+  let state,version=0;
+  const fetcher=async(url,options)=>{
+    if(options.method==='PATCH'){state=JSON.parse(JSON.parse(options.body).fields.rollMasterState.stringValue);version++;}
+    return {ok:true,json:async()=>({fields:{rollMasterState:{stringValue:JSON.stringify(state)}},updateTime:String(version)})};
+  };
+  const host=createRoomClient('host',fetcher),guest=createRoomClient('guest',fetcher);
+  const room=await host('firebase','/rooms',{profile:{name:'Gengar',classId:'mago',gender:'homem'}});
+  const path='/rooms/'+room.code;
+  await guest('firebase',path+'/join',{profile:{name:'Leroy',classId:'arqueiro',gender:'homem'}});
+  await host('firebase',path+'/start',{});
+  state.initialInitiative=null;state.narrativeTurn='Gengar';
+  const battle={id:'r1',actor:'Gengar',context:{requestId:'r1'},result:{die:15,combat:{name:'Espantalho das maçãs'}}};
+  await assert.rejects(host('firebase',path+'/battle',{revision:0,battle:{...battle,result:{combat:{name:'Gengar'}}}}),/Alvo de batalha inválido/);
+  await host('firebase',path+'/battle',{revision:0,battle});
+  assert.deepEqual((await guest('firebase',path)).battle,battle);
+  await assert.rejects(host('firebase',path+'/battle',{revision:0,battle:{...battle,id:'r2',context:{requestId:'r2'}}}),/rolagem aguardando/);
+  const same=await host('firebase',path+'/battle',{revision:0,battle:{...battle,result:{...battle.result,die:20}}});
+  assert.equal(same.battle.result.die,15);
+});

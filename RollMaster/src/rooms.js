@@ -1,3 +1,4 @@
+import { validBattleTarget } from './combat-policy.js';
 import { characterSheet, cost, validProfile } from './characters.js';
 import { startInitiative, activeTurn } from './initiative.js';
 import { fairFormationFor } from './mhoried.js';
@@ -97,7 +98,7 @@ function stateFor(game, member) {
   return { code:game.code, started:game.started, canStart:lobbyReady(game.players), host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
     players:game.players.map(p=>({...p.profile,level:1,energy:p.energy,online:online(p),lastSeen:p.lastSeen||0})), revision:game.revision, turns:game.turns,
     energy:member.energy, profile:member.profile, readRevision:member.readRevision, turnOwner:owner(game), initialInitiative:game.initialInitiative, injuries:game.injuries, combatants:game.combatants, npcMemory:game.npcMemory, canon:game.canon,archiveStart:game.archiveStart,
-    readBarrier:{revision:game.readRevision,waiting:waiting(game)}, ai:game.ai ? {...game.ai,canExecute:(game.ai.executorId||game.players[0].id)===member.id} : null };
+    readBarrier:{revision:game.readRevision,waiting:waiting(game)}, battle:game.battle||null, ai:game.ai ? {...game.ai,canExecute:(game.ai.executorId||game.players[0].id)===member.id} : null };
 }
 function initialOrder(game) {
   let seed = parseInt(game.code,16) >>> 0;
@@ -114,7 +115,7 @@ function profileRecord(profile, id) {
 
 export function createRoomClient(id = identity(), fetcher = fetch) {
   return async function roomRequest(_server, path, body) {
-    const match = path.match(/^\/rooms(?:\/([0-9]{5}|[A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result|presence|archive|delete))?)?$/);
+    const match = path.match(/^\/rooms(?:\/([0-9]{5}|[A-F0-9]{8})(?:\/(join|start|ack|turn|ai-request|ai-result|battle|presence|archive|delete))?)?$/);
     if (!match) throw failure('Código da sala inválido.');
     const [,code,operation] = match;
     if (!code) {
@@ -178,6 +179,13 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
         } else if (operation==='ack') {
           if (!game.started || body?.revision!==game.revision) throw failure('A cena avançou. Leia o novo acontecimento.',409);
           member.readRevision=Math.max(member.readRevision,game.revision);
+        } else if(operation==='battle'){
+          const battle=body?.battle, active=game.turns.at(-1)?.initiative||game.initialInitiative;
+          if(!game.started||body.revision!==game.revision||owner(game)!==member.profile.name||battle?.actor!==member.profile.name||typeof battle.id!=='string'||battle.context?.requestId!==battle.id)throw failure('Batalha fora do turno.',409);
+          const fair=(!game.turns.length||game.turns.at(-1)?.sceneId==='mhoried_market')?fairFormationFor(game.players.length):[];
+          if(!validBattleTarget(battle.result?.combat,game.players.map(p=>p.profile),fair,active))throw failure('Alvo de batalha inválido.');
+          if(game.battle){if(game.battle.id===battle.id)return stateFor(game,member);throw failure('Já existe uma rolagem aguardando narração.',409);}
+          game.battle=battle;
         } else if (operation==='turn') {
           const turn=body?.turn;
           if (typeof turn?.requestId!=='string') throw failure('Jogada inválida.');
@@ -188,6 +196,9 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           if (turn.power && member.energy<cost) throw failure('Recurso insuficiente.');
           if (turn.power) member.energy-=cost;
           if (turn.result?.combat) {
+            const fair=(!game.turns.length||game.turns.at(-1)?.sceneId==='mhoried_market')?fairFormationFor(game.players.length):[];
+            if(!validBattleTarget(turn.result.combat,game.players.map(p=>p.profile),fair,game.turns.at(-1)?.initiative||game.initialInitiative))throw failure('Alvo de combate inválido.');
+            if(game.battle && (game.battle.id!==turn.requestId||JSON.stringify(game.battle.result)!==JSON.stringify(turn.result)))throw failure('Rolagem não corresponde ao registro da batalha.',409);
             const combat=turn.result.combat;
             game.injuries[member.profile.name]=combat.playerLife;
             game.combatants??={};
@@ -211,7 +222,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           const index=alive.findIndex(p=>p.id===id);
           game.narrativeTurn=alive[(index+1)%alive.length]?.profile.name || null;
           if (turn.readGate) game.readRevision=game.revision;
-          game.ai=null;
+          game.ai=null;game.battle=null;
           // Keep the complete log until nearing Firestore's document size limit.
           while (JSON.stringify(game).length>650000 && game.turns.length>1) game.turns.shift();
         } else if (operation==='ai-request') {

@@ -8,7 +8,7 @@ import { savedRoom, rememberRoom, forgetRoom } from './saved-rooms.js';
 import { applyCanon, newCanon, canonicalRecall, visibleRelations } from './canon.js';
 import { roomRequest, masterStatus } from './rooms.js';
 import { adjudicate, narrateRoll, compactContext } from './groq.js';
-import { legacyNeutralized } from './combat-policy.js';
+import { legacyNeutralized, validBattleTarget } from './combat-policy.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('composer');
@@ -31,6 +31,7 @@ let presenceTimer;
 let presenceBusy = false;
 let lastTurnNotice = "";
 let servingAI = false;
+const seenBattles=new Set();
 const knownNpcs = new Set();
 const combatants = new Map();
 const injuries = new Map();
@@ -46,6 +47,7 @@ function recordCombat(actor, combat) {
 function encounterOpponent(data) {
   if (!data || typeof data.name !== 'string' || !data.name.trim() || typeof data.incoming !== 'boolean') return null;
   const activeFormation = sceneId === startScene && scarecrowsLeft > 0 ? formation : [];
+  if(!validBattleTarget(data,partyProfiles(),activeFormation,initiative))throw new Error('Alvo inválido. O mestre deve identificar um inimigo da cena.');
   const name = data.name.trim().slice(0, 80);
   const canonical = activeFormation.find(item => item.name.toLowerCase() === name.toLowerCase());
   const opponent = { name, height: npcHeightFor(name) || (Number.isInteger(data.height) ? Math.max(40, Math.min(480, data.height)) : 180),
@@ -332,7 +334,19 @@ function requestRoll(check, turn, opponent, forced = false, context = null) {
         }
       }
       confirm.disabled=true;
-      const result = roll(check);
+      let result = roll(check);
+      if(opponent){
+        result.combat=combatResult(opponent,result,currentHealth(),maxHealth(),combatants);
+        if(room){
+          try{
+            const battle={id:context.requestId,actor:context.actor,result,context:compactContext(context)};
+            const shared=await roomRequest(room.server,`/rooms/${room.state.code}/battle`,{revision:context.revision,battle});
+            room.state.battle=shared.battle;result=shared.battle.result;seenBattles.add(battle.id);
+          }catch(error){
+            panel.append(element('p','roll-meta',error.message));confirm.disabled=false;return;
+          }
+        }
+      }
       const stage = element('div', 'dice-stage');
       const die = element('span', 'die');
       const face = element('span', 'die-face');
@@ -370,7 +384,7 @@ function requestRoll(check, turn, opponent, forced = false, context = null) {
       const equation = `${result.die} + ${check.bonus} = ${result.total} · CD ${check.dc}`;
       resultText.replaceChildren(element('strong', '', label), element('span', '', equation));
       if (view) {
-        result.combat = combatResult(opponent, result, currentHealth(), maxHealth(), combatants);
+
         await showImpact(view, result.combat, element);
         if (!result.combat.damage && !reduced && die.animate) await new Promise(done => setTimeout(done, 480));
         const summary = element('p', 'combat-summary', result.combat.damage
@@ -699,7 +713,16 @@ async function syncRoom() {
     if(state.revision>revision)turnError=false;
     busy = true;
     updateControls();
-    try { await readRoom(state); } finally { busy = false; }
+    try {
+      await readRoom(state);
+      const battle=state.battle;
+      if(battle && battle.actor!==character.name && !seenBattles.has(battle.id) && battle.result?.combat){
+        seenBattles.add(battle.id);
+        const node=element('article','turn');node.dataset.liveBattle=battle.id;
+        turns.append(node);
+        await replayCombat(node,{actor:battle.actor,result:battle.result});
+      }
+    } finally { busy = false; }
     updateControls();
     void driveTurn();
   } catch (error) {
@@ -841,7 +864,11 @@ async function readRoom(state, alreadyRead = 0) {
     const visible = !entry.privateTo || entry.privateTo === character.name;
     const changedScene = entry.sceneId !== sceneId;
     const unread = visible && entry.id > alreadyRead;
-    if (unread && entry.readGate && result?.combat) await replayCombat(node,entry);
+    if (unread && entry.readGate && result?.combat && !seenBattles.has(entry.requestId)) await replayCombat(node,entry);
+    if(entry.requestId){
+      const previous=[...turns.querySelectorAll('[data-live-battle]')].find(n=>n.dataset.liveBattle===entry.requestId);
+      previous?.remove();
+    }
     await enterCampaignScene(entry.sceneId, node, unread);
     if (unread && (entry.revealGate || entry.perceptionReveal) && !changedScene) await eventPause(node);
     if (visible && entry.revealGate) node.append(element('h2','battle-heading','Encontro hostil'));
@@ -928,6 +955,10 @@ async function remember(turn, context, result, resolution) {
 async function finishRoll(key) {
   status.textContent = 'A Groq está narrando a consequência…';
   const { turn, context, result } = pending;
+  if(result?.combat && !validBattleTarget(result.combat,partyProfiles(),sceneId===startScene?formation:[],initiative)){
+    pending=null;turn.remove();input.value=context.intent;
+    throw new Error('Resultado anterior inválido: alvo não pertence aos inimigos. Reenvie a ação.');
+  }
   pending.resolution ||= await askMaster('narrateRoll', { ...context, result }, key);
   await remember(turn, context, result, pending.resolution);
   pending = null;
@@ -1038,7 +1069,7 @@ form.addEventListener('submit', async event => {
     if (check) {
       status.textContent = '';
       if (initiative && opponent?.incoming) throw new Error('Aguarde o turno do inimigo para defender.');
-      const result = await requestRoll(check, turn, opponent);
+      const result = await requestRoll(check, turn, opponent, false, context);
       if (!result) {
         turn.remove();
         return;
@@ -1150,6 +1181,14 @@ async function openCampaign(animate = true) {
       if (!room.state.revision && room.state.readRevision<0) await acknowledgeRoom();
       saveRoomProgress();
       await readRoom(room.state,alreadyRead);
+      const battle=room.state.battle;
+      if(battle?.actor===character.name && battle.context && battle.result?.combat){
+        const node=element('article','turn');turns.append(node);
+        node.append(element('p','narration',`Rolagem recuperada: ${battle.result.die} · ${battle.result.success?'Sucesso':'Falha'} · ${battle.result.combat.name}`));
+        pending={turn:node,context:battle.context,result:battle.result};
+        seenBattles.add(battle.id);
+        status.textContent='Rolagem salva. Retome a narração para continuar.';
+      }
     }
   } catch (error) { status.textContent = error.message; }
   busy = false;
@@ -1181,6 +1220,7 @@ initSetup({
     history.length = 0;
     turns.replaceChildren();
     resetCampaign();
+    seenBattles.clear();
     input.value = '';
     usePower.checked = false;
     status.textContent = '';
