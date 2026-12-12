@@ -2,9 +2,11 @@
 
 ## Status da direção visual
 
-Em avaliação. Os três estudos do Brutus são alternativas do mesmo personagem.
-A escolha do estilo definitivo pertence ao Igor. Depois de aprovada, a arte
-selecionada deve se tornar a referência visual obrigatória do universo.
+Aprovado pelo Igor: **opção B — fantasia clássica desenhada à mão**.
+A referência canônica obrigatória é [Brutus B](studies/brutus-b.webp).
+As opções A e C permanecem apenas como estudos históricos rejeitados.
+Toda arte nova ou refeita deve seguir B; não misturar sua linguagem com pixel art,
+anime moderno ou chibi. A migração das artes legadas será feita por personagem.
 
 ## Identidade e anatomia
 
@@ -40,15 +42,31 @@ selecionada deve se tornar a referência visual obrigatória do universo.
 - `scale.js` fornece o cálculo reutilizável de escala para os quadros.
   A arte definitiva deverá passar por essa normalização antes de entrar no jogo.
 
-## Padrão artístico após aprovação
+## Padrão artístico canônico (B)
 
-Registrar aqui paleta, espessura de contorno, técnica de sombra, nível de
-textura, acabamento, proporções e diretrizes de perspectiva da opção aprovada.
-Usar a mesma referência visual em cada geração. Validar novas artes lado a lado
-com Brutus, um humano de estatura média e Finn antes de publicar.
+- Fantasia clássica de animação desenhada à mão, com estética de cel animation
+  dos anos 1980, sem reproduzir personagens ou designs de outras franquias.
+- Contorno escuro, firme e limpo, com pesos coerentes: silhueta mais forte,
+  detalhes internos mais finos. Não usar traços hiper-realistas, pixelizados,
+  cabeçudos, deformados ou excesso de renderização digital.
+- Cores locais sólidas, terrosas e quentes quando apropriado; sombras em
+  áreas bem delimitadas de duas ou três tonalidades, luz clara e textura
+  discreta. Materiais legíveis por forma, cor e desenho, não por ruído.
+- Anatomia adulta natural e expressiva; musculatura definida sem perder a
+  estrutura corporal. Rostos individualizados, expressão coerente com
+  personalidade e situação. Perspectiva e volume consistentes.
+- Corpo inteiro em três quartos ou de frente, pés visíveis, fundo transparente.
+  Para combate, manter o mesmo rosto, proporções, roupa, arma e paleta em
+  uma pose de ação expressiva. Avatares devem derivar da mesma identidade.
+- Usar o arquivo Brutus B como referência visual em cada geração. Validar
+  novas artes lado a lado com Brutus, um humano de estatura média e Finn
+  antes de publicar. Não mudar o estilo sem uma nova aprovação explícita.
+- Cenários, objetos e monstros também seguem contorno, cores e sombras
+  desse universo. Criaturas podem ter anatomias monstruosas próprias, mas
+  nunca mudar a linguagem gráfica para outro estilo.
 
 ## Estudos
 
 - A: ilustração levemente pixelizada, estética de RPG de console dos anos 1990.
-- B: animação de fantasia clássica, traços desenhados e cores de cel.
+- **B: animação de fantasia clássica, traços desenhados e cores de cel — APROVADO.**
 - C: ilustração de fantasia sombria em estilo anime moderno.
