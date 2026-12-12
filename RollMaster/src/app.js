@@ -6,8 +6,8 @@ import { characterSheet, classAbilities, cost, equipmentFor, attributeLabels } f
 import { initSetup, openSetup, setArt, renderSavedCampaigns } from './setup.js';
 import { savedRoom, rememberRoom, forgetRoom } from './saved-rooms.js';
 import { applyCanon, newCanon, canonicalRecall, visibleRelations } from './canon.js';
-import { roomRequest } from './rooms.js';
-import { adjudicate, narrateRoll } from './groq.js';
+import { roomRequest, masterStatus } from './rooms.js';
+import { adjudicate, narrateRoll, compactContext } from './groq.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('composer');
@@ -137,7 +137,12 @@ async function updatePresence() {
     const state = await roomRequest(session.server, `/rooms/${session.state.code}/presence`, {});
     if (room !== session) return;
     room.state.players = state.players;
+    if(state.revision===room.state.revision){
+      room.state.ai=state.ai;
+      room.state.readBarrier=state.readBarrier;
+    }
     renderParty();
+    renderMasterStatus();
   } catch(error) {
     if(room===session && [404,410].includes(error.roomStatus)) closeDeletedRoom(session,error.message);
   }
@@ -529,6 +534,13 @@ async function renderResolution(turn, { events }, animate = true) {
   }
 }
 
+function renderMasterStatus() {
+  const node=byId('master-status');
+  const info=room && !openingPending ? masterStatus(room.state,character?.name) : null;
+  node.hidden=!info;
+  node.textContent=info?.text||'';
+  node.dataset.error=String(Boolean(info?.error));
+}
 function updateControls() {
   for (const control of form.elements) control.disabled = busy || Boolean(pending) || !canAct();
   if (character) renderResource();
@@ -540,6 +552,7 @@ function updateControls() {
   retry.hidden = !pending && !turnError;
   renderInitiative();
   renderParty();
+  renderMasterStatus();
   announceTurn();
   if (waitingForReaders() && !openingPending && !busy) {
     const node = byId('initiative');
@@ -618,18 +631,22 @@ updateKeyStatus(confirmedKey ? 'Chave salva neste navegador.' : '');
 
 async function askMaster(kind, context, key) {
   const action = kind === 'adjudicate' ? adjudicate : narrateRoll;
-  if (!room || room.state.isHost || key) return action(key, context);
+  if (!room) return action(key, context);
   const session = room;
-  if (!session.state.players.find(p=>p.name===session.state.host)?.online) throw new Error('O anfitrião está offline. Aguarde seu retorno ou use uma chave Groq própria em Partida.');
+  if (!session.state.isHost && !session.state.players.find(p=>p.name===session.state.host)?.online) throw new Error('O anfitrião está offline. Aguarde seu retorno para retomar o mestre.');
   const id = crypto.randomUUID();
   const path = `/rooms/${session.state.code}`;
-  await roomRequest(session.server, path + '/ai-request', {id, kind, context, revision:context.revision});
+  const queued=await roomRequest(session.server, path + '/ai-request', {id, kind, context:compactContext(context), revision:context.revision});
+  if(room===session){session.state.ai=queued.ai;renderMasterStatus();}
   status.textContent = 'Aguardando o mestre do anfitrião…';
-  const deadline = Date.now() + 90000;
+  if(session.state.isHost)void serveRoomAI();
+  const deadline = Date.now() + 100000;
   while (Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 1000));
     const state = await roomRequest(session.server, path);
+    if(room!==session || feed.hidden)throw new Error('Partida fechada.');
     if (state.revision !== context.revision) throw Object.assign(new Error('A cena avançou.'), {roomStatus:409});
+    session.state.ai=state.ai;renderMasterStatus();
     if (state.ai?.id !== id || !state.ai.done) continue;
     if (state.ai.error) throw new Error(state.ai.error);
     return state.ai.result;
@@ -637,7 +654,7 @@ async function askMaster(kind, context, key) {
   throw new Error('O anfitrião não respondeu. Verifique se está com o jogo aberto e tente novamente.');
 }
 async function serveRoomAI() {
-  if (!room?.state.isHost || servingAI || !confirmedKey || feed.hidden) return;
+  if (!room?.state.isHost || servingAI || feed.hidden) return;
   const session = room;
   servingAI = true;
   try {
@@ -645,9 +662,13 @@ async function serveRoomAI() {
     const job = state.ai;
     if (!job || job.done || Date.now() - job.created > 90000) return;
     let result, error;
-    try { result = await (job.kind === 'adjudicate' ? adjudicate : narrateRoll)(confirmedKey, job.context); }
+    try {
+      if(!confirmedKey)throw new Error('O anfitrião precisa confirmar a chave Groq na tela inicial.');
+      result = await (job.kind === 'adjudicate' ? adjudicate : narrateRoll)(confirmedKey, job.context);
+    }
     catch (reason) { error = reason.message; }
-    await roomRequest(session.server, `/rooms/${session.state.code}/ai-result`, {id:job.id,result,error});
+    const completed=await roomRequest(session.server, `/rooms/${session.state.code}/ai-result`, {id:job.id,result,error});
+    if(room===session && completed.revision===session.state.revision){session.state.ai=completed.ai;renderMasterStatus();}
   } catch { /* polling resumes on the next cycle */ }
   finally { servingAI = false; }
 }
@@ -666,6 +687,7 @@ async function syncRoom() {
   try {
     const state = await roomRequest(session.server, `/rooms/${session.state.code}`);
     if (room !== session || busy || pending) return;
+    if(state.revision>revision)turnError=false;
     busy = true;
     updateControls();
     try { await readRoom(state); } finally { busy = false; }

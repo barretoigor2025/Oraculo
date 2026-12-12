@@ -366,3 +366,6 @@ body:has(#feed[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
 #room-return { display:block; margin:.75rem auto; }
 .saved-actions { display:flex; flex-direction:column; gap:.35rem; flex-shrink:0; }
 .saved-room-card .saved-remove { background:transparent; border-color:#80545f; color:#ef9eaa; font-size:.78rem; }
+
+#master-status { font-size:.75rem; color:var(--muted); margin:.25rem 0 0; overflow-wrap:anywhere; }
+#master-status[data-error=true] { color:#f3a2aa; }

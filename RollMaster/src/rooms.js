@@ -82,6 +82,17 @@ function owner(game) {
 export function lobbyReady(players) {
   return players.length >= 2 && players.every(online);
 }
+export function masterStatus(state, viewer, now=Date.now()) {
+  const job=state?.ai;
+  const owner=state?.turnOwner;
+  if(job?.done && job.error)return {error:true,text:'Mestre interrompido · '+job.error+(owner===viewer?' · Retome a narração.':' · '+(owner||'O jogador do turno')+' pode retomar a narração.')};
+  if(job && !job.done){
+    if(now-job.created>90000)return {error:true,text:'Mestre demorou demais. '+(owner||'O jogador do turno')+' pode retomar a narração.'};
+    return {text:'Mestre interpretando o turno de '+(job.context?.actor||owner||'jogador')+'…'};
+  }
+  if(owner && owner!==viewer)return {text:'Aguardando '+owner+' concluir o turno ou a defesa.'};
+  return null;
+}
 function stateFor(game, member) {
   return { code:game.code, started:game.started, canStart:lobbyReady(game.players), host:game.players[0].profile.name, isHost:game.players[0].id === member.id,
     players:game.players.map(p=>({...p.profile,level:1,energy:p.energy,online:online(p),lastSeen:p.lastSeen||0})), revision:game.revision, turns:game.turns,

@@ -335,3 +335,40 @@ test('removing a saved campaign leaves the other saved rooms intact',async()=>{
   assert.equal(forgetRoom('12345',storage),true);
   assert.deepEqual(savedRooms(storage).map(r=>r.code),['54321']);
 });
+
+test('Groq 400 receives a compact alternate-model retry and preserves the turn and roll',async()=>{
+  const {compactContext}=await import('../src/groq.js');
+  const context={actor:'Leroy',intent:'Turno autônomo de Espantalho das tendas',revision:0,
+    masterTurn:{kind:'enemy',name:'Espantalho das tendas'},initiative:{round:1,cursor:0,order:[{kind:'enemy',name:'Espantalho das tendas'}]},
+    result:{die:17,total:20,success:true},scene:'feira '.repeat(200),
+    campaign:{title:'Mhoried',setting:'história '.repeat(1500),themes:'tema '.repeat(800),current:{id:'mhoried_market',intro:'feira '.repeat(500)},fairEncounter:{remaining:4,formation:[{name:'Espantalho das tendas'}]},routes:[{id:'later',title:'Castelo',arrivalNotes:'posterior '.repeat(300)}],cast:[]},
+    canonical:{opening:'feira '.repeat(200),facts:[{key:'debt',detail:'Dívida com Finn'}],relations:[],chronology:[],recalledEvents:[]}};
+  const original=JSON.stringify(context), calls=[];
+  const answer=await adjudicate('mock',context,async(_,options)=>{
+    const payload=JSON.parse(options.body), sent=JSON.parse(payload.messages[1].content);
+    calls.push({model:payload.model,size:payload.messages[1].content.length});
+    assert.equal(sent.intent,context.intent);
+    assert.deepEqual(sent.result,context.result);
+    assert.deepEqual(sent.initiative,context.initiative);
+    assert.deepEqual(sent.campaign.fairEncounter,context.campaign.fairEncounter);
+    assert.deepEqual(sent.canonical.facts,context.canonical.facts);
+    return calls.length===1?{ok:false,status:400,json:async()=>({error:{code:'json_validate_failed',message:'invalid structured output'}})}:response({check:null,resolution:verdict})();
+  });
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].model,'openai/gpt-oss-20b');
+  assert.ok(calls[0].size<original.length/2);
+  assert.equal(JSON.stringify(context),original);
+  assert.deepEqual(answer.resolution,verdict);
+  assert.ok(JSON.stringify(compactContext(context,true)).length<=6000);
+});
+test('Groq final failure preserves API detail without exposing the key',async()=>{
+  await assert.rejects(adjudicate('gsk_test_secret',{actor:'Leroy'},async()=>({ok:false,status:400,json:async()=>({error:{code:'invalid_request',message:'bad parameter gsk_test_secret'}})})),e=>e.message.includes('invalid_request')&&e.message.includes('bad parameter')&&!e.message.includes('gsk_test_secret'));
+});
+test('shared master status explains failures and waiting to all players',async()=>{
+  const {masterStatus}=await import('../src/rooms.js');
+  const state={turnOwner:'Leroy',ai:{done:true,error:'Groq HTTP 400'}};
+  assert.match(masterStatus(state,'Brutus').text,/Leroy pode retomar/);
+  assert.equal(masterStatus(state,'Leroy').error,true);
+  assert.match(masterStatus({turnOwner:'Leroy',ai:{created:1000,context:{actor:'Leroy'}}},'Brutus',2000).text,/interpretando/);
+  assert.match(masterStatus({turnOwner:'Leroy',ai:{created:1000}},'Brutus',100000).text,/demorou demais/);
+});
