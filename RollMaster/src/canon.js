@@ -12,11 +12,15 @@ function entity(value,party=[]) {
   if(player)return {id:'player:'+normalize(player.name||player),name:player.name||player};
   if(name.startsWith('entity:'))return {id:name,name:name.slice(7)};
   const exact=castByName.get(normalize(name));
-  const aliases=normalize(name).length>=4 ? Object.entries(cast).filter(([,npc])=>normalize(npc.name).split(' ').includes(normalize(name))) : [];
+  const aliases=normalize(name).length>=3 ? Object.entries(cast).filter(([,npc])=>normalize(npc.name).split(' ').includes(normalize(name))) : [];
   const canonical=exact || (aliases.length===1 ? aliases[0][0] : null);
   return canonical ? {id:canonical,name:cast[canonical].name} : {id:'entity:'+normalize(name),name};
 }
 const seed = [
+  ['npc_finn_willowheel','npc_catherine_laskaris',45,30,'Conhecimento antigo','Conhece Catherine desde criança e prestou serviços à família ducal.'],
+  ['npc_catherine_laskaris','npc_finn_willowheel',35,20,'Relação profissional antiga','Conhece Finn desde a infância; ele trabalha ocasionalmente como informante.'],
+  ['npc_bishop_methodios','npc_catherine_laskaris',35,15,'Respeito institucional','Atua como moderador entre Igreja e ducado.'],
+  ['npc_aelar_eisenli','npc_fariborz_piromante',-20,0,'Perseguição contratual','Busca capturar Fariborz vivo; é uma missão profissional.'],
   ['npc_gregoras_pellos','npc_catherine_laskaris',65,40,'Lealdade e serviço','Emissário militar e braço direito da Duquesa.'],
   ['npc_catherine_laskaris','npc_gregoras_pellos',60,30,'Confiança profissional','Delega ao veterano missões reservadas.'],
   ['npc_catherine_laskaris','npc_mac_ronan',0,0,'Correspondência reservada','Mantém correspondência secreta com Mac Rónán.'],
@@ -41,7 +45,7 @@ function names(value,party) {
 }
 export function applyCanon(memory, entry, party=[]) {
   const current=memory||newCanon();
-  const facts={...current.facts},relations={...current.relations};
+  const facts={...current.facts},relations={...newCanon().relations,...current.relations};
   const actor=entity(entry.actor,party)?.id;
   for(const fact of (Array.isArray(entry.facts)?entry.facts:[]).slice(0,12)){
     const key=normalize(bounded(fact?.key,100)),detail=bounded(fact?.detail,700);
@@ -75,7 +79,7 @@ export function canonicalRecall(memory, history, context) {
     return chosen;
   };
   const allFacts=Object.values(current.facts||{}).sort(relevance);
-  const allRelations=Object.values(current.relations||{}).sort(relevance);
+  const allRelations=Object.values({...newCanon().relations,...current.relations}).sort(relevance);
   const previous=history.slice(0,-4);
   const recalls=fit([...previous].sort(relevance).map(e=>({id:e.id,actor:e.actor,intent:e.intent,reaction:e.reaction,ability:e.ability,arrival:e.arrival,sceneId:e.sceneId,result:e.result?{total:e.result.total,success:e.result.success,combat:e.result.combat}:null,events:e.events,privateTo:e.privateTo})),4000).sort((a,b)=>(a.id||0)-(b.id||0));
   // A chronological compact overview complements exact, relevance-ranked earlier events.

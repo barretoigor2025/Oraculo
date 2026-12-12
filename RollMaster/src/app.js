@@ -383,7 +383,7 @@ function requestRoll(check, turn, opponent, forced = false, context = null) {
   });
 }
 
-function avatar(name, receiver = false) {
+function avatar(name, receiver = false, portraitId = "") {
   const face = element('span', receiver ? 'portrait recipient' : 'portrait');
   const profile = [character, ...(room?.state.players || [])].find(player => player?.name === name);
   if (profile) {
@@ -391,7 +391,7 @@ function avatar(name, receiver = false) {
     setArt(face, profile);
   } else if (['Lia', 'Teo', 'Nara'].includes(name)) face.dataset.portrait = name.toLowerCase();
   else {
-    const portrait = portraitFor(name);
+    const portrait = portraitFor(portraitId || name);
     if (portrait) face.style.backgroundImage = `url("${portrait}")`;
     else face.textContent = Array.from(name)[0];
   }
@@ -400,7 +400,7 @@ function avatar(name, receiver = false) {
   return face;
 }
 
-function characterCard(speaker, kind, badgeText = '', recipient = '') {
+function characterCard(speaker, kind, badgeText = '', recipient = '', portraitId = '') {
   const card = element('div', `character-card ${kind}`);
   const body = element('div', 'card-body');
   const header = element('div', 'card-head');
@@ -412,7 +412,7 @@ function characterCard(speaker, kind, badgeText = '', recipient = '') {
   lead.append(name, gesture);
   header.append(lead, badge);
   body.append(header);
-  card.append(avatar(speaker), body);
+  card.append(avatar(speaker,false,portraitId), body);
   if (recipient) {
     card.classList.add('addressed');
     card.append(avatar(recipient, true));
@@ -497,10 +497,10 @@ function npcGesture(speaker, action) {
 }
 
 async function renderResolution(turn, { events }, animate = true) {
-  for (const { kind, speaker, recipient, action, line } of events) {
+  for (const { kind, speaker, speakerId, recipient, action, line } of events) {
     if (kind === 'npc') {
       knownNpcs.add(speaker);
-      const { card, body, gesture } = characterCard(speaker, 'npc', '', line ? recipient : '');
+      const { card, body, gesture } = characterCard(speaker, 'npc', '', line ? recipient : '', speakerId);
       turn.append(card);
       reveal(card);
       if (action) {
@@ -618,6 +618,7 @@ async function askMaster(kind, context, key) {
   const action = kind === 'adjudicate' ? adjudicate : narrateRoll;
   if (!room || room.state.isHost || key) return action(key, context);
   const session = room;
+  if (!session.state.players.find(p=>p.name===session.state.host)?.online) throw new Error('O anfitrião está offline. Aguarde seu retorno ou use uma chave Groq própria em Partida.');
   const id = crypto.randomUUID();
   const path = `/rooms/${session.state.code}`;
   await roomRequest(session.server, path + '/ai-request', {id, kind, context, revision:context.revision});

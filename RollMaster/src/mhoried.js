@@ -38,6 +38,20 @@ export function fairProgress(id, remaining, result, defeated) {
   return { remaining: remaining - count, resolved: remaining > 0 && count === remaining };
 }
 
+// Character-specific motives and behavioural cues derived from the campaign's NPC bible.
+const portrayal = {
+  npc_catherine_laskaris: 'Autoridade serena, empatia contida e culpa privada. Prioridade: proteger Mhoried e recuperar Oswald. Mede os visitantes por atos e discrição; oferece recompensa em termos claros, não cede a chantagem. Ao falar do irmão, desvia brevemente o olhar e retoma a compostura. Se ofendida, torna a audiência formal e curta; se confiar, concede informação e recursos gradualmente. Não revela correspondência secreta nem tudo que sabe sobre Hooded Voorn.',
+  npc_hobbleboot_sam: 'Recebe estranhos como possíveis clientes e fontes de histórias. Caloroso, tagarela, mas protege a taberna e os vizinhos. Quando desconfortável, muda o assunto ou ocupa as mãos. Distingue rumores de fatos testemunhados; jamais trate toda fofoca como verdade. Ajuda gente respeitosa com indicações e, se houver necessidade real e confiança, fala dos túneis. Agressões ao povo ou ao estabelecimento fecham sua disposição.',
+  npc_finn_willowheel: 'Sorriso gentil, atenção meticulosa a botas, caminhos e pequenos detalhes. Prioridade: negócios honestos, segurança nas estradas e discrição com a família ducal. Fala de calçados como comparação natural, não em toda frase. Quando elfos negros são citados, perde um instante a cordialidade. Pode negociar informações ou guiar; amizade antiga com Catherine não implica contar assuntos familiares a estranhos. Ameaças ao seu sustento ou quebra de acordo fazem-no recuar.',
+  npc_bishop_methodios: 'Cordialidade pastoral e disciplina institucional. Oferece consolo e ritos sem assumir que todos partilham sua fé. Necromancia causa indignação silenciosa e ação concreta de proteção e purificação. Avalia misericórdia, responsabilidade e respeito pelos mortos. Divergência religiosa cortês não é ofensa automática; crueldade e profanação abalam confiança seriamente. Bênçãos e ajuda respeitam seus recursos e compromissos com o povo.',
+  npc_aelar_eisenli: 'Profissional de poucas palavras. Avalia pegadas, armas, posição e competência antes de fazer propostas. Contrato: encontrar Fariborz vivo por recompensa; não conhece a localização exata e não abandona o objetivo por simpatia. Pode compartilhar parte da recompensa mediante acordo concreto. Quem honra o trato recebe franqueza e auxílio; quebra de palavra gera distância e cautela. Não confunda perseguição profissional com ódio pessoal.',
+};
+function npcContext(npc,memory) {
+  const item=cast[npc];
+  return item ? {id:npc,name:item.name,personality:item.personality,voice:item.voice,knowledge:item.knowledge,
+    direction:[npcDirections[npc],portrayal[npc]].filter(Boolean).join('\n'),continuity:memory[npc]||''} : null;
+}
+
 export function campaignContext(id, visited, memory = {}, remaining = fairScarecrows, formation = fairFormation) {
   const scene = scenes[id];
   return {
@@ -53,10 +67,10 @@ export function campaignContext(id, visited, memory = {}, remaining = fairScarec
     current: { id, title: scene.title, act: scene.act, intro: scene.intro, notes: scene.notes, direction: sceneDirections[id] || '' },
     cast: scene.npcs.flatMap(npc => {
       if (id === startScene && remaining > 0 && ['npc_gregoras_pellos', 'npc_catherine_laskaris'].includes(npc)) return [];
-      const item = cast[npc];
-      return item ? [{ id: npc, name: item.name, personality: item.personality, voice: item.voice, knowledge: item.knowledge, direction: npcDirections[npc], continuity: memory[npc] || '' }] : [];
+      const item=npcContext(npc,memory);
+      return item?[item]:[];
     }),
-    routes: availableScenes(id, visited).map(next => ({ id: next, title: scenes[next].title, atmosphere: sceneAtmosphere(next), arrivalNotes: scenes[next].intro.slice(0, 750), direction: (sceneDirections[next] || "").slice(0, 450) })),
+    routes: availableScenes(id, visited).map(next => ({ id: next, title: scenes[next].title, atmosphere: sceneAtmosphere(next), arrivalNotes: scenes[next].intro.slice(0, 750), direction: (sceneDirections[next] || "").slice(0, 450), arrivalCast: scenes[next].npcs.slice(0,4).map(npc=>npcContext(npc,memory)).filter(Boolean).map(({id,name,personality,voice,direction})=>({id,name,personality:personality.slice(0,200),voice:voice.slice(0,160),direction:direction.slice(-400)})) })),
   };
 }
 
@@ -76,14 +90,21 @@ export function campaignAsset(path) {
 }
 
 const adaptedPortraits = {
+  npc_catherine_laskaris: new URL('../assets/npcs/catherine-laskaris.webp', import.meta.url).href,
+  npc_hobbleboot_sam: new URL('../assets/npcs/hobbleboot-sam.webp', import.meta.url).href,
+  npc_finn_willowheel: new URL('../assets/npcs/finn-willowheel.webp', import.meta.url).href,
+  npc_bishop_methodios: new URL('../assets/npcs/bishop-methodios.webp', import.meta.url).href,
+  npc_aelar_eisenli: new URL('../assets/npcs/aelar-eisenli.webp', import.meta.url).href,
   npc_gregoras_pellos: new URL('../assets/npcs/gregoras-pellos.webp', import.meta.url).href,
   npc_mutter_grimmhaar: new URL('../assets/npcs/mutter-grimmhaar.webp', import.meta.url).href,
 };
 
 export function portraitFor(name) {
+  if (Object.hasOwn(adaptedPortraits,name)) return adaptedPortraits[name];
+  if (Object.hasOwn(cast,name)) return cast[name].portrait ? campaignAsset(cast[name].portrait) : "";
   const normalized = normalize(name);
   const matches = Object.entries(cast).filter(([, item]) =>
-    normalize(item.name) === normalized || normalize(item.name).split(' ')[0] === normalized);
+    normalize(item.name) === normalized || (normalized.length>=3 && normalize(item.name).split(/[^a-z0-9]+/).includes(normalized)));
   if (matches.length !== 1) return '';
   const [id, npc] = matches[0];
   return adaptedPortraits[id] || (npc.portrait ? campaignAsset(npc.portrait) : '');

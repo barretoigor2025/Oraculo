@@ -248,3 +248,27 @@ test('canonical recall includes old relevant events outside the last four turns'
   assert.ok(recalled.recalledEvents.some(e=>e.id===1));
   assert.equal(recalled.chronology.length,12);
 });
+
+test('Groq retries a short quota reset and keeps the requested action', async () => {
+  const calls=[];
+  const context={actor:'Brutus',intent:'Abro a porta.'};
+  const answer=await adjudicate('mock',context,async(_,options)=>{
+    const body=JSON.parse(options.body);
+    calls.push(body.model);
+    assert.deepEqual(JSON.parse(body.messages[1].content),context);
+    if(calls.length<3)return {ok:false,status:429,headers:{get:()=>'.001'}};
+    return response({check:null,resolution:verdict})();
+  });
+  assert.equal(calls.length,3);
+  assert.deepEqual(answer.resolution,verdict);
+});
+
+test('five adapted NPC portraits resolve by canonical ID and names', async () => {
+  const {portraitFor,campaignContext}=await import('../src/mhoried.js');
+  for(const [id,name] of [['npc_catherine_laskaris','Catherine'],['npc_hobbleboot_sam','Sam'],['npc_finn_willowheel','Finn'],['npc_bishop_methodios','Methodios'],['npc_aelar_eisenli','Aelar']]){
+    assert.match(portraitFor(id),/assets\/npcs\/.*\.webp$/);
+    assert.equal(portraitFor(name),portraitFor(id));
+  }
+  const current=campaignContext('castelo_mhoried',new Set(['prologo','mhoried_market']),{},0);
+  assert.match(current.cast.find(n=>n.id==='npc_catherine_laskaris').direction,/culpa privada/);
+});
