@@ -8,6 +8,7 @@ import { savedRoom, rememberRoom, forgetRoom } from './saved-rooms.js';
 import { applyCanon, newCanon, canonicalRecall, visibleRelations } from './canon.js';
 import { roomRequest, masterStatus } from './rooms.js';
 import { adjudicate, narrateRoll, compactContext } from './groq.js';
+import { legacyNeutralized } from './combat-policy.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('composer');
@@ -648,7 +649,7 @@ async function askMaster(kind, context, key) {
   if(room===session){session.state.ai=queued.ai;renderMasterStatus();}
   status.textContent = 'Aguardando a interpretação do mestre…';
   if(queued.ai?.canExecute)void serveRoomAI();
-  const deadline = Date.now() + 100000;
+  const deadline = Date.now() + 130000;
   while (Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 1000));
     const state = await roomRequest(session.server, path);
@@ -668,7 +669,7 @@ async function serveRoomAI() {
   try {
     const state = await roomRequest(session.server, `/rooms/${session.state.code}`);
     const job = state.ai;
-    if (!job || !job.canExecute || job.done || Date.now() - job.created > 90000) return;
+    if (!job || !job.canExecute || job.done || Date.now() - job.created > 120000) return;
     let result, error;
     try {
       if(!confirmedKey)throw new Error('O executor do mestre precisa confirmar a chave Groq na tela inicial.');
@@ -783,13 +784,19 @@ async function replayCombat(node, entry) {
     ? fairFormation.find(item=>item.name===name)||{name,height:180} : partyProfiles().find(p=>p.name===name)).filter(Boolean);
   const view=combatStage(hero,combat,combat.health,combat.maxHealth,combat.before,combat.maximum,profile.energy??hero.max,element,supporters);
   const panel=element('section','roll-panel');
-  const face=element('span','die-face',String(entry.result.die));
+  const face=element('span','die-face','?');
   const die=element('span','die');die.append(face);
-  view.center.append(die,element('p','roll-result',`${entry.result.total} · ${entry.result.success?'Sucesso':'Falha'}`));
+  const replayResult=element('p','roll-result','Rolando…');
+  view.center.append(die,replayResult);
   panel.append(element('h2','',entry.result.label||'Combate'),view.stage);
   node.append(panel);
   reveal(panel);
   if (view.stage.animate && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) await new Promise(resolve=>setTimeout(resolve,1900));
+  if(die.animate && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+    await die.animate([{transform:'translateY(-80px) rotate(-360deg)',opacity:0},{transform:'translateY(9px) rotate(-35deg)'},{transform:'none',opacity:1}],{duration:850,easing:'ease-out'}).finished.catch(()=>{});
+  }
+  face.textContent=String(entry.result.die);
+  replayResult.textContent=`${entry.result.die} + ${entry.result.bonus} = ${entry.result.total} · ${entry.result.success?'Sucesso':'Falha'}`;
   await showImpact(view,combat,element);
   await eventPause(panel);
   await exitCombat(view);
@@ -851,6 +858,7 @@ async function readRoom(state, alreadyRead = 0) {
     saveRoomProgress();
   }
   revision = state.revision;
+  for(const name of legacyNeutralized(history,formation))if(!combatants.has(name))combatants.set(name,{name,maximum:8,life:0});
   for (const [name, life] of Object.entries(state.injuries || {})) injuries.set(name, life);
   for (const item of Object.values(state.combatants || {})) combatants.set(item.name, item);
   if (state.npcMemory) npcMemory={...npcMemory,...state.npcMemory};
@@ -862,7 +870,7 @@ async function readRoom(state, alreadyRead = 0) {
 
 async function remember(turn, context, result, resolution) {
   const clash = result?.combat;
-  const defeated = clash ? Number(clash.fair && clash.before > 0 && clash.enemyLife === 0) : resolution.scarecrowsDefeated;
+  const defeated = clash ? Number(clash.fair && clash.before > 0 && clash.enemyLife === 0) : 0;
   const encounter = fairProgress(sceneId, scarecrowsLeft, result, defeated);
   const next = encounter.resolved ? fairAftermath
     : availableScenes(sceneId, visited).includes(resolution.nextScene) ? resolution.nextScene : sceneId;

@@ -87,7 +87,7 @@ export function masterStatus(state, viewer, now=Date.now()) {
   const owner=state?.turnOwner;
   if(job?.done && job.error)return {error:true,text:'Mestre interrompido · '+job.error+(owner===viewer?' · Retome a narração.':' · '+(owner||'O jogador do turno')+' pode retomar a narração.')};
   if(job && !job.done){
-    if(now-job.created>90000)return {error:true,text:'Mestre demorou demais. '+(owner||'O jogador do turno')+' pode retomar a narração.'};
+    if(now-job.created>120000)return {error:true,text:'Mestre demorou demais. '+(owner||'O jogador do turno')+' pode retomar a narração.'};
     return {text:'Mestre interpretando o turno de '+(job.context?.actor||owner||'jogador')+'…'};
   }
   if(owner && owner!==viewer)return {text:'Aguardando '+owner+' concluir o turno ou a defesa.'};
@@ -218,7 +218,7 @@ export function createRoomClient(id = identity(), fetcher = fetch) {
           if (!game.started || body.revision!==game.revision || member.readRevision<game.readRevision || waiting(game).length || (owner(game) && owner(game)!==member.profile.name)) throw failure('Aguarde seu turno.',409);
           if (!['adjudicate','narrateRoll'].includes(body.kind) || body.context?.actor!==member.profile.name || typeof body.id!=='string') throw failure('Pedido do mestre inválido.');
           if (game.ai?.id===body.id) return stateFor(game,member);
-          if (game.ai && !game.ai.done && Date.now()-game.ai.created<90000) throw failure('O mestre está atendendo outra solicitação.',409);
+          if (game.ai && !game.ai.done && Date.now()-game.ai.created<120000) throw failure('O mestre está atendendo outra solicitação.',409);
           const executor=body.useOwnKey===true?member:game.players[0];
           game.ai={id:body.id,kind:body.kind,context:body.context,executorId:executor.id,executor:executor.profile.name,created:Date.now(),done:false};
         } else if (operation==='ai-result') {

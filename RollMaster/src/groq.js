@@ -1,4 +1,5 @@
 import { skills } from './rules.js';
+import { combatDecision, requireNarrative } from './combat-policy.js';
 
 const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
 const model = 'openai/gpt-oss-120b';
@@ -43,7 +44,7 @@ Memória: preserve fatos, dívidas, pistas e consequências. facts só registra 
 Ações: aceite ambiente, golpes, magia, esquiva, contra-ataque e auxílio plausíveis. Teste apenas risco concreto; perícia/CD pelo método. powerModifier de -2 a +2. combat para golpe incerto, nome estável, posição, altura cm, incoming, beast, supporters e counter. Sem combate, combat null. Defesa reaction é livre, mesmo atacante e incoming true; counter só se tenta revidar. Não selecione mortos. assistance só para preparar auxílio, sem atacar; supporters só aliados compatíveis em preparedAssists.
 Iniciativa: siga ordem/rodada e masterTurn. Inimigo age autonomamente: posição, alcance, cobertura, objetivos; aproxime antes se necessário. Ataque ao jogador do contexto exige defesa, combat.incoming true e nome exato do atacante. Movimento sem risco resolve direto. Sem dano antes do dado. No turno jogador, inimigo reage sem ataque extra. Fora do combate, ameaça oculta pode pedir nextTurn percepcao, ator melhor situado, sem revelar ameaça; sucesso privado dá spotlight, falha pode surpreender. Encontro novo: encounter com nomes exatos, bônus inteiros -5 a +5 e motivos; motor rola ordem. encounterEnd só se acabou. Durante iniciativa motor avança; nextTurn null para ataques extras.
 Cena: ambiente antes dos ocupantes, descreva terreno, distância, abrigo e obstáculos. Desconhecidos ganham nome só ao revelar. Roteiro privado orienta, não revele segredos. Na feira siga fairEncounter; Gregoras só depois de neutralizar todos. Fora da feira scarecrowsDefeated zero. Destino aceito sem obstáculo: conclua deslocamento e apresente chegada e novidade; nextScene chave oferecida, vazio se permanecer ou sem rota. Não repita convites ou force roteiro.
-Resultado: respeite dado, dano e vida; zero incapacita, positiva não. Sem dano adicional inventado. Consequência antes das reações. events narrador: action, speaker/speakerId/line vazios; npc: speaker público, speakerId canônico ou vazio, action gesto sem repetir nome, line fala sem aspas, recipient exato ou vazio. Nunca jogador como speaker. scene estado cumulativo conciso, mantenha fatos válidos. Listas vazias quando nada mudou. Não invente números.`;
+Resultado: respeite dado, dano e vida; zero incapacita, positiva não. Sem dano adicional inventado. Consequência antes das reações. events narrador: action, speaker/speakerId/line vazios; npc: speaker público, speakerId canônico ou vazio, action gesto sem repetir nome, line fala sem aspas, recipient exato ou vazio. Nunca jogador como speaker. scene estado cumulativo conciso, mantenha fatos válidos. Listas vazias quando nada mudou. Não invente números. Nunca escreva etiquetas como attack, neutralized, hit ou success no texto. Em combate, narre em 2–4 frases concretas em português: movimento, impacto ou esquiva, consequência e reação do entorno. Não atribua fala humana a monstros sem fala; use narrador. Não confirme ataque sem check.combat (alvo, direção, posição, altura); ataque direto sempre exige teste.`;
 
 // Only the model payload is compacted; the complete campaign archive stays in Firebase.
 const clip=(v,n)=>typeof v==='string'?v.slice(0,n):v;
@@ -105,8 +106,8 @@ async function apiDetail(response,key){
   return detail.replace(/gsk_[a-zA-Z0-9_-]+/g,'[chave]').slice(0,450);
 }
 
-async function ask(key, instruction, context, name, schema, request) {
-  const deadline=Date.now()+72000;
+async function ask(key, instruction, context, name, schema, request, repair=false) {
+  const deadline=Date.now()+(repair?25000:72000);
   const send = async (selectedModel, reduced = false, flexible = false) => {
     const payloadContext=JSON.stringify(compactContext(context,reduced || selectedModel!==model));
     const remaining=deadline-Date.now();
@@ -133,7 +134,7 @@ async function ask(key, instruction, context, name, schema, request) {
   };
   let response;
   let selected=model;
-  try { response=await send(selected); }
+  try { response=await send(selected,repair,repair); }
   catch(error) {
     if(deadline-Date.now()<10000)throw error;
     await sleep(1000);
@@ -145,22 +146,22 @@ async function ask(key, instruction, context, name, schema, request) {
     firstFailure=await apiDetail(response,key);
     if(deadline-Date.now()>10000){
       selected='openai/gpt-oss-20b';
-      response=await send(selected,true,/json_validate_failed|schema|structured/i.test(firstFailure));
+      response=await send(selected,true,true);
     }
   }
   if (response.status===429 && selected===model) {
     selected='openai/gpt-oss-20b';
-    response=await send(selected);
+    response=await send(selected,true,true);
   }
   if (response.status===429) {
     const wait=retryDelay(response);
     if(wait>0&&wait<=25000&&deadline-Date.now()>wait+10000){
       await sleep(wait+250);
-      response=await send(selected);
+      response=await send(selected,selected!==model||repair,selected!==model||repair);
     }
   } else if(response.status>=500 && deadline-Date.now()>10000) {
     await sleep(1200);
-    response=await send(selected);
+    response=await send(selected,selected!==model||repair,selected!==model||repair);
   }
   if (response.status === 401 || response.status === 403) throw new Error('A Groq recusou a chave ou o acesso ao modelo (HTTP '+response.status+'). Confira em Partida.');
   if (response.status === 429) {
@@ -237,15 +238,29 @@ function validateResolution(value, context) {
   return { events, scene: value.scene.trim().slice(0, 6500), ...(Number.isInteger(value.scarecrowsDefeated) ? { scarecrowsDefeated: value.scarecrowsDefeated } : {}), ...(Array.isArray(value.npcContinuity) ? { npcContinuity: value.npcContinuity.slice(0, 8) } : {}), ...(typeof value.nextScene === 'string' ? { nextScene: value.nextScene } : {}), ...(value.nextTurn ? { nextTurn: value.nextTurn } : {}), ...(value.encounter ? { encounter: value.encounter } : {}), ...(value.encounterEnd === true ? { encounterEnd: true } : {}), ...(Array.isArray(value.facts) ? {facts:value.facts.slice(0,12)} : {}), ...(Array.isArray(value.relations) ? {relations:value.relations.slice(0,16)} : {}), ...(value.assistance && typeof value.assistance.ally === "string" && typeof value.assistance.target === "string" ? { assistance: value.assistance } : {}) };
 }
 
-export async function adjudicate(key, context, request = fetch) {
-  const raw = await ask(key, 'Decida se só existe um resultado plausível. Em ações ordinárias, perguntas, deslocamentos aceitos sem obstáculos e reações naturais, dê a resolução completa agora com check null, incluindo a chegada e o primeiro acontecimento relevante. Em ações incertas com consequências concretas, escolha perícia pelo método tentado, CD inteira de 5 a 25 (12 padrão, 16 difícil) e descreva brevemente o que o jogador tenta obter em stakes. Em difficulties, descreva uma a três causas concretas da dificuldade, baseadas apenas na cena (por exemplo, distância, iluminação ou piso molhado). Cada item deve explicar como afeta a tentativa. Não invente clima, obstáculos ou probabilidades. Nesse caso, retorne resolution null e aguarde o d20. Uma fala só pede teste quando busca efetivamente um resultado incerto, como convencer alguém relutante.', context, 'jogada', adjudication, request);
-  const answer=normalizeAdjudication(raw);
-  if (answer?.check && answer.resolution === null) return { check: answer.check };
-  if (answer?.check === null) return { resolution: validateResolution(normalizeResolution(answer.resolution), context) };
-  throw new Error('A Groq devolveu uma decisão incompleta. Tente novamente.');
+const adjudicateInstruction='Decida se a ação exige teste. Ação ordinária sem risco: check null e resolução completa. Ataque físico/mágico, defesa ou ação incerta: check com perícia, CD 5 a 25, stakes com nome exato do alvo quando houver, uma a três dificuldades concretas, combat preenchido para ataque ou defesa e resolution null. Inimigo que apenas se aproxima pode resolver sem teste, mas não acerta nem neutraliza. Não invente dano. Não use etiquetas de ação.';
+const narrativeInstruction='Narre o resultado calculado, respeite sucesso/falha, dano e vida. Em combate escreva pelo menos duas frases concretas: como ocorre a tentativa, reação do alvo, consequência física e situação imediata. Não diga neutralizado se a vida é positiva. Sem repetir entrada. Use ação descritiva em português, nunca etiquetas como attack ou neutralized. Retorne nextTurn null se não houver teste; encounterEnd false se não acabou.';
+async function interpreted(key,context,request,kind){
+  const narrating=kind==='consequencia';
+  const instruction=narrating?narrativeInstruction:adjudicateInstruction;
+  const schema=narrating?resolution:adjudication;
+  const decode=raw=>{
+    if(narrating)return requireNarrative(validateResolution(normalizeResolution(raw?.resolution||raw),context),context);
+    const answer=normalizeAdjudication(raw);
+    if(answer?.check && answer.resolution===null)return combatDecision({check:answer.check},context);
+    if(answer?.check===null){
+      const resolved=validateResolution(normalizeResolution(answer.resolution),context);
+      return combatDecision({resolution:requireNarrative(resolved,context)},context);
+    }
+    throw new Error('A Groq devolveu uma decisão incompleta.');
+  };
+  const raw=await ask(key,instruction,context,kind,schema,request);
+  try{return decode(raw);}
+  catch(error){
+    // Semantic repair is a fresh bounded request; no new roll or turn is committed.
+    const second=await ask(key,instruction+' Corrija a resposta anterior: '+error.message+' Responda somente JSON válido com narração completa.',context,kind,schema,request,true);
+    return decode(second);
+  }
 }
-
-export async function narrateRoll(key, context, request = fetch) {
-  const answer = await ask(key, 'Resolva a tentativa conforme result.success, respeitando os riscos definidos em result.stakes. Primeiro mostre a consequência direta da tentativa. Depois mostre como as entidades reagem a ela em ordem cronológica. Faça a narração seguir adiante mesmo em uma falha; a falha não concede o objetivo do teste.', context, 'consequencia', resolution, request);
-  return validateResolution(normalizeResolution(answer?.resolution||answer), context);
-}
+export async function adjudicate(key,context,request=fetch){return interpreted(key,context,request,'jogada');}
+export async function narrateRoll(key,context,request=fetch){return interpreted(key,context,request,'consequencia');}

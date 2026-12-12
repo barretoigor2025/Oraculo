@@ -92,7 +92,7 @@ export function combatStage(player, enemy, health, maximum, enemyLife, enemyMaxi
     side.column.insertBefore(create('span','combat-support-name',profile.name), side.figure);
   }
   const center = create('div', 'combat-center');
-  right.column.classList.add('combat-second');
+  (enemy.incoming?left:right).column.classList.add('combat-second');
   stage.append(left.column, center, right.column);
   // All figures share one physical scale; transparent padding is excluded.
   const resize=()=>{

@@ -344,6 +344,7 @@ test('Groq 400 receives a compact alternate-model retry and preserves the turn a
     campaign:{title:'Mhoried',setting:'história '.repeat(1500),themes:'tema '.repeat(800),current:{id:'mhoried_market',intro:'feira '.repeat(500)},fairEncounter:{remaining:4,formation:[{name:'Espantalho das tendas'}]},routes:[{id:'later',title:'Castelo',arrivalNotes:'posterior '.repeat(300)}],cast:[]},
     canonical:{opening:'feira '.repeat(200),facts:[{key:'debt',detail:'Dívida com Finn'}],relations:[],chronology:[],recalledEvents:[]}};
   const original=JSON.stringify(context), calls=[];
+  const combatVerdict={...verdict,events:[{kind:'narrador',speaker:'',recipient:'',action:'O espantalho avança entre as barracas, arrastando a lâmina sobre as pedras. O ruído ecoa pela feira, enquanto os mercadores se afastam do corredor estreito.',line:''}]};
   const answer=await adjudicate('mock',context,async(_,options)=>{
     const payload=JSON.parse(options.body), sent=JSON.parse(payload.messages[1].content);
     calls.push({model:payload.model,size:payload.messages[1].content.length});
@@ -352,13 +353,13 @@ test('Groq 400 receives a compact alternate-model retry and preserves the turn a
     assert.deepEqual(sent.initiative,context.initiative);
     assert.deepEqual(sent.campaign.fairEncounter,context.campaign.fairEncounter);
     assert.deepEqual(sent.canonical.facts,context.canonical.facts);
-    return calls.length===1?{ok:false,status:400,json:async()=>({error:{code:'json_validate_failed',message:'invalid structured output'}})}:response({check:null,resolution:verdict})();
+    return calls.length===1?{ok:false,status:400,json:async()=>({error:{code:'json_validate_failed',message:'invalid structured output'}})}:response({check:null,resolution:combatVerdict})();
   });
   assert.equal(calls.length,2);
   assert.equal(calls[1].model,'openai/gpt-oss-20b');
   assert.ok(calls[0].size<original.length/2);
   assert.equal(JSON.stringify(context),original);
-  assert.deepEqual(answer.resolution,verdict);
+  assert.deepEqual(answer.resolution,combatVerdict);
   assert.ok(JSON.stringify(compactContext(context,true)).length<=6000);
 });
 test('Groq final failure preserves API detail without exposing the key',async()=>{
@@ -370,7 +371,7 @@ test('shared master status explains failures and waiting to all players',async()
   assert.match(masterStatus(state,'Brutus').text,/Leroy pode retomar/);
   assert.equal(masterStatus(state,'Leroy').error,true);
   assert.match(masterStatus({turnOwner:'Leroy',ai:{created:1000,context:{actor:'Leroy'}}},'Brutus',2000).text,/interpretando/);
-  assert.match(masterStatus({turnOwner:'Leroy',ai:{created:1000}},'Brutus',100000).text,/demorou demais/);
+  assert.match(masterStatus({turnOwner:'Leroy',ai:{created:1000}},'Brutus',122000).text,/demorou demais/);
 });
 
 test('the two actual schema failures recover using JSON mode and normalized envelope',async()=>{
@@ -414,4 +415,25 @@ test('shared master request is assigned to the turn owner with key or to the hos
   assert.equal((await host('firebase',path)).ai.canExecute,true);
   await host('firebase',path+'/ai-result',{id:'j2',result:{x:3}});
   assert.deepEqual((await guest('firebase',path)).ai.result,{x:3});
+});
+
+test('room 27475 attack check restores named combat target and prevents missing combat scene',async()=>{
+  const {combatDecision,requireNarrative,legacyNeutralized}=await import('../src/combat-policy.js');
+  const {fairFormation}=await import('../src/mhoried.js');
+  const context={actor:'Brutus',mode:'acao',intent:'Tento dar uma ombrada nele!',initiative:{order:[]},campaign:{fairEncounter:{formation:fairFormation}},combatants:[]};
+  const checked=combatDecision({check:{skill:'forca',stakes:'Tentar acertar uma ombrada no Espantalho das tendas',combat:null}},context);
+  assert.equal(checked.check.combat.name,'Espantalho das tendas');
+  assert.equal(checked.check.combat.incoming,false);
+  assert.throws(()=>combatDecision({resolution:{events:[]}},context),/exige teste/);
+  assert.throws(()=>requireNarrative({events:[{action:'neutralized'}]},context),/etiqueta/);
+  assert.deepEqual(legacyNeutralized([{scarecrowsLeft:4},{scarecrowsLeft:3,result:{success:true,stakes:'Ataca Espantalho das tendas'}},{scarecrowsLeft:2,result:{success:true,stakes:'Flecha Espantalho das maçãs'}}],fairFormation),['Espantalho das tendas','Espantalho das maçãs']);
+});
+test('placeholder narration triggers a new AI request before a turn is committed',async()=>{
+  const {narrateRoll}=await import('../src/groq.js');
+  let calls=0;
+  const context={actor:'Brutus',result:{success:true,combat:{name:'Espantalho',enemyLife:4,damage:4}}};
+  const good={...verdict,events:[{kind:'narrador',speaker:'',recipient:'',action:'O ombro do bárbaro bate contra as tábuas e espalha palha pelo chão. A criatura cambaleia para trás, mas recupera o equilíbrio entre os caixotes e ergue a lâmina.',line:''}]};
+  const answer=await narrateRoll('mock',context,async()=>response(calls++===0?{...verdict,events:[{kind:'narrador',speaker:'',recipient:'',action:'neutralized',line:''}]}:good)());
+  assert.equal(calls,2);
+  assert.deepEqual(answer.events,good.events);
 });
