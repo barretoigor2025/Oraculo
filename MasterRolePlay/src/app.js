@@ -65,7 +65,8 @@ function lobby(){
 function storyPages(s){
  if(narratorPending())return [{text:'O mestre está preparando a próxima cena…',kind:'narrador',speaker:'Mestre',waiting:true}];
  const source=room&&remote?.frame?remote.frame.lines:frameLines||s.log.slice(-1);
- const pages=source.filter(l=>l.kind!=='dado').map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>paginateText(p.text,battlePair(s,p)?105:162).map(text=>({...p,text})));
+ const hasGroqSpeech=source.some(l=>l.source==='groq'&&l.kind==='fala');
+ const pages=source.filter(l=>l.kind!=='dado'&&!(hasGroqSpeech&&l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq')).map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>paginateText(p.text,battlePair(s,p)?105:162).map(text=>({...p,text})));
  if(!pages.length)pages.push({text:campaign.locations[s.location].desc,kind:'narrador',speaker:'Narrador'});
  return pages;
 }
@@ -94,7 +95,7 @@ function story(s,card=false){
  const rollMarkup=roll=>roll?'<div class="roll-pill '+(roll.success?'ok':'bad')+'">d20 '+roll.die+' '+(roll.bonus>=0?'+':'')+roll.bonus+' = '+roll.total+' <small>vs '+roll.dc+' · '+(roll.success?'Acerto / sucesso':'Falha')+'</small></div>':'';
  const roll=rollMarkup(r),joint=card&&Array.isArray(p.combatActions)&&p.combatActions.length>1?p.combatActions.map(a=>'<div class="joint-result"><b>'+esc(a.actor.name)+' → '+esc(a.recipient.name)+'</b><small>'+esc(a.text)+'</small>'+rollMarkup(a.roll)+'</div>').join(''):'';
  const controls='<div class="scene-pages">'+(i>0?act('‹','prev-story','aria-label="Página anterior"',false,'page-btn'):'')+(pages.length>1?'<small>'+(i+1)+'/'+pages.length+'</small>':'')+(next?act('›','next-story','aria-label="Próxima página"',false,'page-btn'):!ack&&!card&&shown?act(dialogueCollapsed?'▾':'−','toggle-dialogue','aria-label="'+(dialogueCollapsed?'Expandir diálogo':'Recolher diálogo')+'"',false,'page-btn'):'')+'</div>';
- const header=card?'<div class="card-event-title">'+(joint?'Ação conjunta':p.roll?'Resultado':p.battleNarration?'Mestre':'Confronto')+controls+'</div>':p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.recipient,'listener')+controls+participantAvatar(p.actor,'speaker')+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.source==='groq'?'Mestre':p.speaker)+'</b></div>'+controls+'</div>';
+ const header=card?'<div class="card-event-title">'+(joint?'Ação conjunta':p.roll?'Resultado':p.battleNarration?'Mestre':'Confronto')+controls+'</div>':p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.actor.kind==='hero'?p.actor:p.recipient,p.actor.kind==='hero'?'speaker':'listener')+controls+participantAvatar(p.actor.kind==='hero'?p.recipient:p.actor,p.actor.kind==='hero'?'listener':'speaker')+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.source==='groq'?'Mestre':p.speaker)+'</b></div>'+controls+'</div>';
  return '<section class="scene-dialogue '+(card?'card-story ':'')+(dialogueCollapsed&&!next&&!ack&&!card?'collapsed':'')+'">'+header+(shown&&joint?'<div class="joint-results">'+joint+'</div>':roll&&shown?'<div class="dialogue-meta">'+roll+'</div>':'')+'<p class="scene-dialogue-text" data-typewriter aria-label="'+esc(p.text)+'">'+esc(p.text)+'</p>'+(waiting?'':next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):!shown?act('Mostrar texto','reveal-story','',false,'advance-story'):'')+'</section>';
 }
 function battleCards(s,pair){
@@ -127,9 +128,7 @@ function stageCast(s){
  const defaultNPC=npcId?resolveParticipant(s,participant('npc',npcId)):null;
  let left,right;
  if(b){left=heroParticipant;right=resolveParticipant(s,participant('enemy',b.enemy.id));}
- else if(p.actor&&p.recipient){left=p.recipient;right=p.actor;}
- else if(p.actor){right=p.actor;left=p.actor.kind==='hero'?defaultNPC:heroParticipant;}
- else {left=heroParticipant;right=defaultNPC;}
+ else {left=heroParticipant;right=[p.actor,p.recipient].find(x=>x?.kind==='npc')||defaultNPC;}
  const renderSide=(ref,side)=>{
   if(!ref)return '<div class="cast-side '+side+'"></div>';
   const portrait=sprite(ref.kind,ref.artId,ref.name,ref.appearance,'dialogue',ref.kind==='enemy'?'opponent-sprite':'hero-sprite',ref.race);
