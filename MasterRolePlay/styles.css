@@ -377,3 +377,19 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .immersive-scene .battle-card-scene{grid-row:2;padding-top:0}
 .card-combat .immersive-scene .stage-cast{padding-top:0}
 .keyboard-open .immersive-scene{grid-template-rows:44px minmax(0,1fr) 0 0 0 64px}
+
+/* Keep the complete input form visible, including with the mobile keyboard. */
+.immersive-scene:has(.scene-controls.writing){grid-template-rows:44px minmax(0,1fr) 48px 36px 34px auto}
+.immersive-scene .scene-bottom>.scene-controls.writing{height:auto;min-height:0;overflow:visible;padding:6px}
+.immersive-scene .scene-controls.writing form{display:flex;flex-direction:column;gap:4px;min-width:0}
+.immersive-scene .scene-controls.writing .compose-row{min-height:44px}
+.immersive-scene .scene-controls.writing textarea{min-width:0;min-height:44px;margin:0}
+.keyboard-open .immersive-scene:has(.scene-controls.writing){grid-template-rows:44px minmax(0,1fr) 0 0 0 auto}
+.keyboard-open .immersive-scene .scene-bottom>.scene-controls.writing{grid-row:6}
+.keyboard-open .immersive-scene:has(.scene-controls.writing) .stage-cast{padding-top:0}
+.character-creation{min-height:0;overflow:hidden}
+.character-creation .build-editor{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;justify-content:flex-start;scroll-padding-block:12px;padding-bottom:12px}
+.character-creation .build-editor .creation-visual{flex:0 0 auto;min-height:278px}
+.character-creation .build-editor .creation-fields{flex:0 0 auto}
+.keyboard-open .character-creation .build-editor{scroll-padding-bottom:24px}
+@media(max-height:420px){.keyboard-open .immersive-scene .scene-dialogue{display:none}}
