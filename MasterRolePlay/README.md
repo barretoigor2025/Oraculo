@@ -7,7 +7,8 @@ Projeto independente dentro do Oráculo. Um motor narrativo em português brasil
 - Abra `index.html` através de HTTP(S) (por exemplo, `python3 -m http.server 8080` a partir de MasterRolePlay).
 - Crie um personagem, escolha uma classe, explore o mapa pelas rotas disponíveis e resolva as missões. É possível adicionar até três aliados no modo solo.
 - Para cooperação experimental, crie uma sala nova, envie o convite inteiro aos convidados e inicie. Uma pessoa controla cada personagem. A partida segue o turno mostrado na ficha.
-- A ação livre exige uma perícia e usa d20; a dificuldade padrão é 12. Nas missões, os testes têm dificuldades próprias e consequências explícitas.
+- A interface usa uma cena, narração paginada e composição Ação/Fala, com mapa, missões e fichas em janelas. Cada classe permite escolher aparência masculina ou feminina.
+- A fala permite dialogar com NPCs presentes, sem exigir rolagem. A ação livre exige uma perícia e usa d20; a dificuldade padrão é 12. Nas missões, os testes têm dificuldades próprias e consequências explícitas.
 - A configuração Groq é opcional, somente no modo local, para texto auxiliar; não controla a verdade, as rolagens ou os estados. O núcleo funciona sem IA. O modelo pode exigir atualização se for descontinuado.
 - Exportar/importar JSON permite guardar o progresso solo. Não publique convites nem chaves de API.
 
@@ -17,7 +18,7 @@ Projeto independente dentro do Oráculo. Um motor narrativo em português brasil
 |---|---|
 | src/campaign.js | Cartucho original: regiões, rotas, 3 atos, 10 missões, 8 NPCs, 3 facções, 5 adversários e 3 finais |
 | src/engine.js | Regras determinísticas, d20, progressão, recursos, missão e arena em grid |
-| src/map.js | Cartografia procedural original |
+| src/art.js e assets/ | Cartografia, cenários, heróis, NPCs e monstros ilustrados, em WebP |
 | src/rooms.js | Cooperação experimental com o Firebase legado, envelopes AES-GCM, precondição de atualização e convites de alta entropia |
 | src/ai.js | Narração textual opcional via Groq, sem autoridade sobre a campanha |
 | src/app.js | Interface, entradas, localStorage separado, integração |

@@ -9,10 +9,10 @@ export const classes={
  barbaro:{name:'Bárbaro',icon:'⚒',stats:[4,3,1,1],hp:34,energy:8,resource:'Estamina',power:'Investida',damage:8,range:1,gear:['Machado','Couro reforçado']}
 };
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-export function createCharacter(name,classId,id=crypto.randomUUID()){
+export function createCharacter(name,classId,id=crypto.randomUUID(),appearance='masculine'){
  const c=classes[classId]; if(!c||typeof name!=='string'||!name.trim()||name.length>32)throw Error('Ficha inválida.');
  const [vigor,agilidade,investigar,influencia]=c.stats;
- return {id,name:name.trim(),classId,level:1,xp:0,hp:c.hp,maxHp:c.hp,energy:c.energy,maxEnergy:c.energy,
+ return {id,name:name.trim(),classId,appearance:appearance==='feminine'?'feminine':'masculine',level:1,xp:0,hp:c.hp,maxHp:c.hp,energy:c.energy,maxEnergy:c.energy,
  modifiers:{vigor,agilidade,investigar,influencia,forca:vigor,destreza:Math.max(1,agilidade-1)+(classId==='arqueiro'||classId==='ladrao'?1:0),vitalidade:vigor,inteligencia:investigar,percepcao:investigar,carisma:influencia},
  inventory:[...c.gear,'Poção de viagem'],gold:20};
 }
@@ -69,8 +69,17 @@ export function validSave(s){
 export function reduce(state,action,rng=Math.random){
  assert(validSave(state),'Estado inválido.');const s=structuredClone(state),h=activeHero(s);
  assert(action&&typeof action.type==='string','Ação inválida.');
- if(action.type==='addHero'){assert(!s.combat&&!s.ending&&s.party.length<4,'Grupo indisponível.');assert(!s.party.some(p=>p.id===action.hero?.id),'Herói já existe.');const newcomer=createCharacter(action.hero.name,action.hero.classId,action.hero.id);s.party.push(newcomer);addLog(s,'sistema',newcomer.name+' juntou-se ao grupo.');}
+ if(action.type==='addHero'){assert(!s.combat&&!s.ending&&s.party.length<4,'Grupo indisponível.');assert(!s.party.some(p=>p.id===action.hero?.id),'Herói já existe.');const newcomer=createCharacter(action.hero.name,action.hero.classId,action.hero.id,action.hero.appearance);s.party.push(newcomer);addLog(s,'sistema',newcomer.name+' juntou-se ao grupo.');}
  else if(action.type==='talk'){assert(!s.combat,'Encontro em andamento.');const npc=campaign.npcs[action.npc];assert(npc&&campaign.locations[s.location].npcs.includes(action.npc),'NPC ausente.');addLog(s,'fala',npc.name+': “'+npc.line+'”');}
+ else if(action.type==='speak'){
+  assert(!s.combat&&!s.ending,'Diálogo indisponível.');const n=campaign.npcs[action.npc];
+  assert(n&&campaign.locations[s.location].npcs.includes(action.npc),'NPC ausente.');
+  assert(typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Fala inválida.');
+  const q=campaign.quests.find(q=>q.loc===s.location&&q.npc===action.npc&&status(s,q)==='available');
+  addLog(s,'acao',h.name+' para '+n.name+': “'+action.text.trim()+'”');
+  const reply=q?n.line+' '+q.brief:s.clues.length?n.line+' Já temos '+s.clues.length+' pista(s) para seguir. Não deixe a investigação parar.':n.line;
+  addLog(s,'fala',n.name+': “'+reply+'”');advance(s);
+ }
  else if(action.type==='travel'){assert(!s.combat&&!s.ending,'Viagem indisponível.');assert(campaign.locations[s.location].routes.includes(action.to)&&accessible(s,action.to),'Rota ainda indisponível.');s.location=action.to;if(!s.visited.includes(action.to))s.visited.push(action.to);s.day++;addLog(s,'narrador','O grupo chegou a '+campaign.locations[s.location].name+'. '+campaign.locations[s.location].desc);}
  else if(action.type==='quest'){const q=questsById[action.id];assert(!s.combat&&!s.ending&&q&&q.loc===s.location&&status(s,q)==='available','Missão indisponível.');const choice=q.choices[action.choice];assert(choice,'Opção inválida.');assert(h.hp>0,'Herói incapacitado. Descanse.');if(choice.dc>20)s.lastRoll=null;const ok=choice.dc<=20&&check(s,h,choice.skill,choice.dc,rng);addLog(s,'narrador',ok?choice.success:choice.failure);if(!ok&&choice.enemy)startBattle(s,q,choice);else grant(s,q,choice,ok);}
  else if(action.type==='free'){assert(!s.combat&&!s.ending,'Ação indisponível.');assert(h.hp>0&&skills[action.skill]&&typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Intenção inválida.');const ok=check(s,h,action.skill,12,rng);addLog(s,'acao',h.name+': '+action.text.trim());addLog(s,'narrador',ok?'A tentativa foi bem-sucedida no teste. O grupo pode aproveitar a oportunidade na próxima decisão.':'A tentativa não atingiu a dificuldade. A situação permanece em aberto.');advance(s);}

@@ -27,16 +27,16 @@ export const campaign = {
    corven:{name:'Corven e seu exotraje',hp:36,def:15,atk:5,dmg:7,range:3,desc:'O administrador usa uma armadura hidráulica para controlar o conselho.'}
  },
  locations:{
-  porto:{name:'Porto de Brumal',area:'Costa Oeste',x:17,y:63,icon:'⚓',desc:'Cais de pedra, velas imóveis e poços rasos.',npcs:['maira','olmo'],routes:['mercado','jardim']},
-  mercado:{name:'Mercado das Três Pontes',area:'Costa Oeste',x:31,y:46,icon:'⚖',desc:'Um mercado suspenso sobre canais secos; caravanas dividem o último sal.',npcs:['isela','olmo'],routes:['porto','vigilia','dique']},
-  jardim:{name:'Jardim das Campânulas',area:'Bosques do Norte',x:19,y:24,icon:'✧',desc:'Estufas abobadadas, folhas âmbar e raízes sonoras.',npcs:['aru','nara'],routes:['porto','dique','observatorio']},
-  vigilia:{name:'Fortaleza do Cobre',area:'Costa Central',x:47,y:62,icon:'⚑',desc:'Muralhas baixas protegem os tanques de água e o arquivo da guarda.',npcs:['teodoro'],routes:['mercado','salinas','conselho']},
-  dique:{name:'Dique dos Sussurros',area:'Canal Central',x:43,y:34,icon:'≈',desc:'Portões de metal ressoam ao vento; uma passagem submersa se abre quando a água baixa.',npcs:['aru'],routes:['mercado','jardim','salinas','observatorio']},
-  salinas:{name:'Salinas de Vidro',area:'Ilha do Leste',x:64,y:63,icon:'◇',desc:'Cristais brancos se estendem entre ruínas de antigos aquedutos.',npcs:['lina','olmo'],routes:['vigilia','dique','arquivo']},
-  observatorio:{name:'Observatório das Brumas',area:'Serra Norte',x:65,y:19,icon:'☾',desc:'Uma torre circular coleta vibrações atmosféricas em lâminas de bronze.',npcs:['nara','maira'],routes:['jardim','dique','arquivo']},
-  arquivo:{name:'Arquivo Afogado',area:'Ilha do Leste',x:78,y:44,icon:'⌘',desc:'Estantes escondidas sob uma cúpula antiga; caixas lacradas guardam registros da distribuição.',npcs:['lina'],routes:['salinas','observatorio','conselho']},
-  conselho:{name:'Conselho dos Nove',area:'Capital',x:84,y:71,icon:'♜',desc:'Representantes das ilhas se reúnem sobre a plataforma da grande cisterna.',npcs:['teodoro','isela','corven','nara'],routes:['vigilia','arquivo','cisterna']},
-  cisterna:{name:'Cisterna do Primeiro Sino',area:'Capital',x:91,y:88,icon:'♛',desc:'O coração da rede: uma câmara enorme de válvulas, engrenagens e água luminosa.',npcs:['corven','lina'],routes:['conselho']}
+  porto:{name:'Porto de Brumal',area:'Costa Oeste',x:16,y:62,icon:'⚓',desc:'Cais de pedra, velas imóveis e poços rasos.',npcs:['maira','olmo'],routes:['mercado','jardim']},
+  mercado:{name:'Mercado das Três Pontes',area:'Costa Oeste',x:26,y:42,icon:'⚖',desc:'Um mercado suspenso sobre canais secos; caravanas dividem o último sal.',npcs:['isela','olmo'],routes:['porto','vigilia','dique']},
+  jardim:{name:'Jardim das Campânulas',area:'Bosques do Norte',x:15,y:23,icon:'✧',desc:'Estufas abobadadas, folhas âmbar e raízes sonoras.',npcs:['aru','nara'],routes:['porto','dique','observatorio']},
+  vigilia:{name:'Fortaleza do Cobre',area:'Costa Central',x:45,y:53,icon:'⚑',desc:'Muralhas baixas protegem os tanques de água e o arquivo da guarda.',npcs:['teodoro'],routes:['mercado','salinas','conselho']},
+  dique:{name:'Dique dos Sussurros',area:'Canal Central',x:41,y:34,icon:'≈',desc:'Portões de metal ressoam ao vento; uma passagem submersa se abre quando a água baixa.',npcs:['aru'],routes:['mercado','jardim','salinas','observatorio']},
+  salinas:{name:'Salinas de Vidro',area:'Ilha do Leste',x:66,y:53,icon:'◇',desc:'Cristais brancos se estendem entre ruínas de antigos aquedutos.',npcs:['lina','olmo'],routes:['vigilia','dique','arquivo']},
+  observatorio:{name:'Observatório das Brumas',area:'Serra Norte',x:64,y:14,icon:'☾',desc:'Uma torre circular coleta vibrações atmosféricas em lâminas de bronze.',npcs:['nara','maira'],routes:['jardim','dique','arquivo']},
+  arquivo:{name:'Arquivo Afogado',area:'Ilha do Leste',x:82,y:37,icon:'⌘',desc:'Estantes escondidas sob uma cúpula antiga; caixas lacradas guardam registros da distribuição.',npcs:['lina'],routes:['salinas','observatorio','conselho']},
+  conselho:{name:'Conselho dos Nove',area:'Capital',x:83,y:56,icon:'♜',desc:'Representantes das ilhas se reúnem sobre a plataforma da grande cisterna.',npcs:['teodoro','isela','corven','nara'],routes:['vigilia','arquivo','cisterna']},
+  cisterna:{name:'Cisterna do Primeiro Sino',area:'Capital',x:86,y:79,icon:'♛',desc:'O coração da rede: uma câmara enorme de válvulas, engrenagens e água luminosa.',npcs:['corven','lina'],routes:['conselho']}
  },
  quests:[
   {id:'q01',act:1,loc:'porto',npc:'maira',name:'A maré que não veio',brief:'Investigue o instrumento da cartógrafa e descubra por que as marés não obedecem aos mapas.',requires:[],choices:[
