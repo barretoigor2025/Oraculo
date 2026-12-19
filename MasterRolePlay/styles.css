@@ -171,7 +171,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .sprite-avatar{position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#8e7252,#263b4b)}
 .sprite-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top}
 .sprite-avatar.enemy-avatar img{object-fit:contain;object-position:center}
-.slot-art.sprite-avatar img{object-position:center 15%}
+/* Keep the full head visible in every roster card; never center-crop a full-body sprite. */
+.slot-art.sprite-avatar img{display:block;object-position:center top;padding-top:7px}
 .scene-dialogue.collapsed .scene-dialogue-text{display:none}
 .scene-dialogue.collapsed{padding:4px 8px}
 .dialogue-collapsed .stage-cast{bottom:96px}
