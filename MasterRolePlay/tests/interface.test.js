@@ -20,7 +20,8 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   await click('world');await click('start-solo');assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/<textarea/);
   await click('mode',{mode:'speech'});assert.match(root.innerHTML,/O que você diz/);
   await submit('composer',{intent:'O que houve?',target:'maira'});assert.doesNotMatch(root.innerHTML,/<textarea/);assert.match(root.innerHTML,/Continuar/);
-  await click('next-story');assert.match(root.innerHTML,/Maíra Vento-Sal/);
+  assert.match(root.innerHTML,/listener-side[^]*?Maíra Vento-Sal[^]*?speaker-side[^]*?Brutus/);
+  await click('next-story');assert.match(root.innerHTML,/listener-side[^]*?Brutus[^]*?speaker-side[^]*?Maíra Vento-Sal/);
   await click('open-map');assert.match(root.innerHTML,/Mapa ilustrado de Véspera/);await click('close');
   await click('open-hunts');assert.match(root.innerHTML,/Caranguejo de bronze/);
  }finally{globalThis.setInterval=interval;globalThis.FormData=nativeForm;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}

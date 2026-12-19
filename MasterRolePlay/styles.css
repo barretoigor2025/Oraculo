@@ -182,3 +182,28 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .scene-dialogue .roll-pill{font-size:10px}
 
 @media(min-width:701px) and (min-height:621px){.immersive-scene .scene-tools,.immersive-scene .objective{top:84px}.immersive-scene .compact-party{top:143px}.immersive-scene .compact-npcs{top:132px}}
+
+/* Dialogue presents the real event participants, not the next mechanical turn. */
+.dialogue-cast-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.story-identity{min-width:0;display:flex;align-items:center;gap:7px;color:#d7e0eb}
+.story-identity.speaker{justify-content:flex-end;text-align:right;color:#ffe0a0}
+.story-identity.speaker .mini-speaker{border:1px solid #ebc77d;box-shadow:0 0 0 2px #f0cc8333}
+.story-identity.listener .mini-speaker{border:1px solid #8198ad}
+.story-identity .mini-speaker{width:36px;height:36px;border-radius:6px}
+.identity-name{min-width:0;display:flex;flex-direction:column;gap:0}
+.identity-name small{font-size:8px;letter-spacing:.09em;line-height:1.1;color:#b5c1ce}
+.identity-name b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;line-height:1.4}
+.story-identity.speaker small{color:#e7c88c}
+.dialogue-direction{font-size:19px;color:#dfc68d}
+.dialogue-meta{display:flex;justify-content:flex-end;align-items:center;gap:6px;min-height:0}
+.dialogue-meta .roll-pill{margin-right:auto}
+.dialogue-meta .scene-pages{margin-left:auto}
+.dialogue-meta:empty{display:none}
+.scene-dialogue.collapsed .dialogue-meta{margin-top:0}
+.action-bar:has(.pass-turn){grid-template-columns:1fr 1fr auto}
+.pass-turn{font-size:10px!important;border:1px solid #687b8d66!important;min-width:70px}
+@media(max-width:700px){.story-identity .mini-speaker{width:30px;height:30px}.identity-name b{font-size:10px}.identity-name small{font-size:7px}.dialogue-cast-header{gap:4px}.story-identity{gap:4px}.dialogue-meta .page-btn{padding:0 6px}.dialogue-meta{margin-top:2px}.dialogue-direction{font-size:15px}.pass-turn{min-width:55px;padding:5px!important}}
+/* Keep a single pixels-per-metre scale for both subjects, even when a wide
+   barbarian/monster would otherwise shrink independently on a narrow phone. */
+.stage-cast{container-type:size}
+@supports(height:1cqh){.stage-cast .standee:not(.fallback){height:min(calc(100cqh * var(--render-height,1.8) / var(--tallest,2.05)),calc(100cqw * var(--render-height,1.8) / var(--required-width,2.5)));max-height:100%;flex-shrink:0}}

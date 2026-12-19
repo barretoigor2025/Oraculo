@@ -1,6 +1,6 @@
 # Direção de arte — MasterRolePlay
 
-A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a paleta de cada classe e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem/pose com seu próprio arquivo WebP. O desenho precisa preservar a mesma identidade entre retrato, diálogo e combate.
+A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a paleta de cada classe e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma única ilustração canônica em posição neutra; ela é reutilizada no retrato, diálogo e combate, sem pose especial.
 
 ## Silhueta e altura
 
@@ -12,19 +12,33 @@ NPCs têm estatura e silhueta individuais. Criaturas gigantes devem parecer real
 
 | Classe | Cor | Arma e equipamento |
 |---|---|---|
-| Guerreiro | Azul e prata | Espada longa reta, cerca de 110 cm; grande escudo de corpo em formato de pipa, do ombro até próximo do joelho. A mão esquerda agarra a alça interna; escudo preso no antebraço. Mão direita no punho da espada. No diálogo, a ponta da espada pode tocar o chão. |
+| Guerreiro | Azul e prata | Espada longa reta, cerca de 110 cm; grande escudo de corpo em formato de pipa, do ombro até próximo do joelho. A mão esquerda e o antebraço ficam atrás da superfície sólida e opaca do escudo, segurando a alça interna. Nunca desenhar abertura, buraco, recorte, fenda ou mão visível através da face externa do escudo. Mão direita no punho da espada. No diálogo, a ponta da espada pode tocar o chão. |
 | Mago | Roxo | Cajado reto, aproximadamente 175 cm, com orbe âmbar. Mesma forma e proporção nas duas versões. |
 | Ladino | Vermelho | Capuz/cachecol escarlate, couro; duas adagas retas de cerca de 35 cm. Cada lâmina, guarda, punho e mão reconhecíveis. Expressão de astúcia e sorriso perigoso. |
 | Arqueiro | Verde | Arco recurvo aproximadamente 150 cm, corda reta e tensa com empunhadura natural; aljava. |
-| Noviço | Branco, marfim e dourado | Cajado cerimonial reto, aproximadamente 165 cm, emblema dourado; postura calma e acolhedora. |
-| Bárbaro | Marrom e pele | Machado grande de duas lâminas largas e pesadas; cabo reto, robusto, aproximadamente 115 cm (não tão longo quanto um cajado). Equipamento idêntico para ambos. |
+| Noviço | Branco, marfim e dourado | Cajado cerimonial reto, aproximadamente 165 cm, emblema dourado; postura calma, sóbria e contemplativa, sem sorrir nem parecer pedir um abraço. |
+| Bárbaro | Marrom e pele | Machado de guerra realmente pesado e de DUAS MÃOS; duas lâminas largas, com cabeça total de cerca de 70 cm de largura e 48 cm de altura, haste reta e robusta de cerca de 125 cm. A cabeça deve ser proporcional a uma arma de guerra pesada, aproximadamente a largura do tórax, com haste robusta (cerca de 125 cm), não uma haste comprida e fina como um cajado. Equipamento idêntico para ambos. A bárbara também é uma gigante extremamente musculosa, com ombros e braços fortes; jamais uma versão franzina. |
 
 ## Revisão antes de integrar
 
 1. Verificar corpo completo, mãos, pés, empunhaduras e perspectiva realista de hastes.
 2. Escudo e arma têm de estar efetivamente segurados; nada pode flutuar.
 3. Não encurtar espadas, cajados ou arcos arbitrariamente. A perspectiva deve parecer intencional, não deformação.
-4. Personagem não pode estar cortado, comprimido ou amassado pela grade. Gerar preferencialmente cada herói, NPC, monstro e pose em uma ilustração individual; nunca compactar anatomia nem equipamentos para encaixar em uma folha.
-5. Exportar em transparência verdadeira, sem moldura, fundo, resíduos soltos nem elementos de outros sprites.
-6. Manter pose de conversa e de batalha distintas. Antagonistas que conversam e lutam recebem ambos os visuais.
+4. Personagem não pode estar cortado, comprimido ou amassado pela grade. REGRA OBRIGATÓRIA: gerar exatamente uma ilustração por herói, NPC, monstro e pose em arquivo próprio. Proibidas folhas de múltiplos personagens, pranchas, grids e recortes de múltiplos sujeitos. Não gerar uma segunda pose de combate. A mesma arte canônica é usada em todas as cenas.
+5. Exportar em transparência verdadeira, sem moldura, fundo, resíduos soltos nem elementos de outros sprites. Proibidos chão, base, vegetação, cercas, colunas, água, pedras, cachoeiras, objetos do cenário e efeitos externos ao corpo. Criaturas devem aparecer de corpo inteiro, com todos os membros, asas, caudas (quando existentes) e acessórios próprios dentro da tela. Somente o sujeito e seus equipamentos inseparáveis, nada mais.
+6. Usar a posição normal também em batalhas. Uma transformação real na história (ex.: Corven vestindo um exotraje) é uma entidade distinta, não uma variação de pose.
 7. Verificar o sprite sobre cenário claro e escuro, e em escala reduzida. Os monstros enfrentam o herói, enquanto a altura é calculada por escala relativa no jogo.
+
+## Anatomia e expressão — identidades únicas
+
+Evitar o mesmo molde facial com cabelos diferentes. Cada personagem deve ser reconhecível pela forma da cabeça, maxilar, nariz, boca, sobrancelhas, distância e formato dos olhos, sinais de idade, pele, postura, proporção do tronco e dos membros. Nenhuma classe recebe rosto genérico amigável.
+
+- Guerreiro: adulto, atlético, maxilar firme, nariz reto, olhar determinado, boca neutra, disciplina marcial.
+- Maga/mago: adulto maduro, rosto alongado, nariz característico, olhos profundos, sinais discretos de experiência e expressão intelectualmente segura.
+- Ladino: mais baixo, ágil, traços afiados, nariz distinto, olhos estreitos e sorriso assimétrico e malicioso.
+- Arqueiro: elegante, nariz aquilino, rosto estreito e olhar altivo/diplomático; sem sorriso genérico.
+- Noviço: rosto contemplativo, olhos tranquilos, boca neutra e postura sóbria; não é um personagem eufórico ou excessivamente amigável.
+- Bárbaro e bárbara: gigantes de 2,05 m, tronco largo, pescoço grosso, ombros e braços enormes, pernas poderosas; rosto forte, maxilar pesado, nariz largo e olhar feroz, sem sorriso.
+- NPCs: personalidade e traços próprios, diferentes idades, rostos e biotipos. Não repetir o molde dos heróis.
+
+Na interface, o receptor da fala fica à esquerda e o emissor à direita, tanto no avatar quanto nos sprites de corpo inteiro. As alturas são medidas da cabeça aos pés e as armas não contam como estatura.

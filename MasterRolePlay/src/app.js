@@ -3,8 +3,9 @@ import {classes,skills,createCharacter,newGame,reduce,activeHero,status,accessib
 import {mapArt,tileStyle} from './art.js';
 import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount} from './rooms.js';
 import {archetypes,attributeNames,attributesFor,abilityAvailable} from './rules.js';
-import {spriteSrc,heightFor} from './sprites.js';
+import {spriteSrc,heightFor,displayMetrics} from './sprites.js';
 import {narrate} from './ai.js';
+import {describeLine,resolveParticipant,speechTargets,participant} from './dialogue.js';
 
 const root=document.getElementById('app');
 const LOCAL='masterroleplay.save.v1',ROOM='masterroleplay.room.v1',KEY='masterroleplay.groqKey',PROFILES='masterroleplay.profiles.v1';
@@ -13,13 +14,13 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}cat
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state=read(LOCAL);if(!validSave(state))state=null;
 let profiles=Array.from({length:4},(_,i)=>{const p=read(PROFILES)?.[i];return p&&typeof p.name==='string'&&classes[p.classId]?p:null});
-let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedSkill='auto',selectedNPC='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null,composerOpen=false,frameLines=null,frameRoll=null,storyIndex=0,dialogueCollapsed=false;
+let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedSkill='auto',selectedNPC='',selectedTarget='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null,composerOpen=false,frameLines=null,frameRoll=null,storyIndex=0,dialogueCollapsed=false;
 const current=()=>room?remote?.game:state;
 const myTurn=()=>!room||remote?.started&&activeHero(remote.game).id===room.player;
 const mine=()=>myTurn()&&(!room||everyoneSeen(remote));
 const act=(label,kind,args='',disabled=false,style='')=>'<button type="button" class="'+style+'" data-action="'+kind+'" '+args+(disabled?' disabled':'')+'>'+label+'</button>';
 const img=(kind,id,extra='',label='',appearance)=>{const src=['hero','enemy','npc'].includes(kind)?spriteSrc(kind,id,appearance,kind==='enemy'?'battle':'dialogue'):null;return src?'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+' sprite-avatar '+(kind==='enemy'?'enemy-avatar':'')+'"><img src="'+src+'" alt="" draggable="false"></span>':'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+'" style=\''+tileStyle(kind,id,appearance)+'\'></span>';};
-const sprite=(kind,id,label,appearance,pose='dialogue',extra='')=>{const src=spriteSrc(kind,id,appearance,pose)||(kind==='hero'?spriteSrc(kind,id,appearance,'dialogue'):null);return src?'<img class="standee '+extra+'" src="'+src+'" alt="'+esc(label)+'" draggable="false" style="--person-height:'+heightFor(kind,id)+'">':img(kind,id,'standee fallback '+extra,label,appearance)};
+const sprite=(kind,id,label,appearance,pose='dialogue',extra='')=>{const src=spriteSrc(kind,id,appearance);return src?'<img class="standee '+extra+'" src="'+src+'" alt="'+esc(label)+'" draggable="false" style="--person-height:'+heightFor(kind,id)+';--render-height:'+displayMetrics(kind,id,appearance).height+'">':img(kind,id,'standee fallback '+extra,label,appearance)};
 const meter=(v,max,style)=>'<span class="meter '+style+'"><i style="width:'+Math.max(0,Math.min(100,v/max*100))+'%"></i></span>';
 const countDone=s=>Object.values(s.quests).filter(q=>q.status==='done').length;
 const questsHere=s=>campaign.quests.filter(q=>q.loc===s.location&&status(s,q)==='available');
@@ -44,27 +45,27 @@ function world(){
 function lobby(){
  const s=remote.game;return '<main class="setup-screen lobby"><div class="setup-heading">'+act('←','leave','',false,'back')+'<div><h1>Sala de espera</h1><p>'+s.party.length+'/4 aventureiros</p></div></div><section class="lobby-card"><label>Convite da sala<input readonly value="'+esc(inviteFor(room))+'"></label>'+act('Copiar convite','copy','',false,'primary')+'<div class="lobby-players">'+s.party.map(h=>'<div>'+img('hero',h.classId,'portrait',h.name,h.appearance)+'<b>'+esc(h.name)+'</b><small>'+classes[h.classId].name+'</small></div>').join('')+'</div>'+act(remote.host===room.player?'Iniciar aventura':'Aguardando anfitrião','start-room','',remote.host!==room.player||busy,'primary')+'</section></main>';
 }
-const category={narrador:'Narrador',dado:'Teste',fala:'Diálogo',missao:'Missão',combate:'Combate',sistema:'Sistema',acao:'Ação'};
-function pageFor(line){
- let speaker=category[line.kind]||'Narrador',text=line.text;
- if(line.kind==='fala'){const ix=text.indexOf(':');if(ix>0){speaker=text.slice(0,ix);text=text.slice(ix+1).trim();}}
- return {speaker,text,kind:line.kind};
-}
 function storyPages(s){
  const source=room&&remote?.frame?remote.frame.lines:frameLines||s.log.slice(-1);
  const maxChars=(window.innerWidth||900)<700?162:360;
  const paginate=p=>{const words=p.text.split(/\s+/),out=[];let buf='';for(const w of words){if(buf.length&&buf.length+w.length+1>maxChars){out.push({...p,text:buf});buf=w;}else buf+=(buf?' ':'')+w;}if(buf)out.push({...p,text:buf});return out;};
- const pages=source.filter(l=>l.kind!=='dado').map(pageFor).flatMap(paginate);
- if(aiText)pages.push(...paginate({text:aiText,kind:'fala',speaker:mode==='speech'?(campaign.npcs[selectedNPC]?.name||'Mestre'):'Mestre'}));
+ const pages=source.filter(l=>l.kind!=='dado').map(l=>describeLine(s,l)).flatMap(paginate);
+ if(aiText){const last=pages.at(-1);pages.push(...paginate({text:aiText,kind:'narrador',speaker:'Mestre',actor:mode==='speech'?last?.actor:null,recipient:mode==='speech'?last?.recipient:null}));}
  if(!pages.length)pages.push({text:campaign.locations[s.location].desc,kind:'narrador',speaker:'Narrador'});
  return pages;
 }
 const pageCurrent=s=>{const pages=storyPages(s);return pages[Math.min(storyIndex,pages.length-1)]};
 function pendingRead(s){return room&&!remote.frame?.seen?.includes(room.player);}
+function participantAvatar(ref,role){
+ if(!ref)return '<span class="story-identity '+role+' empty"><span class="story-seal">✦</span><span class="identity-name">'+(role==='speaker'?'Narrador':'Grupo')+'</span></span>';
+ return '<span class="story-identity '+role+'">'+(role==='speaker'?'<span class="identity-name"><small>FALANDO</small><b>'+esc(ref.name)+'</b></span>':'')+img(ref.kind,ref.artId,'mini-speaker',ref.name,ref.appearance)+(role==='listener'?'<span class="identity-name"><small>OUVINDO</small><b>'+esc(ref.name)+'</b></span>':'')+'</span>';
+}
 function story(s){
- const pages=storyPages(s),i=Math.min(storyIndex,pages.length-1),p=pages[i],npc=Object.entries(campaign.npcs).find(([,n])=>n.name===p.speaker),r=room?remote.frame?.roll:frameRoll;
+ const pages=storyPages(s),i=Math.min(storyIndex,pages.length-1),p=pages[i],r=room?remote.frame?.roll:frameRoll;
  const next=i<pages.length-1,ack=pendingRead(s),roll=r&&i===pages.length-1?'<span class="roll-pill '+(r.success?'ok':'bad')+'">d20 '+r.die+' '+(r.bonus>=0?'+':'')+r.bonus+' = '+r.total+' · '+(r.success?'Sucesso':'Falha')+'</span>':'';
- return '<section class="scene-dialogue '+(dialogueCollapsed&&!next&&!ack?'collapsed':'')+'"><div class="dialogue-line"><div class="dialogue-name">'+(npc?img('npc',npc[0],'mini-speaker',npc[1].name):'<span class="story-seal">✦</span>')+'<b>'+esc(p.speaker)+'</b>'+roll+'</div><div class="scene-pages">'+(i>0?act('‹','prev-story','',false,'page-btn'):'')+(pages.length>1?'<small>'+(i+1)+'/'+pages.length+'</small>':'')+(next?act('›','next-story','',false,'page-btn'):!ack?act(dialogueCollapsed?'▾':'−','toggle-dialogue','aria-label="'+(dialogueCollapsed?'Expandir diálogo':'Recolher diálogo')+'"',false,'page-btn'):'')+'</div></div><p class="scene-dialogue-text">'+esc(p.text)+'</p>'+(next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):'')+'</section>';
+ const controls='<div class="scene-pages">'+(i>0?act('‹','prev-story','aria-label="Página anterior"',false,'page-btn'):'')+(pages.length>1?'<small>'+(i+1)+'/'+pages.length+'</small>':'')+(next?act('›','next-story','aria-label="Próxima página"',false,'page-btn'):!ack?act(dialogueCollapsed?'▾':'−','toggle-dialogue','aria-label="'+(dialogueCollapsed?'Expandir diálogo':'Recolher diálogo')+'"',false,'page-btn'):'')+'</div>';
+ const header=p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.recipient,'listener')+controls+participantAvatar(p.actor,'speaker')+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.speaker)+'</b></div>'+controls+'</div>';
+ return '<section class="scene-dialogue '+(dialogueCollapsed&&!next&&!ack?'collapsed':'')+'">'+header+(roll?'<div class="dialogue-meta">'+roll+'</div>':'')+'<p class="scene-dialogue-text">'+esc(p.text)+'</p>'+(next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):'')+'</section>';
 }
 function partyStrip(s){
  return '<div class="party-strip compact-party">'+s.party.map(h=>act(img('hero',h.classId,'party-portrait',h.name,h.appearance)+'<span class="party-info"><b>'+esc(h.name)+'</b>'+meter(h.hp,h.maxHp,'hp')+meter(h.energy,h.maxEnergy,'mana')+'</span>','sheet','data-id="'+esc(h.id)+'"',false,'party-member '+(h.id===activeHero(s).id?'active':''))).join('')+(!room&&s.party.length<4&&!s.combat&&!s.ending?act('+','add-hero','',false,'add-party'):'')+'</div>';
@@ -78,24 +79,39 @@ function hud(s){
  return '<div class="scene-hud"><div><span class="act-label">'+esc(campaign.acts[stage(s)-1])+' · Dia '+s.day+'</span><h1>'+esc(campaign.locations[s.location].name)+'</h1></div><span class="progress-label">'+countDone(s)+'/'+campaign.quests.length+'</span></div><div class="scene-tools">'+act('⌖ <span>Mapa</span>','open-map','',false,'tool')+act('▤ <span>Diário</span>','open-diary','',false,'tool')+act('♜ <span>Catálogo</span>','open-catalog','',false,'tool')+'</div>'+(!s.combat?'<div class="objective">'+act('<span class="objective-icon">✧</span><span><small>'+(q.length?'MISSÃO ATUAL':'PRÓXIMO PASSO')+'</small><b>'+esc(label)+'</b></span><span class="chev">›</span>',s.ending?'open-diary':s.quests.q10?.status==='done'?'open-ending':q.length?'open-quests':'open-map','',false,'objective-button')+(h.length&&!s.ending?act('⚔ Explorar','open-hunts','',false,'tool hunt-tool'):'')+'</div>':'');
 }
 function stageCast(s){
- const hero=activeHero(s),b=s.combat,loc=campaign.locations[s.location],p=pageCurrent(s),speakerId=Object.keys(campaign.npcs).find(id=>campaign.npcs[id].name===p.speaker);
- const npc=loc.npcs.includes(speakerId)?speakerId:loc.npcs.includes(selectedNPC)?selectedNPC:loc.npcs[0];
- const enemy=b?campaign.enemies[b.enemy.id]:null;
- const other=b? sprite('enemy',b.enemy.id,enemy.name,null,'battle','opponent-sprite') : npc?sprite('npc',npc,campaign.npcs[npc].name,null,'dialogue','opponent-sprite'):'';
- const maxHeight=Math.max(2.05,heightFor('hero',hero.classId),b?heightFor('enemy',b.enemy.id):heightFor('npc',npc));
- return '<div class="stage-cast '+(b?'fighting':'')+'" style="--tallest:'+maxHeight+'"><div class="cast-side hero-side">'+sprite('hero',hero.classId,hero.name,hero.appearance,b?'battle':'dialogue','hero-sprite')+(b?'<div class="cast-label"><b>'+esc(hero.name)+'</b>'+meter(hero.hp,hero.maxHp,'hp')+'</div>':'')+'</div><div class="cast-side opponent-side">'+other+(b?'<div class="cast-label"><b>'+esc(enemy.name)+'</b><small>'+b.enemy.hp+'/'+b.enemy.maxHp+' PV</small>'+meter(b.enemy.hp,b.enemy.maxHp,'hp')+'</div>':'')+'</div></div>';
+ const active=activeHero(s),b=s.combat,loc=campaign.locations[s.location],p=pageCurrent(s);
+ const hero=([p.actor,p.recipient].find(x=>x?.kind==='hero')&&s.party.find(h=>h.id===[p.actor,p.recipient].find(x=>x?.kind==='hero').id))||active;
+ const heroParticipant=resolveParticipant(s,participant('hero',hero.id));
+ const npcId=loc.npcs.includes(selectedNPC)?selectedNPC:loc.npcs[0];
+ const defaultNPC=npcId?resolveParticipant(s,participant('npc',npcId)):null;
+ let left,right;
+ if(b){left=heroParticipant;right=resolveParticipant(s,participant('enemy',b.enemy.id));}
+ else if(p.actor&&p.recipient){left=p.recipient;right=p.actor;}
+ else if(p.actor){right=p.actor;left=p.actor.kind==='hero'?defaultNPC:heroParticipant;}
+ else {left=heroParticipant;right=defaultNPC;}
+ const renderSide=(ref,side)=>{
+  if(!ref)return '<div class="cast-side '+side+'"></div>';
+  const portrait=sprite(ref.kind,ref.artId,ref.name,ref.appearance,'dialogue',ref.kind==='enemy'?'opponent-sprite':'hero-sprite');
+  const hp=ref.kind==='hero'?s.party.find(h=>h.id===ref.id):ref.kind==='enemy'?b?.enemy:null;
+  const label=b&&hp?'<div class="cast-label"><b>'+esc(ref.name)+'</b>'+meter(hp.hp,hp.maxHp,'hp')+'</div>':'';
+  return '<div class="cast-side '+side+'">'+portrait+label+'</div>';
+ };
+ const lm=left?displayMetrics(left.kind,left.artId,left.appearance):{height:0,width:0},rm=right?displayMetrics(right.kind,right.artId,right.appearance):{height:0,width:0};
+ const maxHeight=Math.max(2.05,lm.height,rm.height),requiredWidth=Math.max(1,lm.width/(b?0.41:0.5),rm.width/(b?0.59:0.5));
+ return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'hero-side':'listener-side')+renderSide(right,b?'opponent-side':'speaker-side')+'</div>';
 }
 function composer(s){
  const h=activeHero(s),c=classes[h.classId],b=s.combat,loc=campaign.locations[s.location],last=storyIndex>=storyPages(s).length-1,ready=mine()&&!busy&&!s.ending&&last,waiting=room&&!everyoneSeen(remote);
  if(!loc.npcs.includes(selectedNPC))selectedNPC=loc.npcs[0]||'';
- const message=room?(waiting?'Leitura '+seenCount(remote)+'/'+remote.members.length:!myTurn()?'Turno de '+h.name:'Seu turno'):(last?'Seu turno':'Leia a cena');
+ const availableTargets=speechTargets(s,h.id);if(!availableTargets.some(t=>t.value===selectedTarget))selectedTarget=availableTargets[0]?.value||'';
+ const message=!last?'Leia a cena':room&&waiting?'Leitura '+seenCount(remote)+'/'+remote.members.length:room&&!myTurn()?'Turno de '+h.name:'Vez de '+h.name;
  if(b){
   const p=b.positions[h.id],distance=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y),canHit=distance<=c.range,a=archetypes[h.classId].abilities;
   return '<div class="scene-controls battle-controls"><div class="control-status"><span>'+esc(message)+'</span><span>Distância '+distance+' · alcance '+c.range+'</span></div><div class="battle-commands">'+act('Posição','open-arena','',!ready||b.moved,'secondary')+act(a[0].name,'attack','',!ready||!canHit,'primary')+act('Poderes','open-powers','',!ready,'secondary')+act('Defender','guard','',!ready,'secondary')+'</div></div>';
  }
- if(!composerOpen)return '<div class="scene-controls"><div class="control-status"><span>'+esc(message)+'</span><span>'+esc(h.name)+' · '+h.hp+' PV</span></div><div class="action-bar">'+act('✦ Ação','mode','data-mode="action"',!ready,'primary')+act('▱ Fala','mode','data-mode="speech"',!ready||!loc.npcs.length,'secondary')+'</div></div>';
- const targets=loc.npcs.map(id=>'<option value="'+id+'" '+(id===selectedNPC?'selected':'')+'>'+campaign.npcs[id].name+'</option>').join('');
- return '<div class="scene-controls writing"><form id="composer"><div class="composer-options"><div class="mode-switch">'+act('Ação','mode','data-mode="action"',false,mode==='action'?'selected':'')+act('Fala','mode','data-mode="speech"',!loc.npcs.length,mode==='speech'?'selected':'')+'</div>'+(mode==='speech'?'<label class="inline-label">Para <select name="target" '+(!ready?'disabled':'')+'>'+targets+'</select></label>':'<label class="inline-label"><select name="skill"><option value="auto">Perícia automática</option>'+Object.entries(skills).map(([id,n])=>'<option value="'+id+'" '+(selectedSkill===id?'selected':'')+'>'+n+' '+(h.modifiers[id]>=0?'+':'')+h.modifiers[id]+'</option>').join('')+'</select></label>')+act('×','hide-composer','aria-label="Fechar entrada"',false,'close-mini')+'</div><div class="compose-row"><textarea name="intent" rows="1" maxlength="500" placeholder="'+(mode==='speech'?'O que você diz?':'O que seu personagem faz?')+'" '+(!ready?'disabled':'')+' required>'+esc(draft)+'</textarea><button class="send primary" type="submit" aria-label="Enviar ação ou fala" '+(!ready?'disabled':'')+'>↑</button></div></form></div>';
+ if(!composerOpen)return '<div class="scene-controls"><div class="control-status"><span>'+esc(message)+'</span><span>'+esc(h.name)+' · '+h.hp+' PV</span></div><div class="action-bar">'+act('✦ Ação','mode','data-mode="action"',!ready,'primary')+act('▱ Fala','mode','data-mode="speech"',!ready||!availableTargets.length,'secondary')+(s.party.length>1?act('Passar vez','pass','',!ready,'quiet pass-turn'):'')+'</div></div>';
+ const targets=availableTargets.map(t=>'<option value="'+esc(t.value)+'" '+(t.value===selectedTarget?'selected':'')+'>'+esc(t.name)+'</option>').join('');
+ return '<div class="scene-controls writing"><form id="composer"><div class="composer-options"><div class="mode-switch">'+act('Ação','mode','data-mode="action"',false,mode==='action'?'selected':'')+act('Fala','mode','data-mode="speech"',!availableTargets.length,mode==='speech'?'selected':'')+'</div>'+(mode==='speech'?'<label class="inline-label">Para <select name="target" '+(!ready?'disabled':'')+'>'+targets+'</select></label>':'<label class="inline-label"><select name="skill"><option value="auto">Perícia automática</option>'+Object.entries(skills).map(([id,n])=>'<option value="'+id+'" '+(selectedSkill===id?'selected':'')+'>'+n+' '+(h.modifiers[id]>=0?'+':'')+h.modifiers[id]+'</option>').join('')+'</select></label>')+act('×','hide-composer','aria-label="Fechar entrada"',false,'close-mini')+'</div><div class="compose-row"><textarea name="intent" rows="1" maxlength="500" placeholder="'+(mode==='speech'?'O que você diz?':'O que seu personagem faz?')+'" '+(!ready?'disabled':'')+' required>'+esc(draft)+'</textarea><button class="send primary" type="submit" aria-label="Enviar ação ou fala" '+(!ready?'disabled':'')+'>↑</button></div></form></div>';
 }
 function arena(s){
  const b=s.combat,h=activeHero(s),e=campaign.enemies[b.enemy.id],p=b.positions[h.id];
@@ -154,7 +170,7 @@ function notify(text){notice=text;render()}
 function open(kind,id){overlay={kind,id};render()}
 function clearOverlay(){overlay=null;pending=null;render()}
 function toHome(){room=null;remote=null;screen='home';overlay=null;pending=null;busy=false;render()}
-function initGame(){screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedSkill='auto';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:state?.lastRoll||null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
+function initGame(){screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';selectedSkill='auto';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:state?.lastRoll||null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
 function chosenSkill(text){
  if(selectedSkill!=='auto')return selectedSkill;
  const t=text.toLowerCase();
@@ -194,7 +210,7 @@ root.addEventListener('input',e=>{
 });
 root.addEventListener('change',async e=>{
  if(e.target.name==='skill')selectedSkill=e.target.value;
- if(e.target.name==='target')selectedNPC=e.target.value;
+ if(e.target.name==='target'){selectedTarget=e.target.value;if(selectedTarget.startsWith('npc:'))selectedNPC=selectedTarget.slice(4);}
  if(e.target.id==='fileimport'){try{const s=JSON.parse(await e.target.files[0].text());if(!validSave(s))throw Error('Arquivo incompatível.');state=s;save(LOCAL,s);room=null;remote=null;initGame();}catch(err){notify(err.message)}}
 });
 root.addEventListener('click',async e=>{
@@ -228,14 +244,14 @@ root.addEventListener('click',async e=>{
  if(a==='class-powers'){open('class-powers');return}
  if(a==='hide-composer'){composerOpen=false;render();return}
  if(a==='mode'){mode=b.dataset.mode;composerOpen=true;render();return}
- if(a==='target'){selectedNPC=id;mode='speech';composerOpen=true;render();return}
+ if(a==='target'){selectedNPC=id;selectedTarget='npc:'+id;mode='speech';composerOpen=true;render();return}
  if(a==='prepare-quest'){const q=questsById[id],choice=Number(b.dataset.choice),c=q.choices[choice];if(c.dc>20){await dispatch({type:'quest',id,choice});return;}pending={action:{type:'quest',id,choice},label:c.label,skill:c.skill,dc:c.dc};open('roll');return}
  if(a==='confirm-roll'&&pending&&!rolling&&!busy){
   rolling=true;render();const p=pending;await new Promise(r=>setTimeout(r,450));rolling=false;const ok=await dispatch(p.action);
   if(ok&&p.action.type==='free'){const intent=p.action.text;draft='';render();await narrative(intent,{mode:'action'});}return;
  }
  if(a==='export'){const s=current();if(!s)return;const blob=new Blob([JSON.stringify(s,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='MasterRolePlay-save.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
- const commands={hunt:{type:'hunt',id},'use-power':{type:'attack',ability:id},travel:{type:'travel',to:id},rest:{type:'rest'},potion:{type:'potion'},faction:{type:'joinFaction',id},move:{type:'move',x:Number(b.dataset.x),y:Number(b.dataset.y)},attack:{type:'attack'},power:{type:'attack',power:true},guard:{type:'guard'},end:{type:'ending',id}};
+ const commands={pass:{type:'pass'},hunt:{type:'hunt',id},'use-power':{type:'attack',ability:id},travel:{type:'travel',to:id},rest:{type:'rest'},potion:{type:'potion'},faction:{type:'joinFaction',id},move:{type:'move',x:Number(b.dataset.x),y:Number(b.dataset.y)},attack:{type:'attack'},power:{type:'attack',power:true},guard:{type:'guard'},end:{type:'ending',id}};
  if(commands[a]){await dispatch(commands[a]);return}
 });
 root.addEventListener('submit',async e=>{
@@ -246,7 +262,7 @@ root.addEventListener('submit',async e=>{
  if(f.id==='addform'){try{await dispatch({type:'addHero',hero:createCharacter(String(d.get('name')),String(d.get('classId')),undefined,String(d.get('appearance')))});}catch(e){notify(e.message)}return}
  if(f.id==='composer'){
   const text=String(d.get('intent')).trim();if(!text||!mine())return;draft=text;
-  if(mode==='speech'){const target=String(d.get('target'));const ok=await dispatch({type:'speak',text,npc:target});if(ok){draft='';render();await narrative(text,{mode:'speech',target});}}
+  if(mode==='speech'){const raw=String(d.get('target')),target=raw.includes(':')?raw:'npc:'+raw;const ok=await dispatch({type:'speak',text,target});if(ok){draft='';render();if(target.startsWith('npc:'))await narrative(text,{mode:'speech',target:target.slice(4)});}}
   else{selectedSkill=String(d.get('skill'));const skill=chosenSkill(text);pending={action:{type:'free',text,skill},label:text,skill,dc:12};composerOpen=false;open('roll');}
  }
 });

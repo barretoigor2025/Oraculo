@@ -4,18 +4,18 @@ import {readFileSync} from 'node:fs';
 import {campaign} from '../src/campaign.js';
 import {spriteSrc, spriteFiles, heroHeight, heightFor} from '../src/sprites.js';
 
-test('todas as classes têm sprites individuais para ambas as poses e aparências', () => {
+test('todas as classes usam o mesmo sprite canônico em diálogo e batalha', () => {
   for (const id of Object.keys(heroHeight)) for (const appearance of ['masculine','feminine']) {
     const dialogue=spriteSrc('hero',id,appearance,'dialogue');
     const battle=spriteSrc('hero',id,appearance,'battle');
-    assert.ok(dialogue && battle && dialogue!==battle,id);
+    assert.ok(dialogue && battle && dialogue===battle,id);
   }
 });
 test('todo NPC e adversário tem arte WebP individual',()=>{
   for(const id of Object.keys(campaign.npcs)) assert.ok(spriteSrc('npc',id));
   for(const id of Object.keys(campaign.enemies)) assert.ok(spriteSrc('enemy',id));
-  assert.equal(Object.keys(spriteFiles).length,44);
-  assert.equal(new Set(Object.values(spriteFiles)).size,44);
+  assert.equal(Object.keys(spriteFiles).length,32);
+  assert.equal(new Set(Object.values(spriteFiles)).size,32);
   for(const [key,url] of Object.entries(spriteFiles)){
     const data=readFileSync(new URL(url));
     assert.equal(data.toString('ascii',8,12),'WEBP',key);
