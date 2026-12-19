@@ -20,10 +20,16 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   const b=await joinRoom(invite,'Lia','mago');
   assert.equal(b.data.game.party.length,2);
   await assert.rejects(roomAction(b.room,{type:'start'}),/anfitrião/);
-  await roomAction(a.room,{type:'start'});
+  const first=await roomAction(a.room,{type:'start'});
+  await assert.rejects(roomAction(a.room,{type:'quest',id:'q01',choice:0}),/confirmarem/);
+  await Promise.all([roomAction(a.room,{type:'ack',revision:first.game.revision}),roomAction(b.room,{type:'ack',revision:first.game.revision})]);
   await assert.rejects(roomAction(b.room,{type:'quest',id:'q01',choice:0}),/turno/);
   const next=await roomAction(a.room,{type:'quest',id:'q01',choice:0});
   assert.equal(next.game.turn,1);
+  assert.ok(next.frame.lines.length>0);assert.equal(next.frame.seen.length,0);
+  await assert.rejects(roomAction(b.room,{type:'quest',id:'q02',choice:0}),/confirmarem/);
+  await assert.rejects(roomAction(b.room,{type:'ack',revision:first.game.revision}),/cena mudou/);
+  await Promise.all([roomAction(a.room,{type:'ack',revision:next.game.revision}),roomAction(b.room,{type:'ack',revision:next.game.revision})]);
   const loaded=await openRoom(b.room);assert.equal(loaded.data.game.quests.q01.status,'done');
   await assert.rejects(openRoom({...b.room,secret:'0'.repeat(64)}));
  }finally{globalThis.fetch=original;}

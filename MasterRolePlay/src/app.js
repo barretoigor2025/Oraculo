@@ -1,7 +1,9 @@
 import {campaign,questsById} from './campaign.js';
 import {classes,skills,createCharacter,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js';
 import {mapArt,tileStyle} from './art.js';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor} from './rooms.js';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount} from './rooms.js';
+import {archetypes,attributeNames,attributesFor,abilityAvailable} from './rules.js';
+import {spriteSrc,heightFor} from './sprites.js';
 import {narrate} from './ai.js';
 
 const root=document.getElementById('app');
@@ -11,11 +13,13 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}cat
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state=read(LOCAL);if(!validSave(state))state=null;
 let profiles=Array.from({length:4},(_,i)=>{const p=read(PROFILES)?.[i];return p&&typeof p.name==='string'&&classes[p.classId]?p:null});
-let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedSkill='auto',selectedNPC='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null;
+let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedSkill='auto',selectedNPC='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null,composerOpen=false,frameLines=null,frameRoll=null,storyIndex=0,dialogueCollapsed=false;
 const current=()=>room?remote?.game:state;
-const mine=()=>!room||remote?.started&&activeHero(remote.game).id===room.player;
+const myTurn=()=>!room||remote?.started&&activeHero(remote.game).id===room.player;
+const mine=()=>myTurn()&&(!room||everyoneSeen(remote));
 const act=(label,kind,args='',disabled=false,style='')=>'<button type="button" class="'+style+'" data-action="'+kind+'" '+args+(disabled?' disabled':'')+'>'+label+'</button>';
-const img=(kind,id,extra='',label='',appearance)=>'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+'" style=\''+tileStyle(kind,id,appearance)+'\'></span>';
+const img=(kind,id,extra='',label='',appearance)=>{const src=kind==='hero'||kind==='enemy'?spriteSrc(kind,id,appearance,kind==='enemy'?'battle':'dialogue'):null;return src?'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+' sprite-avatar '+(kind==='enemy'?'enemy-avatar':'')+'"><img src="'+src+'" alt="" draggable="false"></span>':'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+'" style=\''+tileStyle(kind,id,appearance)+'\'></span>';};
+const sprite=(kind,id,label,appearance,pose='dialogue',extra='')=>{const src=spriteSrc(kind,id,appearance,pose)||(kind==='hero'?spriteSrc(kind,id,appearance,'dialogue'):null);return src?'<img class="standee '+extra+'" src="'+src+'" alt="'+esc(label)+'" draggable="false" style="--person-height:'+heightFor(kind,id)+'">':img(kind,id,'standee fallback '+extra,label,appearance)};
 const meter=(v,max,style)=>'<span class="meter '+style+'"><i style="width:'+Math.max(0,Math.min(100,v/max*100))+'%"></i></span>';
 const countDone=s=>Object.values(s.quests).filter(q=>q.status==='done').length;
 const questsHere=s=>campaign.quests.filter(q=>q.loc===s.location&&status(s,q)==='available');
@@ -23,13 +27,16 @@ const profile=()=>profiles[selectedSlot];
 const nav=()=>'<header class="top"><button type="button" class="brand" data-action="home" aria-label="Menu inicial"><span class="brand-mark">M</span><strong>Master<span>Role</span>Play</strong></button><div class="top-side">'+(screen==='game'?'<span class="mode-indicator"><i></i>'+(room?'Cooperativo':'Solo')+'</span>':'')+act('⚙','settings','',false,'icon-button')+'</div></header>';
 function locationArt(id,extra=''){return '<div class="scene-visual '+extra+'"><div class="scene-paint" style=\''+tileStyle('scene',id)+'\'></div></div>'}
 function home(){
- return '<main class="home-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="home-content"><div class="home-kicker">MASTERROLEPLAY</div><h1>Os Sinos<br><em>de Âmbar</em></h1><p>'+esc(campaign.premise)+'</p><div class="home-buttons">'+(state?act('Continuar aventura','resume-solo','',false,'primary'):'')+act(state?'Nova aventura':'Jogar','roster','',false,state?'secondary':'primary')+(read(ROOM)?act('Retomar sala online','resume-room','',busy,'secondary'):'')+'</div><span class="home-foot">Uma campanha de fantasia · 1–4 aventureiros</span></section><div class="home-cast">'+['guerreiro','mago','barbaro'].map(id=>img('hero',id,'home-hero',classes[id].name)).join('')+'</div></main>';
+ return '<main class="home-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="home-content"><div class="home-kicker">MASTERROLEPLAY</div><h1>Os Sinos<br><em>de Âmbar</em></h1><p>'+esc(campaign.premise)+'</p><div class="home-buttons">'+(state?act('Continuar aventura','resume-solo','',false,'primary'):'')+act(state?'Nova aventura':'Jogar','roster','',false,state?'secondary':'primary')+act('Criar personagem','new-profile','',false,'secondary')+act('Meus personagens','roster','',false,'quiet')+(read(ROOM)?act('Retomar sala online','resume-room','',busy,'secondary'):'')+'</div><span class="home-foot">Uma campanha de fantasia · 1–4 aventureiros</span></section><div class="home-cast">'+['guerreiro','mago','barbaro'].map(id=>img('hero',id,'home-hero',classes[id].name)).join('')+'</div></main>';
 }
 function roster(){
  return '<main class="setup-screen"><div class="setup-heading">'+act('←','home','',false,'back')+'<div><h1>Seus aventureiros</h1><p>Escolha um personagem ou crie um novo.</p></div></div><div class="roster-grid">'+profiles.map((p,i)=>'<div class="slot '+(selectedSlot===i?'selected':'')+'">'+(p?act(img('hero',p.classId,'slot-art',p.name,p.appearance)+'<div class="slot-name"><b>'+esc(p.name)+'</b><small>'+classes[p.classId].name+'</small></div>','select-slot','data-slot="'+i+'"',false,'slot-pick')+act('Editar','edit-slot','data-slot="'+i+'"',false,'edit-slot'):act('<span class="plus">+</span><span>Novo personagem</span>','edit-slot','data-slot="'+i+'"',false,'empty-slot'))+'</div>').join('')+'</div><div class="setup-foot">'+act('Continuar','world','',!profile(),'primary')+'</div></main>';
 }
+function powersList(classId){return archetypes[classId].abilities.map(p=>'<div class="power-line"><div><b>'+esc(p.name)+'</b><small>'+esc(p.type)+'</small></div><p>'+esc(p.desc)+'</p></div>').join('')}
+function abilityStats(values){return '<div class="attribute-grid">'+attributeNames.map((n,i)=>'<div><span>'+n+'</span><b>'+values[i]+'</b><small>'+((values[i]-10)/2>=0?'+':'')+Math.floor((values[i]-10)/2)+'</small></div>').join('')+'</div>'}
 function edit(){
- const c=classes[selectedClass];return '<main class="setup-screen"><div class="setup-heading">'+act('←','roster','',false,'back')+'<div><h1>Seu personagem</h1><p>Nome e classe do aventureiro</p></div></div><form id="profile" class="editor"><div class="editor-preview">'+img('hero',selectedClass,'preview-art',c.name,selectedAppearance)+'<div class="preview-label"><b>'+c.name+'</b><small>'+c.hp+' PV · '+c.energy+' '+c.resource+'</small></div></div><div class="editor-controls"><label>Nome<input name="name" maxlength="32" placeholder="'+(selectedClass==='barbaro'?'Brutus':'Nome do aventureiro')+'" value="'+esc(profileName)+'" required></label><div class="appearance-picker">'+act('Masculino','appearance','data-id="masculine"',false,selectedAppearance==='masculine'?'selected':'')+act('Feminino','appearance','data-id="feminine"',false,selectedAppearance==='feminine'?'selected':'')+'</div><div class="class-picker">'+Object.entries(classes).map(([id,d])=>act(img('hero',id,'class-art',d.name,selectedAppearance)+'<span>'+d.name+'</span>','class','data-id="'+id+'"',false,'class-option '+(id===selectedClass?'selected':''))).join('')+'</div><div class="compact-stats">'+['Vigor','Agilidade','Investigação','Influência'].map((label,i)=>'<span>'+label+' <b>+'+c.stats[i]+'</b></span>').join('')+'</div><button class="primary" type="submit">Salvar personagem</button></div></form></main>';
+ const c=classes[selectedClass],a=archetypes[selectedClass];
+ return '<main class="setup-screen character-creation"><div class="setup-heading">'+act('←','roster','',false,'back')+'<div><h1>Criar personagem</h1><p>Nível 1 · '+a.role+'</p></div></div><form id="profile" class="character-editor"><div class="creation-visual" style="--class-color:'+a.color+'">'+locationArt('porto','creation-art')+sprite('hero',selectedClass,c.name,selectedAppearance,'dialogue','creation-sprite')+'<div class="creation-caption"><b>'+c.name+'</b><small>'+heightFor('hero',selectedClass).toFixed(2).replace('.',',')+' m · '+a.role+'</small><div class="creation-meters"><span>'+c.hp+' PV</span><span>'+c.energy+' '+c.resource+'</span></div></div></div><div class="creation-fields"><label>Nome<input name="name" maxlength="32" placeholder="'+(selectedClass==='barbaro'?'Brutus':'Nome do aventureiro')+'" value="'+esc(profileName)+'" required></label><div class="appearance-picker">'+act('Masculino','appearance','data-id="masculine"',false,selectedAppearance==='masculine'?'selected':'')+act('Feminino','appearance','data-id="feminine"',false,selectedAppearance==='feminine'?'selected':'')+'</div><div class="compact-classes">'+Object.entries(classes).map(([id,d])=>act('<span style="color:'+archetypes[id].color+'">'+d.icon+'</span> '+d.name,'class','data-id="'+id+'"',false,'compact-class '+(id===selectedClass?'selected':''))).join('')+'</div>'+abilityStats(a.attributes)+'<div class="creation-power">'+act('Habilidades e magias · '+a.abilities.length,'class-powers','',false,'secondary')+'</div><button class="primary" type="submit">Salvar personagem</button></div></form></main>';
 }
 function world(){
  const p=profile();return '<main class="world-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="world-card"><div class="world-portrait">'+img('hero',p.classId,'world-hero',p.name,p.appearance)+'<div><b>'+esc(p.name)+'</b><small>'+classes[p.classId].name+'</small></div></div><h1>Os Sinos de Âmbar</h1><p>'+esc(campaign.premise)+'</p><div class="world-actions">'+act('Jogar solo','start-solo','',busy,'primary')+act('Criar sala online','create-room','',busy)+act('Entrar em uma sala','join-menu','',busy)+act('← Personagens','roster','',false,'quiet')+'</div></section></main>';
@@ -38,48 +45,67 @@ function lobby(){
  const s=remote.game;return '<main class="setup-screen lobby"><div class="setup-heading">'+act('←','leave','',false,'back')+'<div><h1>Sala de espera</h1><p>'+s.party.length+'/4 aventureiros</p></div></div><section class="lobby-card"><label>Convite da sala<input readonly value="'+esc(inviteFor(room))+'"></label>'+act('Copiar convite','copy','',false,'primary')+'<div class="lobby-players">'+s.party.map(h=>'<div>'+img('hero',h.classId,'portrait',h.name,h.appearance)+'<b>'+esc(h.name)+'</b><small>'+classes[h.classId].name+'</small></div>').join('')+'</div>'+act(remote.host===room.player?'Iniciar aventura':'Aguardando anfitrião','start-room','',remote.host!==room.player||busy,'primary')+'</section></main>';
 }
 const category={narrador:'Narrador',dado:'Teste',fala:'Diálogo',missao:'Missão',combate:'Combate',sistema:'Sistema',acao:'Ação'};
-function storyPages(s){
- // Present only the latest playable narrative page, not a wall of logs.
- const pages=[];let text=[],kind='narrador',speaker='Narrador';
- for(const l of s.log){
-  if(l.kind==='dado'||l.kind==='sistema'||l.kind==='missao')continue;
-  if(text.length)pages.push({text:text.join(' '),kind,speaker});
-  kind=l.kind;speaker=category[kind]||'Narrador';let line=l.text;
-  if(kind==='fala'){const ix=line.indexOf(':');if(ix>0){speaker=line.slice(0,ix);line=line.slice(ix+1).trim();}}
-  text=[line];
- }
- if(text.length)pages.push({text:text.join(' '),kind,speaker});
- if(aiText)pages.push({text:aiText,kind:'fala',speaker:mode==='speech'?(campaign.npcs[selectedNPC]?.name||'Mestre'):'Mestre'});
- return pages.length?pages:[{text:campaign.locations[s.location].desc,kind:'narrador',speaker:'Narrador'}];
+function pageFor(line){
+ let speaker=category[line.kind]||'Narrador',text=line.text;
+ if(line.kind==='fala'){const ix=text.indexOf(':');if(ix>0){speaker=text.slice(0,ix);text=text.slice(ix+1).trim();}}
+ return {speaker,text,kind:line.kind};
 }
+function storyPages(s){
+ const source=room&&remote?.frame?remote.frame.lines:frameLines||s.log.slice(-1);
+ const maxChars=(window.innerWidth||900)<700?162:360;
+ const paginate=p=>{const words=p.text.split(/\s+/),out=[];let buf='';for(const w of words){if(buf.length&&buf.length+w.length+1>maxChars){out.push({...p,text:buf});buf=w;}else buf+=(buf?' ':'')+w;}if(buf)out.push({...p,text:buf});return out;};
+ const pages=source.filter(l=>l.kind!=='dado').map(pageFor).flatMap(paginate);
+ if(aiText)pages.push(...paginate({text:aiText,kind:'fala',speaker:mode==='speech'?(campaign.npcs[selectedNPC]?.name||'Mestre'):'Mestre'}));
+ if(!pages.length)pages.push({text:campaign.locations[s.location].desc,kind:'narrador',speaker:'Narrador'});
+ return pages;
+}
+const pageCurrent=s=>{const pages=storyPages(s);return pages[Math.min(storyIndex,pages.length-1)]};
+function pendingRead(s){return room&&!remote.frame?.seen?.includes(room.player);}
 function story(s){
- const pages=storyPages(s),i=Math.max(0,pages.length-1-storyOffset),p=pages[i],npc=Object.entries(campaign.npcs).find(([,n])=>n.name===p.speaker),art=npc?img('npc',npc[0],'speaker-portrait',npc[1].name):'<span class="speaker-seal">✦</span>';
- const r=s.lastRoll,roll=rollResult&&r?'<span class="roll-pill '+(r.success?'ok':'bad')+'">d20 '+r.die+' + '+r.bonus+' = '+r.total+' · '+(r.success?'Sucesso':'Falha')+'</span>':'';
- return '<section class="dialogue-card"><div class="dialogue-top">'+art+'<div class="dialogue-speaker"><b>'+esc(p.speaker)+'</b><small>'+ (p.kind==='fala'?'Diálogo':p.kind==='acao'?'Jogada':'Crônica da aventura')+'</small></div>'+roll+'<div class="page-nav">'+act('‹','prev-story','',i===0,'page-btn')+'<small>'+(i+1)+'/'+pages.length+'</small>'+act('›','next-story','',i===pages.length-1,'page-btn')+'</div></div><div class="dialogue-text">'+esc(p.text)+'</div></section>';
+ const pages=storyPages(s),i=Math.min(storyIndex,pages.length-1),p=pages[i],npc=Object.entries(campaign.npcs).find(([,n])=>n.name===p.speaker),r=room?remote.frame?.roll:frameRoll;
+ const next=i<pages.length-1,ack=pendingRead(s),roll=r&&i===pages.length-1?'<span class="roll-pill '+(r.success?'ok':'bad')+'">d20 '+r.die+' '+(r.bonus>=0?'+':'')+r.bonus+' = '+r.total+' · '+(r.success?'Sucesso':'Falha')+'</span>':'';
+ return '<section class="scene-dialogue '+(dialogueCollapsed&&!next&&!ack?'collapsed':'')+'"><div class="dialogue-line"><div class="dialogue-name">'+(npc?img('npc',npc[0],'mini-speaker',npc[1].name):'<span class="story-seal">✦</span>')+'<b>'+esc(p.speaker)+'</b>'+roll+'</div><div class="scene-pages">'+(i>0?act('‹','prev-story','',false,'page-btn'):'')+(pages.length>1?'<small>'+(i+1)+'/'+pages.length+'</small>':'')+(next?act('›','next-story','',false,'page-btn'):!ack?act(dialogueCollapsed?'▾':'−','toggle-dialogue','aria-label="'+(dialogueCollapsed?'Expandir diálogo':'Recolher diálogo')+'"',false,'page-btn'):'')+'</div></div><p class="scene-dialogue-text">'+esc(p.text)+'</p>'+(next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):'')+'</section>';
 }
 function partyStrip(s){
- return '<div class="party-strip">'+s.party.map(h=>act(img('hero',h.classId,'party-portrait',h.name,h.appearance)+'<span class="party-info"><b>'+esc(h.name)+'</b><small>Nv. '+h.level+'</small>'+meter(h.hp,h.maxHp,'hp')+meter(h.energy,h.maxEnergy,'mana')+'</span>','sheet','data-id="'+esc(h.id)+'"',false,'party-member '+(h.id===activeHero(s).id?'active':''))).join('')+(!room&&s.party.length<4&&!s.combat&&!s.ending?act('+','add-hero','',false,'add-party'):'')+'</div>';
+ return '<div class="party-strip compact-party">'+s.party.map(h=>act(img('hero',h.classId,'party-portrait',h.name,h.appearance)+'<span class="party-info"><b>'+esc(h.name)+'</b>'+meter(h.hp,h.maxHp,'hp')+meter(h.energy,h.maxEnergy,'mana')+'</span>','sheet','data-id="'+esc(h.id)+'"',false,'party-member '+(h.id===activeHero(s).id?'active':''))).join('')+(!room&&s.party.length<4&&!s.combat&&!s.ending?act('+','add-hero','',false,'add-party'):'')+'</div>';
 }
 function npcStrip(s){
- return '<div class="npc-strip">'+campaign.locations[s.location].npcs.map(id=>act(img('npc',id,'npc-art',campaign.npcs[id].name)+'<span>'+esc(campaign.npcs[id].name.split(' ')[0])+'</span>','target','data-id="'+id+'"',!mine()||!!s.combat||!!s.ending,'npc-chip '+(selectedNPC===id?'selected':''))).join('')+'</div>';
+ return '<div class="npc-strip compact-npcs">'+campaign.locations[s.location].npcs.map(id=>act(img('npc',id,'npc-art',campaign.npcs[id].name)+'<span>'+esc(campaign.npcs[id].name.split(' ')[0])+'</span>','target','data-id="'+id+'"',!mine()||storyIndex<storyPages(s).length-1||!!s.combat||!!s.ending,'npc-chip '+(selectedNPC===id?'selected':''))).join('')+'</div>';
 }
+function availableHunts(s){return Object.entries(campaign.hunts).filter(([id,h])=>h.loc===s.location&&!s.hunts?.[id]);}
 function hud(s){
- const q=questsHere(s),label=s.ending?'Campanha concluída':s.quests.q10?.status==='done'?'Desfecho':q.length?q[0].name:'Explorar uma nova rota';
- return '<div class="scene-hud"><div><span class="act-label">'+esc(campaign.acts[stage(s)-1])+' · Dia '+s.day+'</span><h1>'+esc(campaign.locations[s.location].name)+'</h1></div><span class="progress-label">'+countDone(s)+'/'+campaign.quests.length+' missões</span></div><div class="scene-tools">'+act('⌖ <span>Mapa</span>','open-map','',false,'tool')+act('▤ <span>Diário</span>','open-diary','',false,'tool')+act('♜ <span>Catálogo</span>','open-catalog','',false,'tool')+'</div><div class="objective">'+act('<span class="objective-icon">✧</span><span><small>'+(q.length?'MISSÃO ATUAL':'PRÓXIMO PASSO')+'</small><b>'+esc(label)+'</b></span><span class="chev">›</span>',s.ending?'open-diary':s.quests.q10?.status==='done'?'open-ending':q.length?'open-quests':'open-map','',false,'objective-button')+'</div>';
+ const q=questsHere(s),h=availableHunts(s),label=s.ending?'Campanha concluída':s.quests.q10?.status==='done'?'Desfecho':q.length?q[0].name:'Explorar uma nova rota';
+ return '<div class="scene-hud"><div><span class="act-label">'+esc(campaign.acts[stage(s)-1])+' · Dia '+s.day+'</span><h1>'+esc(campaign.locations[s.location].name)+'</h1></div><span class="progress-label">'+countDone(s)+'/'+campaign.quests.length+'</span></div><div class="scene-tools">'+act('⌖ <span>Mapa</span>','open-map','',false,'tool')+act('▤ <span>Diário</span>','open-diary','',false,'tool')+act('♜ <span>Catálogo</span>','open-catalog','',false,'tool')+'</div>'+(!s.combat?'<div class="objective">'+act('<span class="objective-icon">✧</span><span><small>'+(q.length?'MISSÃO ATUAL':'PRÓXIMO PASSO')+'</small><b>'+esc(label)+'</b></span><span class="chev">›</span>',s.ending?'open-diary':s.quests.q10?.status==='done'?'open-ending':q.length?'open-quests':'open-map','',false,'objective-button')+(h.length&&!s.ending?act('⚔ Explorar','open-hunts','',false,'tool hunt-tool'):'')+'</div>':'');
+}
+function stageCast(s){
+ const hero=activeHero(s),b=s.combat,loc=campaign.locations[s.location],p=pageCurrent(s),speakerId=Object.keys(campaign.npcs).find(id=>campaign.npcs[id].name===p.speaker);
+ const npc=loc.npcs.includes(speakerId)?speakerId:loc.npcs.includes(selectedNPC)?selectedNPC:loc.npcs[0];
+ const enemy=b?campaign.enemies[b.enemy.id]:null;
+ const other=b? sprite('enemy',b.enemy.id,enemy.name,null,'battle','opponent-sprite') : npc?sprite('npc',npc,campaign.npcs[npc].name,null,'dialogue','opponent-sprite'):'';
+ const maxHeight=Math.max(2.05,heightFor('hero',hero.classId),b?heightFor('enemy',b.enemy.id):heightFor('npc',npc));
+ return '<div class="stage-cast '+(b?'fighting':'')+'" style="--tallest:'+maxHeight+'"><div class="cast-side hero-side">'+sprite('hero',hero.classId,hero.name,hero.appearance,b?'battle':'dialogue','hero-sprite')+(b?'<div class="cast-label"><b>'+esc(hero.name)+'</b>'+meter(hero.hp,hero.maxHp,'hp')+'</div>':'')+'</div><div class="cast-side opponent-side">'+other+(b?'<div class="cast-label"><b>'+esc(enemy.name)+'</b><small>'+b.enemy.hp+'/'+b.enemy.maxHp+' PV</small>'+meter(b.enemy.hp,b.enemy.maxHp,'hp')+'</div>':'')+'</div></div>';
 }
 function composer(s){
- const h=activeHero(s),c=classes[h.classId],ready=mine()&&!busy&&!s.ending,loc=campaign.locations[s.location];
+ const h=activeHero(s),c=classes[h.classId],b=s.combat,loc=campaign.locations[s.location],last=storyIndex>=storyPages(s).length-1,ready=mine()&&!busy&&!s.ending&&last,waiting=room&&!everyoneSeen(remote);
  if(!loc.npcs.includes(selectedNPC))selectedNPC=loc.npcs[0]||'';
+ const message=room?(waiting?'Leitura '+seenCount(remote)+'/'+remote.members.length:!myTurn()?'Turno de '+h.name:'Seu turno'):(last?'Seu turno':'Leia a cena');
+ if(b){
+  const p=b.positions[h.id],distance=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y),canHit=distance<=c.range,a=archetypes[h.classId].abilities;
+  return '<div class="scene-controls battle-controls"><div class="control-status"><span>'+esc(message)+'</span><span>Distância '+distance+' · alcance '+c.range+'</span></div><div class="battle-commands">'+act('Posição','open-arena','',!ready||b.moved,'secondary')+act(a[0].name,'attack','',!ready||!canHit,'primary')+act('Poderes','open-powers','',!ready,'secondary')+act('Defender','guard','',!ready,'secondary')+'</div></div>';
+ }
+ if(!composerOpen)return '<div class="scene-controls"><div class="control-status"><span>'+esc(message)+'</span><span>'+esc(h.name)+' · '+h.hp+' PV</span></div><div class="action-bar">'+act('✦ Ação','mode','data-mode="action"',!ready,'primary')+act('▱ Fala','mode','data-mode="speech"',!ready||!loc.npcs.length,'secondary')+'</div></div>';
  const targets=loc.npcs.map(id=>'<option value="'+id+'" '+(id===selectedNPC?'selected':'')+'>'+campaign.npcs[id].name+'</option>').join('');
- if(s.combat)return '<footer class="composer combat-composer"><div class="compose-head"><div class="active-id">'+img('hero',h.classId,'portrait',h.name,h.appearance)+'<b>'+esc(h.name)+'</b><small>'+h.hp+' PV · '+h.energy+' '+c.resource+'</small></div><span class="turn-status">Turno '+s.combat.round+'</span></div><div class="fight-buttons">'+act('Atacar','attack','',!ready,'primary')+act(esc(c.power),'power','',!ready||h.energy<2)+act('Defender','guard','',!ready)+act('Poção','potion','',!ready||!h.inventory.includes('Poção de viagem'))+'</div><small class="combat-hint">Toque em uma casa destacada para mover. Depois, ataque ou defenda.</small></footer>';
- return '<footer class="composer"><div class="compose-head"><div class="active-id">'+img('hero',h.classId,'portrait',h.name,h.appearance)+act('<b>'+esc(h.name)+'</b><small>'+h.hp+'/'+h.maxHp+' PV · '+h.energy+'/'+h.maxEnergy+' '+c.resource+'</small>','sheet','data-id="'+esc(h.id)+'"',false,'active-sheet')+'</div><div class="mode-switch">'+act('Ação','mode','data-mode="action"',false,mode==='action'?'selected':'')+act('Fala','mode','data-mode="speech"',!loc.npcs.length,mode==='speech'?'selected':'')+'</div></div><form id="composer"><div class="composer-options">'+(mode==='speech'?'<label class="inline-label">Para <select name="target" '+(!ready?'disabled':'')+'>'+targets+'</select></label>':'<label class="inline-label">Perícia <select name="skill"><option value="auto">Automática</option>'+Object.entries(skills).map(([id,n])=>'<option value="'+id+'" '+(selectedSkill===id?'selected':'')+'>'+n+' +'+h.modifiers[id]+'</option>').join('')+'</select></label>')+'<span class="turn-status">'+(!mine()?'Aguardando '+esc(h.name):busy?'Mestre interpretando…':'Seu turno')+'</span></div><div class="compose-row"><textarea name="intent" rows="1" maxlength="500" placeholder="'+(mode==='speech'?'O que você diz?':'O que seu personagem faz?')+'" '+(!ready?'disabled':'')+' required>'+esc(draft)+'</textarea><button class="send primary" type="submit" aria-label="Enviar ação ou fala" '+(!ready?'disabled':'')+'>↑</button></div></form></footer>';
+ return '<div class="scene-controls writing"><form id="composer"><div class="composer-options"><div class="mode-switch">'+act('Ação','mode','data-mode="action"',false,mode==='action'?'selected':'')+act('Fala','mode','data-mode="speech"',!loc.npcs.length,mode==='speech'?'selected':'')+'</div>'+(mode==='speech'?'<label class="inline-label">Para <select name="target" '+(!ready?'disabled':'')+'>'+targets+'</select></label>':'<label class="inline-label"><select name="skill"><option value="auto">Perícia automática</option>'+Object.entries(skills).map(([id,n])=>'<option value="'+id+'" '+(selectedSkill===id?'selected':'')+'>'+n+' '+(h.modifiers[id]>=0?'+':'')+h.modifiers[id]+'</option>').join('')+'</select></label>')+act('×','hide-composer','aria-label="Fechar entrada"',false,'close-mini')+'</div><div class="compose-row"><textarea name="intent" rows="1" maxlength="500" placeholder="'+(mode==='speech'?'O que você diz?':'O que seu personagem faz?')+'" '+(!ready?'disabled':'')+' required>'+esc(draft)+'</textarea><button class="send primary" type="submit" aria-label="Enviar ação ou fala" '+(!ready?'disabled':'')+'>↑</button></div></form></div>';
 }
 function arena(s){
  const b=s.combat,h=activeHero(s),e=campaign.enemies[b.enemy.id],p=b.positions[h.id];
- return '<div class="battle-wrap"><div class="enemy-banner">'+img('enemy',b.enemy.id,'enemy-portrait',e.name)+'<div><b>'+esc(e.name)+'</b><small>'+b.enemy.hp+'/'+b.enemy.maxHp+' PV · Defesa '+e.def+'</small>'+meter(b.enemy.hp,b.enemy.maxHp,'hp')+'</div></div><div class="arena">'+Array.from({length:24},(_,i)=>{const x=i%6,y=Math.floor(i/6),victim=s.party.find(o=>o.hp>0&&b.positions[o.id]?.x===x&&b.positions[o.id]?.y===y),enemy=b.enemy.x===x&&b.enemy.y===y,dd=Math.abs(x-p.x)+Math.abs(y-p.y),can=mine()&&!b.moved&&dd>0&&dd<=2&&!victim&&!enemy;return act(enemy?img('enemy',b.enemy.id,'cell-art',e.name):victim?img('hero',victim.classId,'cell-art',victim.name,victim.appearance):'<span>·</span>','move','data-x="'+x+'" data-y="'+y+'" aria-label="'+(enemy?esc(e.name):victim?esc(victim.name):'Casa '+x+','+y)+'"',!can,'cell '+(enemy?'foe':victim?'ally':can?'reachable':''))}).join('')+'</div></div>';
+ return '<p>Selecione uma casa acessível para se aproximar ou recuar. Você pode mover até 2 casas antes do ataque.</p><div class="arena modal-arena">'+Array.from({length:24},(_,i)=>{const x=i%6,y=Math.floor(i/6),victim=s.party.find(o=>o.hp>0&&b.positions[o.id]?.x===x&&b.positions[o.id]?.y===y),enemy=b.enemy.x===x&&b.enemy.y===y,dd=Math.abs(x-p.x)+Math.abs(y-p.y),can=mine()&&!b.moved&&dd>0&&dd<=2&&!victim&&!enemy;return act(enemy?img('enemy',b.enemy.id,'cell-art',e.name):victim?img('hero',victim.classId,'cell-art',victim.name,victim.appearance):'<span>·</span>','move','data-x="'+x+'" data-y="'+y+'" aria-label="'+(enemy?esc(e.name):victim?esc(victim.name):'Casa '+x+','+y)+'"',!can,'cell '+(enemy?'foe':victim?'ally':can?'reachable':''))}).join('')+'</div>';
+}
+function battlePowers(s){const h=activeHero(s),c=classes[h.classId],b=s.combat,p=b.positions[h.id],range=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y)<=c.range;
+ return archetypes[h.classId].abilities.slice(1).map(a=>act('<b>'+esc(a.name)+'</b><small>'+a.type+' · '+a.desc+'</small>','use-power','data-id="'+a.id+'"',!mine()||!abilityAvailable(h,a.id,b)||(!range&&h.classId!=='novico'),'choice')).join('')+act('Poção de viagem','potion','',!mine()||!h.inventory.includes('Poção de viagem'),'choice')
 }
 function game(){
- const s=current();return '<main class="game-screen"><div class="scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+hud(s)+partyStrip(s)+(s.combat?arena(s):npcStrip(s))+'</div>'+story(s)+composer(s)+'</main>';
+ const s=current();if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(composerOpen?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+stageCast(s)+hud(s)+partyStrip(s)+(s.combat?'':npcStrip(s))+'<div class="scene-bottom">'+story(s)+composer(s)+'</div></div></main>';
 }
 function mapView(s){
  const l=campaign.locations[s.location];return '<div class="map-art"><img src="'+mapArt+'" alt="Mapa ilustrado de Véspera">'+Object.entries(campaign.locations).map(([id,v])=>{const known=accessible(s,id),can=l.routes.includes(id)&&known&&mine()&&!s.combat&&!s.ending;return act(known?v.icon:'?','travel','data-id="'+id+'" style="left:'+v.x+'%;top:'+v.y+'%" title="'+esc(known?v.name:'Local não descoberto')+'"',!can,'map-pin '+(id===s.location?'here':known?'known':'unknown'))}).join('')+'</div><div class="map-legend"><b>'+esc(l.name)+'</b><span>Escolha uma rota</span></div><div class="route-list">'+l.routes.filter(id=>accessible(s,id)).map(id=>act(esc(campaign.locations[id].name),'travel','data-id="'+id+'"',!mine()||!!s.combat||!!s.ending,'route')).join('')+(!l.routes.some(id=>accessible(s,id))?'<p>Complete a missão local para desbloquear caminhos.</p>':'')+'</div>';
@@ -87,22 +113,26 @@ function mapView(s){
 function diary(s){return '<div class="diary-summary"><b>'+countDone(s)+'/10 missões</b><span>'+s.clues.length+' pistas</span><span>Dia '+s.day+'</span></div>'+campaign.acts.map((a,i)=>'<h3>'+esc(a)+'</h3>'+campaign.quests.filter(q=>q.act===i+1).map(q=>{const st=status(s,q);return '<div class="diary-row"><span class="status-icon '+st+'">'+({done:'✓',available:'!',combat:'⚔',locked:'·'}[st])+'</span><div><b>'+esc(st==='locked'?'Missão não descoberta':q.name)+'</b><small>'+esc(st==='locked'?'Complete as missões anteriores':campaign.locations[q.loc].name+' · '+({done:'Concluída',available:'Disponível',combat:'Em combate'}[st]))+'</small></div></div>'}).join('')).join('')+'<h3>Pistas</h3><div class="clues">'+(s.clues.length?s.clues.map(x=>'<span>◇ '+esc(x)+'</span>').join(''):'Nenhuma pista registrada.')+'</div><h3>Histórico</h3>'+s.log.slice().reverse().map(l=>'<div class="history-row"><small>Dia '+l.day+' · '+(category[l.kind]||'Registro')+'</small><p>'+esc(l.text)+'</p></div>').join('')}
 function questMenu(s){const q=questsHere(s);return q.length?q.map(q=>'<article class="mission"><div class="mission-head">'+img('npc',q.npc,'portrait',campaign.npcs[q.npc].name)+'<div><small>'+esc(campaign.npcs[q.npc].name)+'</small><h3>'+esc(q.name)+'</h3></div></div><p>'+esc(q.brief)+'</p>'+q.choices.map((c,i)=>act('<b>'+esc(c.label)+'</b><small>'+esc(skills[c.skill])+' · '+(c.dc>20?'Combate':'ND '+c.dc)+'</small>','prepare-quest','data-id="'+q.id+'" data-choice="'+i+'"',!mine()||busy,'choice')).join('')+'<small>+'+q.xp+' XP · '+q.gold+' moedas</small></article>').join(''):'<p>Não há missões neste local.</p>'}
 function sheet(s,id){
- const h=s.party.find(p=>p.id===id)||activeHero(s),c=classes[h.classId];return '<div class="sheet-top">'+img('hero',h.classId,'sheet-art',h.name,h.appearance)+'<div><h3>'+esc(h.name)+'</h3><p>'+c.name+' · Nv. '+h.level+'</p><div class="stats-line"><span>Vida</span><b>'+h.hp+'/'+h.maxHp+'</b></div>'+meter(h.hp,h.maxHp,'hp')+'<div class="stats-line"><span>'+c.resource+'</span><b>'+h.energy+'/'+h.maxEnergy+'</b></div>'+meter(h.energy,h.maxEnergy,'mana')+'<small>'+h.xp+' XP · ◈ '+h.gold+'</small></div></div><h3>Perícias</h3><div class="sheet-stats">'+Object.entries(h.modifiers).map(([id,v])=>'<span>'+skills[id]+' <b>+'+v+'</b></span>').join('')+'</div><h3>Equipamento e habilidade</h3><p>'+esc(h.inventory.join(' · '))+'</p><p>'+esc(c.power)+' · custo 2 '+c.resource+'</p><div class="sheet-actions">'+act('Descansar','rest','',!mine()||!!s.combat||!!s.ending)+act('Usar poção','potion','',!mine()||!!s.ending||!activeHero(s).inventory.includes('Poção de viagem'))+'</div>';
+ const h=s.party.find(p=>p.id===id)||activeHero(s),c=classes[h.classId];return '<div class="sheet-top">'+img('hero',h.classId,'sheet-art',h.name,h.appearance)+'<div><h3>'+esc(h.name)+'</h3><p>'+c.name+' · Nv. '+h.level+'</p><div class="stats-line"><span>Vida</span><b>'+h.hp+'/'+h.maxHp+'</b></div>'+meter(h.hp,h.maxHp,'hp')+'<div class="stats-line"><span>'+c.resource+'</span><b>'+h.energy+'/'+h.maxEnergy+'</b></div>'+meter(h.energy,h.maxEnergy,'mana')+'<small>'+h.xp+' XP · ◈ '+h.gold+'</small></div></div><h3>Atributos</h3>'+abilityStats(attributesFor(h))+'<h3>Habilidades e magias · '+archetypes[h.classId].role+'</h3>'+powersList(h.classId)+'<h3>Perícias</h3><div class="sheet-stats">'+Object.entries(h.modifiers).map(([id,v])=>'<span>'+skills[id]+' <b>+'+v+'</b></span>').join('')+'</div><h3>Equipamento</h3><p>'+esc(h.inventory.join(' · '))+'</p><div class="sheet-actions">'+act('Descansar','rest','',!mine()||!!s.combat||!!s.ending)+act('Usar poção','potion','',!mine()||!!s.ending||!activeHero(s).inventory.includes('Poção de viagem'))+'</div>';
 }
 function catalog(s){
- return '<h3>NPCs conhecidos</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',n.name)+'<b>'+esc(n.name)+'</b><small>'+esc(n.role)+'</small><p>'+esc(n.motivation)+'</p></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).map(([id,e])=>'<article>'+img('enemy',id,'catalog-art',e.name)+'<b>'+esc(e.name)+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(e.desc)+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!mine()||!!s.combat||!!s.ending)+'</article>').join('');
+ return '<h3>NPCs conhecidos</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',n.name)+'<b>'+esc(n.name)+'</b><small>'+esc(n.role)+'</small><p>'+esc(n.motivation)+'</p></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).map(([id,e])=>'<article>'+sprite('enemy',id,e.name,null,'battle','catalog-standee')+'<b>'+esc(e.name)+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(e.desc)+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!mine()||!!s.combat||!!s.ending)+'</article>').join('');
 }
 function ending(s){const total=Object.values(s.rep).reduce((a,b)=>a+b,0);return s.ending?'<h3>'+campaign.endings.find(e=>e.id===s.ending).name+'</h3><p>'+campaign.endings.find(e=>e.id===s.ending).desc+'</p>':campaign.endings.map(e=>act('<b>'+e.name+'</b><small>'+e.desc+'</small>','end','data-id="'+e.id+'"',!mine()||total<e.need,'choice')).join('')}
 function settings(){return '<form id="keyform"><label>Chave Groq (opcional)<input name="key" type="password" placeholder="gsk_..." value="'+esc(read(KEY)||'')+'"></label><p class="hint">Somente para narração solo. A chave fica neste navegador.</p><button class="primary" type="submit">Salvar</button></form><div class="setting-items">'+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
 function rollView(){
  if(!pending)return '<p>Nenhum teste pendente.</p>';
  const s=current(),h=activeHero(s),p=pending;
- return '<div class="roll-box"><small>'+esc(h.name)+'</small><h3>'+esc(p.label)+'</h3><div class="die '+(rolling?'rolling':'')+'"><span>20</span></div><div class="roll-details"><span>'+esc(skills[p.skill])+' <b>+'+(h.modifiers[p.skill]+Math.floor((h.level-1)/2))+'</b></span><span>ND <b>'+p.dc+'</b></span></div>'+act(rolling?'Rolando…':'Rolar d20','confirm-roll','',rolling||busy||!mine(),'primary roll-button')+'</div>';
+ return '<div class="roll-box"><small>'+esc(h.name)+'</small><h3>'+esc(p.label)+'</h3><div class="die3d '+(rolling?'rolling':'')+'"><span class="die-face one"></span><span class="die-face two"></span><span class="die-face three"></span><span class="die-face four"></span><span class="die-center">'+(rolling?'…':'d20')+'</span></div><div class="roll-details"><span>'+esc(skills[p.skill])+' <b>+'+(h.modifiers[p.skill]+Math.floor((h.level-1)/2))+'</b></span><span>ND <b>'+p.dc+'</b></span></div>'+act(rolling?'Rolando…':'Rolar d20','confirm-roll','',rolling||busy||!mine(),'primary roll-button')+'</div>';
 }
 function modal(){
  if(!overlay)return '';
  const s=current(),kind=overlay.kind;let title='',body='',wide=false;
  if(kind==='map'){title='Mapa de Véspera';body=mapView(s);wide=true}
+ else if(kind==='class-powers'){title=classes[selectedClass].name+' · habilidades';body=powersList(selectedClass)}
+ else if(kind==='arena'){title='Posição tática';body=arena(s)}
+ else if(kind==='powers'){title='Poderes disponíveis';body=battlePowers(s)}
+ else if(kind==='hunts'){title='Encontros de exploração';body=availableHunts(s).map(([id,v])=>'<article class="mission">'+sprite('enemy',v.enemy,campaign.enemies[v.enemy].name,null,'battle','hunt-sprite')+'<h3>'+esc(campaign.enemies[v.enemy].name)+'</h3><p>'+esc(v.intro)+'</p>'+act('Investigar encontro','hunt','data-id="'+id+'"',!mine()||!!s.combat,'primary')+'</article>').join('')}
  else if(kind==='diary'){title='Diário da campanha';body=diary(s)}
  else if(kind==='catalog'){title='Catálogo de Véspera';body=catalog(s);wide=true}
  else if(kind==='quests'){title='Missões disponíveis';body=questMenu(s)}
@@ -124,7 +154,7 @@ function notify(text){notice=text;render()}
 function open(kind,id){overlay={kind,id};render()}
 function clearOverlay(){overlay=null;pending=null;render()}
 function toHome(){room=null;remote=null;screen='home';overlay=null;pending=null;busy=false;render()}
-function initGame(){screen='game';draft='';mode='action';selectedNPC='';selectedSkill='auto';rollResult=null;storyOffset=0;overlay=null;aiText='';render()}
+function initGame(){screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedSkill='auto';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:state?.lastRoll||null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
 function chosenSkill(text){
  if(selectedSkill!=='auto')return selectedSkill;
  const t=text.toLowerCase();
@@ -137,10 +167,10 @@ function chosenSkill(text){
  return 'investigar';
 }
 async function dispatch(action,{close=true,renderAfter=true}={}){
- if(busy)return false;busy=true;try{
-  if(room){remote=await roomAction(room,action);}
-  else{state=reduce(state,action);if(!save(LOCAL,state))notice='O navegador não conseguiu salvar; exporte o progresso.';}
-  storyOffset=0;aiText='';rollResult=['quest','free','attack'].includes(action.type);
+ if(busy)return false;if(action.type!=='start'&&(!mine()||storyIndex<storyPages(current()).length-1)){notify('Leia a cena e aguarde todos os jogadores.');return false;}busy=true;try{
+  if(room){remote=await roomAction(room,{...action,revision:action.revision??remote.game.revision});}
+  else{const revision=state.revision;state=reduce(state,action);frameLines=state.log.filter(l=>l.revision===revision+1);frameRoll=['quest','free','attack'].includes(action.type)?state.lastRoll:null;if(!save(LOCAL,state))notice='O navegador não conseguiu salvar; exporte o progresso.';}
+  storyOffset=0;storyIndex=0;dialogueCollapsed=false;aiText='';composerOpen=false;rollResult=['quest','free','attack'].includes(action.type);
   if(close){overlay=null;pending=null;}
   return true;
  }catch(e){notice=e.message;return false;}finally{busy=false;if(renderAfter)render();}
@@ -148,7 +178,7 @@ async function dispatch(action,{close=true,renderAfter=true}={}){
 async function narrative(intent,opts){
  const key=read(KEY);if(room||!key)return;
  const snapshot=state,revision=snapshot?.revision;if(!snapshot)return;
- try{const result=await narrate(key,snapshot,intent,opts.mode==='speech'?null:snapshot.lastRoll,opts);if(!room&&state?.revision===revision&&screen==='game'){aiText=result;storyOffset=0;render();}}
+ try{const result=await narrate(key,snapshot,intent,opts.mode==='speech'?null:snapshot.lastRoll,opts);if(!room&&state?.revision===revision&&screen==='game'){aiText=result;render();}}
  catch(e){notice=e.message+' A jogada foi registrada.';render();}
 }
 async function beginRoom(join=false,invite=''){
@@ -170,6 +200,7 @@ root.addEventListener('change',async e=>{
 root.addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,id=b.dataset.id;
  if(a==='home'){toHome();return}
+ if(a==='new-profile'){const slot=profiles.findIndex(p=>!p);if(slot<0){screen='roster';render();notify('Quatro personagens salvos. Escolha um para editar.');return;}editingSlot=slot;profileName='';selectedClass='guerreiro';selectedAppearance='masculine';screen='edit';render();return}
  if(a==='roster'){screen='roster';overlay=null;render();return}
  if(a==='select-slot'){selectedSlot=Number(b.dataset.slot);render();return}
  if(a==='edit-slot'){editingSlot=Number(b.dataset.slot);const p=profiles[editingSlot];profileName=p?.name||'';selectedClass=p?.classId||'guerreiro';selectedAppearance=p?.appearance||'masculine';screen='edit';render();return}
@@ -180,27 +211,31 @@ root.addEventListener('click',async e=>{
  if(a==='resume-solo'){if(state){room=null;remote=null;initGame()}return}
  if(a==='create-room'){await beginRoom();return}
  if(a==='join-menu'){open('join');return}
- if(a==='resume-room'){busy=true;try{let r=read(ROOM),result=await openRoom(r);if(!result.data.members.includes(r.player))throw Error('Participante não reconhecido.');room=r;remote=result.data;screen=remote.started?'game':'lobby';storyOffset=0;overlay=null;}catch(err){notice=err.message;}finally{busy=false;render()}return}
+ if(a==='resume-room'){busy=true;try{let r=read(ROOM),result=await openRoom(r);if(!result.data.members.includes(r.player))throw Error('Participante não reconhecido.');room=r;remote=result.data;screen=remote.started?'game':'lobby';storyOffset=0;storyIndex=0;composerOpen=false;overlay=null;}catch(err){notice=err.message;}finally{busy=false;render()}return}
  if(a==='start-room'){if(await dispatch({type:'start'}))initGame();return}
  if(a==='leave'){toHome();return}
  if(a==='copy'){try{await navigator.clipboard.writeText(inviteFor(room));notify('Convite copiado.')}catch{notify('Copie o convite manualmente.')}return}
  if(a==='settings'){open('settings');return}
  if(a==='close'){clearOverlay();return}
  if(a==='dismiss'){notice='';render();return}
- if(a==='open-map'||a==='open-diary'||a==='open-catalog'||a==='open-quests'||a==='open-ending'){open(a.slice(5));return}
+ if(a==='open-map'||a==='open-diary'||a==='open-catalog'||a==='open-quests'||a==='open-ending'||a==='open-hunts'||a==='open-arena'||a==='open-powers'){open(a.slice(5));return}
  if(a==='sheet'){open('sheet',id);return}
  if(a==='add-hero'){open('add');return}
- if(a==='prev-story'){storyOffset++;render();return}
- if(a==='next-story'){storyOffset=Math.max(0,storyOffset-1);render();return}
- if(a==='mode'){mode=b.dataset.mode;render();return}
- if(a==='target'){selectedNPC=id;mode='speech';render();return}
+ if(a==='toggle-dialogue'){dialogueCollapsed=!dialogueCollapsed;render();return}
+ if(a==='prev-story'){dialogueCollapsed=false;storyIndex=Math.max(0,storyIndex-1);render();return}
+ if(a==='next-story'){dialogueCollapsed=false;storyIndex=Math.min(storyPages(current()).length-1,storyIndex+1);render();return}
+ if(a==='ack'){if(room&&storyIndex>=storyPages(current()).length-1){busy=true;try{remote=await roomAction(room,{type:'ack',revision:remote.frame.revision});}catch(err){notice=err.message;}finally{busy=false;render()}}return}
+ if(a==='class-powers'){open('class-powers');return}
+ if(a==='hide-composer'){composerOpen=false;render();return}
+ if(a==='mode'){mode=b.dataset.mode;composerOpen=true;render();return}
+ if(a==='target'){selectedNPC=id;mode='speech';composerOpen=true;render();return}
  if(a==='prepare-quest'){const q=questsById[id],choice=Number(b.dataset.choice),c=q.choices[choice];if(c.dc>20){await dispatch({type:'quest',id,choice});return;}pending={action:{type:'quest',id,choice},label:c.label,skill:c.skill,dc:c.dc};open('roll');return}
  if(a==='confirm-roll'&&pending&&!rolling&&!busy){
   rolling=true;render();const p=pending;await new Promise(r=>setTimeout(r,450));rolling=false;const ok=await dispatch(p.action);
   if(ok&&p.action.type==='free'){const intent=p.action.text;draft='';render();await narrative(intent,{mode:'action'});}return;
  }
  if(a==='export'){const s=current();if(!s)return;const blob=new Blob([JSON.stringify(s,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='MasterRolePlay-save.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
- const commands={travel:{type:'travel',to:id},rest:{type:'rest'},potion:{type:'potion'},faction:{type:'joinFaction',id},move:{type:'move',x:Number(b.dataset.x),y:Number(b.dataset.y)},attack:{type:'attack'},power:{type:'attack',power:true},guard:{type:'guard'},end:{type:'ending',id}};
+ const commands={hunt:{type:'hunt',id},'use-power':{type:'attack',ability:id},travel:{type:'travel',to:id},rest:{type:'rest'},potion:{type:'potion'},faction:{type:'joinFaction',id},move:{type:'move',x:Number(b.dataset.x),y:Number(b.dataset.y)},attack:{type:'attack'},power:{type:'attack',power:true},guard:{type:'guard'},end:{type:'ending',id}};
  if(commands[a]){await dispatch(commands[a]);return}
 });
 root.addEventListener('submit',async e=>{
@@ -212,9 +247,14 @@ root.addEventListener('submit',async e=>{
  if(f.id==='composer'){
   const text=String(d.get('intent')).trim();if(!text||!mine())return;draft=text;
   if(mode==='speech'){const target=String(d.get('target'));const ok=await dispatch({type:'speak',text,npc:target});if(ok){draft='';render();await narrative(text,{mode:'speech',target});}}
-  else{selectedSkill=String(d.get('skill'));const skill=chosenSkill(text);pending={action:{type:'free',text,skill},label:text,skill,dc:12};open('roll');}
+  else{selectedSkill=String(d.get('skill'));const skill=chosenSkill(text);pending={action:{type:'free',text,skill},label:text,skill,dc:12};composerOpen=false;open('roll');}
  }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay&&!rolling)clearOverlay()});
-setInterval(async()=>{if(!room||busy||rolling||polling||overlay||document.activeElement?.matches('input,textarea,select'))return;polling=true;const target=room;try{const result=await openRoom(target);if(room!==target||busy)return;const changed=result.data.game.revision!==remote.game.revision||result.data.started!==remote.started;if(changed){const start=!remote.started&&result.data.started;remote=result.data;storyOffset=0;aiText='';if(start)initGame();else render();}}catch(e){notice='Conexão interrompida. Tentando reconectar…';}finally{polling=false;}},3000);
+setInterval(async()=>{if(!room||busy||rolling||polling||overlay||document.activeElement?.matches('input,textarea,select'))return;polling=true;const target=room;try{const result=await openRoom(target);if(room!==target||busy)return;const moved=result.data.game.revision!==remote.game.revision,started=!remote.started&&result.data.started,receipts=JSON.stringify(result.data.frame?.seen)!==JSON.stringify(remote.frame?.seen),members=result.data.members.length!==remote.members.length;if(moved||started||receipts||members){remote=result.data;if(moved){storyIndex=0;dialogueCollapsed=false;composerOpen=false;aiText='';overlay=null;}if(started)initGame();else render();}}catch(e){notice='Conexão interrompida. Tentando reconectar…';}finally{polling=false;}},1800);
+// visualViewport follows the mobile keyboard; safe-area CSS preserves navigation gestures.
+// No DOM repaint on keyboard resize, which would steal focus or close the keyboard.
+let fullHeight=window.visualViewport?.height||window.innerHeight;
+const viewport=()=>{const v=window.visualViewport,height=v?.height||window.innerHeight,focused=document.activeElement?.matches('input,textarea');if(!focused)fullHeight=height;document.documentElement.style.setProperty('--app-height',height+'px');document.documentElement.style.setProperty('--app-top',(v?.offsetTop||0)+'px');document.documentElement.classList.toggle('keyboard-open',!!focused&&(fullHeight-height>100||window.innerHeight-height>100))};
+window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);window.addEventListener('orientationchange',()=>{fullHeight=window.innerHeight;viewport()});document.addEventListener('focusout',()=>requestAnimationFrame(viewport));viewport();
 render();

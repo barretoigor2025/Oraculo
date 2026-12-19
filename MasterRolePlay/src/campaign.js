@@ -24,7 +24,23 @@ export const campaign = {
    lodo:{name:'Sentinela de lodo',hp:19,def:12,atk:3,dmg:4,range:1,desc:'Massa de argila animada pela pressão de runas hidráulicas.'},
    espectro:{name:'Eco da comporta',hp:22,def:13,atk:4,dmg:5,range:3,desc:'Ressonância mágica que repete comandos esquecidos.'},
    guardiao:{name:'Autômato de cobre',hp:29,def:14,atk:4,dmg:6,range:2,desc:'Máquina defensiva que obedece ao selo da cisterna.'},
-   corven:{name:'Corven e seu exotraje',hp:36,def:15,atk:5,dmg:7,range:3,desc:'O administrador usa uma armadura hidráulica para controlar o conselho.'}
+   corven:{name:'Corven e seu exotraje',hp:36,def:15,atk:5,dmg:7,range:3,desc:'O administrador usa magia hidráulica para controlar o conselho.'},
+   sapo:{name:'Sapo couraçado',hp:16,def:11,atk:2,dmg:3,range:1,desc:'Anfíbio de carapaça endurecida que guarda os canais.'},
+   lobo:{name:'Lobo dos Juncos',hp:17,def:12,atk:3,dmg:4,range:1,desc:'Predador das trilhas úmidas, veloz e territorial.'},
+   escorpiao:{name:'Escorpião de sal',hp:23,def:13,atk:3,dmg:5,range:1,desc:'Artrópode cujo casco cristalino reflete o sol.'},
+   harpia:{name:'Harpia da tempestade',hp:25,def:13,atk:4,dmg:5,range:3,desc:'Criatura alada que protege as correntes de vento.'},
+   serpente:{name:'Serpente de canais',hp:22,def:13,atk:4,dmg:5,range:2,desc:'Serpente esmeralda atraída pelas válvulas encantadas.'},
+   medusa:{name:'Espírito do sino',hp:27,def:14,atk:4,dmg:5,range:3,desc:'Medusa espectral, vibrante de magia âmbar.'},
+   caranguejo:{name:'Caranguejo de bronze',hp:24,def:14,atk:3,dmg:5,range:1,desc:'Crustáceo das docas com pinças endurecidas por minerais.'}
+ },
+ hunts:{
+  docas:{loc:'porto',enemy:'caranguejo',intro:'Um caranguejo de bronze bloqueia o cais. Os pescadores pedem ajuda.'},
+  canais:{loc:'mercado',enemy:'sapo',intro:'Um sapo couraçado saltou para as pontes e ameaça a passagem.'},
+  bosque:{loc:'jardim',enemy:'lobo',intro:'Um lobo dos juncos surge entre as estufas.'},
+  agua:{loc:'dique',enemy:'serpente',intro:'Uma serpente sente o movimento das válvulas e ergue a cabeça.'},
+  cristais:{loc:'salinas',enemy:'escorpiao',intro:'Entre os cristais, um escorpião de sal defende seu território.'},
+  torre:{loc:'observatorio',enemy:'harpia',intro:'Uma harpia da tempestade invade a plataforma da torre.'},
+  fundo:{loc:'arquivo',enemy:'medusa',intro:'Um espírito em forma de sino se desprende da cúpula.'}
  },
  locations:{
   porto:{name:'Porto de Brumal',area:'Costa Oeste',x:16,y:62,icon:'⚓',desc:'Cais de pedra, velas imóveis e poços rasos.',npcs:['maira','olmo'],routes:['mercado','jardim']},

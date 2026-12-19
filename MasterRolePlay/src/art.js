@@ -3,6 +3,7 @@ const heroSheet=new URL('../assets/heroes.webp',import.meta.url).href;
 const heroineSheet=new URL('../assets/heroines.webp',import.meta.url).href;
 const npcSheet=new URL('../assets/npcs.webp',import.meta.url).href;
 const enemySheet=new URL('../assets/monsters.webp',import.meta.url).href;
+const extraEnemySheet=new URL('../assets/monster-preview.webp',import.meta.url).href;
 export const mapArt=new URL('../assets/map.webp',import.meta.url).href;
 const scenes={
  porto:new URL('../assets/scene-porto.webp',import.meta.url).href,
@@ -18,12 +19,13 @@ const scenes={
 };
 const heroIds=['guerreiro','mago','ladrao','arqueiro','novico','barbaro'];
 const npcIds=['maira','teodoro','isela','aru','lina','corven','nara','olmo'];
-const enemyIds=['saqueador','lodo','espectro','guardiao','corven'];
+const enemyIds=['saqueador','lodo','espectro','guardiao','corven','sapo'];
+const extraEnemyIds=['lobo','escorpiao','harpia','serpente','medusa','caranguejo'];
 function tile(url,cols,rows,index){const x=index%cols,y=Math.floor(index/cols);return {url,cols,rows,x,y};}
 export function artFor(kind,id,appearance='masculine'){
  if(kind==='hero')return tile(appearance==='feminine'?heroineSheet:heroSheet,3,2,Math.max(0,heroIds.indexOf(id)));
  if(kind==='npc')return tile(npcSheet,4,2,Math.max(0,npcIds.indexOf(id)));
- if(kind==='enemy')return tile(enemySheet,3,2,Math.max(0,enemyIds.indexOf(id)));
+ if(kind==='enemy')return extraEnemyIds.includes(id)?tile(extraEnemySheet,3,2,extraEnemyIds.indexOf(id)):tile(enemySheet,3,2,Math.max(0,enemyIds.indexOf(id)));
  return tile(scenes[id]||scenes.porto,1,1,0);
 }
 export function tileStyle(kind,id,appearance){

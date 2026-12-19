@@ -7,7 +7,9 @@ Projeto independente dentro do Oráculo. Um motor narrativo em português brasil
 - Abra `index.html` através de HTTP(S) (por exemplo, `python3 -m http.server 8080` a partir de MasterRolePlay).
 - Crie um personagem, escolha uma classe, explore o mapa pelas rotas disponíveis e resolva as missões. É possível adicionar até três aliados no modo solo.
 - Para cooperação experimental, crie uma sala nova, envie o convite inteiro aos convidados e inicie. Uma pessoa controla cada personagem. A partida segue o turno mostrado na ficha.
-- A interface usa uma cena, narração paginada e composição Ação/Fala, com mapa, missões e fichas em janelas. Cada classe permite escolher aparência masculina ou feminina.
+- A interface imersiva mantém cada cena e personagem em primeiro plano; diálogos, resultados e comandos aparecem sobre o cenário. A composição Ação/Fala abre sob demanda e respeita a área segura e o teclado móvel. Crie seus personagens no menu, com atributos, papéis e poderes originais.
+- Cada jogador confirma a leitura de todos os eventos de uma revisão da cena. O Firestore usa uma precondição de atualização, e confirmações concorrentes são reaplicadas na revisão correta. Não há avanço forçado em caso de jogador ausente: ele precisa reconectar e confirmar. O convite é uma chave compartilhada, não autenticação individual.
+- O bestiário possui 12 adversários, dos quais sete participam de encontros opcionais de exploração. Os poderes originais são básicos (livres), por encontro ou por descanso; recursos e alcance são verificados pelo motor.
 - A fala permite dialogar com NPCs presentes, sem exigir rolagem. A ação livre exige uma perícia e usa d20; a dificuldade padrão é 12. Nas missões, os testes têm dificuldades próprias e consequências explícitas.
 - A configuração Groq é opcional, somente no modo local, para texto auxiliar; não controla a verdade, as rolagens ou os estados. O núcleo funciona sem IA. O modelo pode exigir atualização se for descontinuado.
 - Exportar/importar JSON permite guardar o progresso solo. Não publique convites nem chaves de API.
@@ -16,8 +18,10 @@ Projeto independente dentro do Oráculo. Um motor narrativo em português brasil
 
 | Arquivo | Responsabilidade |
 |---|---|
-| src/campaign.js | Cartucho original: regiões, rotas, 3 atos, 10 missões, 8 NPCs, 3 facções, 5 adversários e 3 finais |
-| src/engine.js | Regras determinísticas, d20, progressão, recursos, missão e arena em grid |
+| src/campaign.js | Cartucho original: regiões, rotas, 3 atos, 10 missões, 8 NPCs, 3 facções, 12 adversários, 7 encontros opcionais e 3 finais |
+| src/engine.js | Regras determinísticas, d20, progressão, recursos, missão, poderes e arena tática |
+| src/rules.js | Atributos, papéis, poderes originais por frequência de uso |
+| src/sprites.js | Manifesto dos sprites e escala de alturas |
 | src/art.js e assets/ | Cartografia, cenários, heróis, NPCs e monstros ilustrados, em WebP |
 | src/rooms.js | Cooperação experimental com o Firebase legado, envelopes AES-GCM, precondição de atualização e convites de alta entropia |
 | src/ai.js | Narração textual opcional via Groq, sem autoridade sobre a campanha |
@@ -33,3 +37,5 @@ Os guias públicos Living Forgotten Realms Campaign Guide (2011) e Meta-Organiza
 O motor segue o paradigma d20 e as seis classes do RollMaster, com novos valores e resolução de combate próprios. Não é a reprodução integral do sistema anterior nem de D&D. A ação livre sem IA gera uma consequência mecânica, não uma simulação semântica ilimitada. O catálogo mostra NPCs já visitados, e os segredos ficam no cartucho para o narrador. A campanha é uma campanha curta de 10 missões, não uma aventura de dezenas de sessões.
 
 O modo cooperativo utiliza uma coleção legada sem autenticação individual e com autorização pública de leitura/escrita. O convite é um segredo compartilhado; o estado é cifrado, mas o banco ainda pode sofrer exclusão/sobrescrita por terceiros e participantes com a chave são confiáveis. Serve para testes com amigos, não produção aberta. Não guarde dados pessoais. Não foi necessário alterar regras do Firebase. A sincronização depende da disponibilidade do serviço existente. Recomenda-se autenticação e regras por sala antes de publicar como serviço de produção.
+
+A referência de regras é o [LFR Campaign Guide v2.5](https://www.livingforgottenrealms.com/docs/LFRCampaignGuidev201108DRAFT.pdf), páginas 1 e 3: uma campanha organizada que utiliza D&D 4e e permite recursos oficiais de criação de personagens. O [Meta-Organization Guide](https://www.livingforgottenrealms.com/docs/DRAFT_LFR_MetaOrg_Guide_20110523.pdf) descreve filiação e benefícios de organizações. O ADCP6-1 é uma aventura de encerramento de tier Paragon (níveis 11–20), não um manual de classes para iniciar personagens. MasterRolePlay conserva a campanha autoral Véspera e um sistema d20 simplificado, inspirado em papéis e frequência de poderes, não uma implementação completa das regras proprietárias. Os valores, poderes, personagens, criaturas e enredo deste jogo são próprios.

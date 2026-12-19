@@ -18,7 +18,9 @@ async function req(url,method='GET',body){
 export async function sealRoom(data,secret){return {fields:{masterRolePlay:{stringValue:await encrypt(data,secret)}}}}
 export async function openRoom(room){
  const doc=await req(roomAddress(room));const payload=doc.fields?.masterRolePlay?.stringValue;if(!payload)throw Error('Sala inválida.');
- const data=await decrypt(payload,room.secret);if(data.schema!==1||!validSave(data.game)||!Array.isArray(data.members))throw Error('Versão da sala incompatível.');return {data,updateTime:doc.updateTime};
+ const data=await decrypt(payload,room.secret);if(data.schema!==1||!validSave(data.game)||!Array.isArray(data.members))throw Error('Versão da sala incompatível.');
+ if(data.started&&(!data.frame||data.frame.revision!==data.game.revision))data.frame={revision:data.game.revision,lines:data.game.log.slice(-1),roll:null,seen:[]};
+ return {data,updateTime:doc.updateTime};
 }
 async function write(room,data,updateTime){
  const suffix=updateTime?'?currentDocument.updateTime='+encodeURIComponent(updateTime):'?currentDocument.exists=false';
@@ -40,14 +42,33 @@ export async function joinRoom(invite,name,classId,savedRoom=null,appearance='ma
  if(data.game.party.some(p=>p.name.toLowerCase()===name.trim().toLowerCase()))throw Error('Nome de personagem já usado nesta sala.');
  data.game=reduce(data.game,{type:'addHero',hero:createCharacter(name,classId,room.player,appearance)});data.members.push(room.player);await write(room,data,updateTime);return {room,data};
 }
+export const everyoneSeen=data=>!data.started||!!data.frame&&data.members.every(id=>data.frame.seen.includes(id));
+export const seenCount=data=>data.frame?.seen?.filter(id=>data.members.includes(id)).length||0;
 export async function roomAction(room,action){
+ // The barrier uses Firestore update-time CAS; simultaneous confirmations retry
+ // against the fresh same frame without overwriting other participants' receipts.
+ for(let attempt=0;attempt<5;attempt++){
+  try{return await applyRoomAction(room,action);}
+  catch(e){if(action.type!=='ack'||!e.message.includes('A sala mudou')||attempt===4)throw e;}
+ }
+}
+async function applyRoomAction(room,action){
  const {data,updateTime}=await openRoom(room);if(!data.members.includes(room.player))throw Error('Participante não reconhecido.');
- if(action.type==='start'){if(data.host!==room.player||data.started)throw Error('Somente o anfitrião inicia.');data.started=true;}
+ if(action.type==='start'){if(data.host!==room.player||data.started)throw Error('Somente o anfitrião inicia.');data.started=true;data.frame={revision:data.game.revision,lines:data.game.log.filter(l=>l.kind==='narrador'||l.kind==='sistema'),roll:null,seen:[]};}
+ else if(action.type==='ack'){
+  if(!data.started||action.revision!==data.frame?.revision)throw Error('A cena mudou; leia a atualização.');
+  if(data.frame.seen.includes(room.player))return data;
+  data.frame.seen.push(room.player);
+ }
  else{
   if(!data.started)throw Error('Aguarde o anfitrião.');
   if(activeHero(data.game).id!==room.player)throw Error('Aguarde seu turno.');
+  if(!everyoneSeen(data))throw Error('Aguarde todos os jogadores confirmarem a leitura.');
+  if(action.revision!==undefined&&action.revision!==data.game.revision)throw Error('A cena mudou; releia antes de jogar.');
   if(action.type==='addHero')throw Error('Entre pela sala de espera.');
-  data.game=reduce(data.game,action);
+  const old=data.game.revision;data.game=reduce(data.game,action);
+  const lines=data.game.log.filter(l=>l.revision===old+1);
+  data.frame={revision:data.game.revision,lines:lines.length?lines:data.game.log.slice(-1),roll:['quest','free','attack'].includes(action.type)?data.game.lastRoll:null,seen:[]};
  }
  await write(room,data,updateTime);return data;
 }
