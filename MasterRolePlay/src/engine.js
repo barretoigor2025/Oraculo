@@ -1,0 +1,91 @@
+import {campaign,questsById} from './campaign.js';
+export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma'};
+export const classes={
+ guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},
+ mago:{name:'Mago',icon:'✦',stats:[1,2,4,2],hp:22,energy:8,resource:'Mana',power:'Raio de âmbar',damage:6,range:3,gear:['Cajado','Livro de runas']},
+ ladrao:{name:'Ladino',icon:'†',stats:[1,4,3,1],hp:25,energy:6,resource:'Estamina',power:'Ataque furtivo',damage:6,range:1,gear:['Adagas','Capa leve']},
+ arqueiro:{name:'Arqueiro',icon:'➶',stats:[1,4,3,2],hp:25,energy:6,resource:'Estamina',power:'Mira precisa',damage:6,range:4,gear:['Arco','Aljava']},
+ novico:{name:'Noviço',icon:'✚',stats:[1,2,3,4],hp:26,energy:8,resource:'Mana',power:'Cura',damage:5,range:2,gear:['Cajado','Amuleto ritual']},
+ barbaro:{name:'Bárbaro',icon:'⚒',stats:[4,3,1,1],hp:34,energy:8,resource:'Estamina',power:'Investida',damage:8,range:1,gear:['Machado','Couro reforçado']}
+};
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+export function createCharacter(name,classId,id=crypto.randomUUID()){
+ const c=classes[classId]; if(!c||typeof name!=='string'||!name.trim()||name.length>32)throw Error('Ficha inválida.');
+ const [vigor,agilidade,investigar,influencia]=c.stats;
+ return {id,name:name.trim(),classId,level:1,xp:0,hp:c.hp,maxHp:c.hp,energy:c.energy,maxEnergy:c.energy,
+ modifiers:{vigor,agilidade,investigar,influencia,forca:vigor,destreza:Math.max(1,agilidade-1)+(classId==='arqueiro'||classId==='ladrao'?1:0),vitalidade:vigor,inteligencia:investigar,percepcao:investigar,carisma:influencia},
+ inventory:[...c.gear,'Poção de viagem'],gold:20};
+}
+export function newGame(hero){
+ return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,log:[{day:1,kind:'narrador',text:'O Porto de Brumal desperta diante de um oceano imóvel. Maíra, uma cartógrafa, acena perto de um barco encalhado.'}],combat:null,lastRoll:null,ending:null,revision:0};
+}
+export const activeHero=s=>s.party[s.turn%s.party.length];
+export const stage=s=>s.quests.q08?.status==='done'?3:s.quests.q04?.status==='done'?2:1;
+export const status=(s,q)=>s.quests[q.id]?.status||(q.requires.every(id=>s.quests[id]?.status==='done')?'available':'locked');
+export const accessible=(s,loc)=>!!campaign.locations[loc]&&(s.visited.includes(loc)||campaign.quests.some(q=>q.loc===loc&&status(s,q)!=='locked'));
+function addLog(s,kind,text){s.log.push({day:s.day,kind,text}); if(s.log.length>160)s.log.shift();}
+function advance(s){s.turn=(s.turn+1)%s.party.length}
+function check(s,h,skill,dc,rng){const die=1+Math.floor(rng()*20),bonus=h.modifiers[skill]+Math.floor((h.level-1)/2),total=die+bonus; s.lastRoll={die,bonus,total,dc,skill,hero:h.name,success:total>=dc}; addLog(s,'dado',h.name+' · '+skills[skill]+' · '+die+' + '+bonus+' = '+total+' / '+dc+' · '+(total>=dc?'Sucesso':'Falha'));return total>=dc}
+function grant(s,q,choice,success){
+ s.quests[q.id]={status:'done',outcome:success?'success':'cost',choice:choice.label,day:s.day};if(!s.clues.includes(q.clue))s.clues.push(q.clue);
+ s.rep[choice.faction]=clamp(s.rep[choice.faction]+(success?2:1),0,20);
+ for(const h of s.party){h.xp+=q.xp;h.gold+=q.gold;const level=1+Math.floor(h.xp/250);if(level>h.level){h.maxHp+=(level-h.level)*3;h.hp=h.maxHp;h.maxEnergy+=level-h.level;h.energy=h.maxEnergy;h.level=level;addLog(s,'sistema',h.name+' avançou ao nível '+level+'.');}}
+ addLog(s,'missao',q.name+' concluída. Pista: '+q.clue+' · +'+q.xp+' XP e '+q.gold+' moedas por herói.');advance(s)
+}
+const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const cells=()=>Array.from({length:24},(_,i)=>({x:i%6,y:Math.floor(i/6)}));
+function startBattle(s,q,choice){
+ const e=campaign.enemies[choice.enemy];
+ s.combat={quest:q.id,choice:q.choices.indexOf(choice),enemy:{id:choice.enemy,hp:e.hp+4*(s.party.length-1),maxHp:e.hp+4*(s.party.length-1),x:5,y:1},positions:Object.fromEntries(s.party.map((p,i)=>[p.id,{x:0,y:i}])),moved:false,round:1};
+ s.quests[q.id]={status:'combat'};addLog(s,'combate','Encontro: '+e.name+'. Use o terreno, aproxime-se e ataque.');
+}
+function enemyResponse(s,rng,guard=false){
+ const b=s.combat,e=campaign.enemies[b.enemy.id];const living=s.party.filter(h=>h.hp>0);
+ if(!living.length)return;
+ const victim=living.sort((a,c)=>dist(b.positions[a.id],b.enemy)-dist(b.positions[c.id],b.enemy))[0],p=b.positions[victim.id];
+ if(dist(b.enemy,p)>e.range){
+  for(let i=0;i<2;i++){const candidates=cells().filter(c=>dist(c,b.enemy)===1&&!living.some(h=>dist(c,b.positions[h.id])===0)).sort((a,c)=>dist(a,p)-dist(c,p));
+   if(candidates[0]&&dist(candidates[0],p)<dist(b.enemy,p)){b.enemy.x=candidates[0].x;b.enemy.y=candidates[0].y;}else break;}
+ }
+ if(dist(b.enemy,p)<=e.range){const d=1+Math.floor(rng()*20);if(d+e.atk>=10+Math.floor(victim.modifiers.agilidade/2)+(guard?3:0)){const damage=Math.max(1,e.dmg+Math.floor(rng()*3)-1-(guard?2:0));victim.hp=Math.max(0,victim.hp-damage);addLog(s,'combate',e.name+' atingiu '+victim.name+' por '+damage+' PV.');}else addLog(s,'combate',e.name+' errou o ataque contra '+victim.name+'.');}
+}
+function battleAdvance(s){for(let i=0;i<s.party.length;i++){advance(s);if(activeHero(s).hp>0)break;}s.combat.moved=false;s.combat.round++;}
+function retreat(s){
+ const q=questsById[s.combat.quest];delete s.quests[q.id];s.combat=null;s.day++;for(const p of s.party){p.hp=Math.max(1,Math.floor(p.maxHp/2));p.energy=Math.max(1,Math.floor(p.maxEnergy/2));}addLog(s,'narrador','O grupo recuou e reorganizou-se. A missão pode ser tentada novamente.');
+}
+function finishBattle(s){
+ const b=s.combat,q=questsById[b.quest],choice=q.choices[b.choice];s.combat=null;addLog(s,'combate','Vitória! O obstáculo foi superado.');grant(s,q,choice,true);
+}
+function assert(cond,msg){if(!cond)throw Error(msg)}
+export function validateCampaign(){
+ const seen=new Set();for(const q of campaign.quests){assert(!seen.has(q.id),'ID duplicado');assert(campaign.locations[q.loc]&&campaign.npcs[q.npc],'Referência inválida');assert(q.requires.every(id=>seen.has(id)),'Dependência inválida');for(const c of q.choices){assert(skills[c.skill]&&campaign.factions[c.faction]&&(!c.enemy||campaign.enemies[c.enemy]),'Escolha inválida')}seen.add(q.id);}
+ for(const [id,l] of Object.entries(campaign.locations)){assert(l.npcs.every(n=>campaign.npcs[n]),'NPC inválido');assert(l.routes.every(r=>campaign.locations[r]?.routes.includes(id)),'Rota sem retorno: '+id)}
+ return true
+}
+export function validSave(s){
+ try{return !!s&&s.schema===1&&s.campaign===campaign.id&&Array.isArray(s.party)&&s.party.length>=1&&s.party.length<=4&&s.party.every(h=>classes[h.classId]&&typeof h.name==='string'&&h.name.length<=32&&Number.isFinite(h.hp)&&Number.isFinite(h.maxHp)&&h.hp>=0&&h.hp<=h.maxHp&&Number.isFinite(h.energy)&&h.energy>=0&&h.energy<=h.maxEnergy&&Number.isInteger(h.level)&&h.level>=1&&h.modifiers&&Object.keys(skills).every(k=>Number.isFinite(h.modifiers[k])))&&campaign.locations[s.location]&&Array.isArray(s.visited)&&s.visited.every(id=>Object.hasOwn(campaign.locations,id))&&Array.isArray(s.log)&&s.log.every(l=>typeof l.text==='string'&&typeof l.kind==='string')&&Array.isArray(s.clues)&&s.clues.every(c=>typeof c==='string')&&s.quests&&Object.keys(s.quests).every(id=>Object.hasOwn(questsById,id)&&['done','combat'].includes(s.quests[id]?.status))&&s.rep&&Object.keys(campaign.factions).every(id=>Number.isFinite(s.rep[id]))&&Number.isInteger(s.day)&&s.day>=1&&s.party.every(h=>typeof h.id==='string'&&Array.isArray(h.inventory)&&Number.isFinite(h.gold)&&Number.isFinite(h.xp)&&Number.isFinite(h.maxEnergy))&&new Set(s.party.map(p=>p.id)).size===s.party.length&&Number.isInteger(s.turn)&&s.turn>=0&&s.turn<s.party.length&&Number.isInteger(s.revision)&&(!s.combat||questsById[s.combat.quest]&&campaign.enemies[s.combat.enemy?.id]&&s.combat.positions)}catch{return false}
+}
+// Única função mutadora de jogo. Retorna cópia: não altera o estado anterior.
+export function reduce(state,action,rng=Math.random){
+ assert(validSave(state),'Estado inválido.');const s=structuredClone(state),h=activeHero(s);
+ assert(action&&typeof action.type==='string','Ação inválida.');
+ if(action.type==='addHero'){assert(!s.combat&&!s.ending&&s.party.length<4,'Grupo indisponível.');assert(!s.party.some(p=>p.id===action.hero?.id),'Herói já existe.');const newcomer=createCharacter(action.hero.name,action.hero.classId,action.hero.id);s.party.push(newcomer);addLog(s,'sistema',newcomer.name+' juntou-se ao grupo.');}
+ else if(action.type==='talk'){assert(!s.combat,'Encontro em andamento.');const npc=campaign.npcs[action.npc];assert(npc&&campaign.locations[s.location].npcs.includes(action.npc),'NPC ausente.');addLog(s,'fala',npc.name+': “'+npc.line+'”');}
+ else if(action.type==='travel'){assert(!s.combat&&!s.ending,'Viagem indisponível.');assert(campaign.locations[s.location].routes.includes(action.to)&&accessible(s,action.to),'Rota ainda indisponível.');s.location=action.to;if(!s.visited.includes(action.to))s.visited.push(action.to);s.day++;addLog(s,'narrador','O grupo chegou a '+campaign.locations[s.location].name+'. '+campaign.locations[s.location].desc);}
+ else if(action.type==='quest'){const q=questsById[action.id];assert(!s.combat&&!s.ending&&q&&q.loc===s.location&&status(s,q)==='available','Missão indisponível.');const choice=q.choices[action.choice];assert(choice,'Opção inválida.');assert(h.hp>0,'Herói incapacitado. Descanse.');if(choice.dc>20)s.lastRoll=null;const ok=choice.dc<=20&&check(s,h,choice.skill,choice.dc,rng);addLog(s,'narrador',ok?choice.success:choice.failure);if(!ok&&choice.enemy)startBattle(s,q,choice);else grant(s,q,choice,ok);}
+ else if(action.type==='free'){assert(!s.combat&&!s.ending,'Ação indisponível.');assert(h.hp>0&&skills[action.skill]&&typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Intenção inválida.');const ok=check(s,h,action.skill,12,rng);addLog(s,'acao',h.name+': '+action.text.trim());addLog(s,'narrador',ok?'A tentativa foi bem-sucedida no teste. O grupo pode aproveitar a oportunidade na próxima decisão.':'A tentativa não atingiu a dificuldade. A situação permanece em aberto.');advance(s);}
+ else if(action.type==='rest'){assert(!s.combat&&!s.ending,'Descanso indisponível.');s.day++;for(const p of s.party){p.hp=p.maxHp;p.energy=p.maxEnergy;}addLog(s,'sistema','O grupo descansou. PV e recursos restaurados.');}
+ else if(action.type==='potion'){assert(!s.ending&&h.inventory.includes('Poção de viagem'),'Sem poção.');h.inventory.splice(h.inventory.indexOf('Poção de viagem'),1);h.hp=Math.min(h.maxHp,h.hp+12);addLog(s,'sistema',h.name+' recuperou PV com uma poção.');if(s.combat){enemyResponse(s,rng);if(s.party.every(p=>p.hp<=0))retreat(s);else battleAdvance(s);}}
+ else if(action.type==='joinFaction'){assert(!s.combat&&!s.ending&&campaign.factions[action.id]&&s.rep[action.id]>=2,'É preciso conquistar reputação.');assert(!s.membership||s.membership===action.id,'O grupo já jurou compromisso com outra facção.');s.membership=action.id;addLog(s,'sistema','O grupo jurou compromisso com '+campaign.factions[action.id].name+'.');}
+ else if(action.type==='move'){const b=s.combat;assert(b&&h.hp>0&&!b.moved,'Movimento indisponível.');const dest={x:action.x,y:action.y},p=b.positions[h.id];assert(Number.isInteger(dest.x)&&Number.isInteger(dest.y)&&dest.x>=0&&dest.x<6&&dest.y>=0&&dest.y<4&&dist(p,dest)>0&&dist(p,dest)<=2,'Destino fora de alcance.');assert(dist(dest,b.enemy)>0&&!s.party.some(o=>o.id!==h.id&&o.hp>0&&dist(dest,b.positions[o.id])===0),'Casa ocupada.');b.positions[h.id]=dest;b.moved=true;addLog(s,'combate',h.name+' mudou de posição.');}
+ else if(action.type==='attack'||action.type==='guard'){const b=s.combat;assert(b&&h.hp>0,'Sem confronto ativo.');const c=classes[h.classId],enemy=campaign.enemies[b.enemy.id],power=action.power===true;
+  if(action.type==='attack'){assert(!power||h.energy>=2,'Recurso insuficiente.');if(power&&h.classId==='novico'){h.energy-=2;h.hp=Math.min(h.maxHp,h.hp+12);addLog(s,'combate',h.name+' invocou a cura.');}
+   else{assert(dist(b.enemy,b.positions[h.id])<=c.range,'Inimigo fora de alcance.');if(power)h.energy-=2;const skill=c.range===1?'vigor':h.classId==='mago'?'investigar':'destreza';const ok=check(s,h,skill,enemy.def-(power?2:0),rng);if(ok){const dmg=c.damage+Math.floor(rng()*4)+h.level-1+(power?4:0);b.enemy.hp=Math.max(0,b.enemy.hp-dmg);addLog(s,'combate',h.name+' causou '+dmg+' de dano.');}else addLog(s,'combate',h.name+' errou.');}}
+  else addLog(s,'combate',h.name+' assumiu uma guarda defensiva.');
+  if(b.enemy.hp===0)finishBattle(s);else{enemyResponse(s,rng,action.type==='guard');if(s.party.every(p=>p.hp<=0)){retreat(s);}else battleAdvance(s);}
+ }
+ else if(action.type==='ending'){assert(!s.ending&&!s.combat&&s.quests.q10?.status==='done','O desfecho ainda não foi desbloqueado.');const ending=campaign.endings.find(e=>e.id===action.id);assert(ending&&Object.values(s.rep).reduce((a,b)=>a+b,0)>=ending.need,'Desfecho indisponível.');s.ending=ending.id;addLog(s,'narrador',ending.name+'. '+ending.desc);}
+ else throw Error('Ação desconhecida.');
+ s.revision++;return s;
+}
+validateCampaign();
