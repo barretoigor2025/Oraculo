@@ -210,7 +210,7 @@ function notify(text){notice=text;render()}
 function open(kind,id){overlay={kind,id};render()}
 function clearOverlay(){overlay=null;pending=null;render()}
 function toHome(){room=null;remote=null;screen='home';overlay=null;pending=null;busy=false;render()}
-function initGame(){typingKey='';readKeys.clear();cardKey='';screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';selectedSkill='auto';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:state?.lastRoll||null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
+function initGame(){typingKey='';readKeys.clear();cardKey='';screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';selectedSkill='auto';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:frameLines?.some(l=>l.kind==='dado')?state?.lastRoll||null:null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
 function chosenSkill(text){
  if(selectedSkill!=='auto')return selectedSkill;
  const t=text.toLowerCase();
