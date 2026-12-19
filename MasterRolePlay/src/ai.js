@@ -14,14 +14,39 @@ export function narrationContext(state,action,lines){
 }
 async function completion(key,messages,maxTokens=220){
  if(!key?.trim())throw Error('Configure a chave Groq.');
- for(const [index,model] of MODELS.entries()){
-  let response;
-  try{response=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key.trim()},body:JSON.stringify({model,messages,max_completion_tokens:maxTokens,temperature:.55}),signal:AbortSignal.timeout(11000)});}
-  catch{throw Error('Groq sem resposta ou conexão indisponível.');}
-  if(!response.ok){if(index===0&&[400,403,404].includes(response.status))continue;throw Error(response.status===401?'Chave Groq inválida.':response.status===429?'Limite da Groq atingido.':'Groq indisponível ('+response.status+').');}
-  const json=await response.json();const content=json.choices?.[0]?.message?.content?.trim();if(!content)throw Error('Groq retornou texto vazio.');return {text:content,model};
+ const base='https://api.groq.com/openai/v1';
+ const headers={'Content-Type':'application/json',Authorization:'Bearer '+key.trim()};
+ let models=[...MODELS],lastError='Nenhum modelo Groq disponível.';
+ try{
+  const response=await fetch(base+'/models',{headers,signal:AbortSignal.timeout(8000)});
+  if(response.status===401)throw Error('Chave Groq inválida.');
+  if(response.ok){
+   const json=await response.json();
+   const available=(json.data||[]).filter(m=>m.active!==false).map(m=>m.id);
+   const preferred=[...MODELS,'openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3-32b','moonshotai/kimi-k2-instruct-0905'];
+   const selected=preferred.filter(id=>available.includes(id));
+   if(selected.length)models=selected;
+  }
+ }catch(error){if(error.message==='Chave Groq inválida.')throw error;}
+ for(const model of models){
+  try{
+   const response=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_completion_tokens:maxTokens,temperature:.55}),signal:AbortSignal.timeout(15000)});
+   if(!response.ok){
+    if(response.status===401)throw Error('Chave Groq inválida.');
+    let detail='';try{const json=await response.json();detail=String(json.error?.message||'').slice(0,180);}catch{}
+    lastError='Groq ('+response.status+') — '+model+(detail?': '+detail:'');
+    if(response.status===429)lastError='Limite da Groq atingido — '+model;
+    continue;
+   }
+   const json=await response.json(),content=json.choices?.[0]?.message?.content?.trim();
+   if(content)return {text:content,model};
+   lastError='Groq retornou texto vazio — '+model;
+  }catch(error){
+   if(error.message==='Chave Groq inválida.')throw error;
+   lastError='Groq sem resposta — '+model;
+  }
  }
- throw Error('Nenhum modelo Groq disponível.');
+ throw Error(lastError);
 }
 export async function testGroq(key){return (await completion(key,[{role:'user',content:'Responda apenas OK.'}],12)).model;}
 export async function narrate(key,state,action,lines){
