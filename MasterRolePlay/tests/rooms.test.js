@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRoom,joinRoom,openRoom,roomAction,inviteFor} from '../src/rooms.js';
+import {recommendedBuild} from '../src/rules.js';
 // Simula a API Firestore: não grava uma sala real nem depende de rede.
 test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',async()=>{
  const original=globalThis.fetch;const db=new Map();let version=0;
@@ -17,7 +18,7 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   const a=await createRoom('Nilo','guerreiro');const invite=inviteFor(a.room);
   assert.equal(a.data.started,false);
   assert.equal(JSON.stringify([...db.values()]).includes('Nilo'),false);
-  const b=await joinRoom(invite,'Lia','mago');
+  const build=recommendedBuild('mago','elfo');build.talent='1-0';const b=await joinRoom(invite,'Lia','mago',null,'feminine',build);assert.deepEqual(b.data.game.party[1].build,build);assert.equal(b.data.game.party[1].race,'elfo');assert.deepEqual(b.data.game.party[1].talents,['1-0']);
   assert.equal(b.data.game.party.length,2);
   await assert.rejects(roomAction(b.room,{type:'start'}),/anfitrião/);
   const first=await roomAction(a.room,{type:'start'});

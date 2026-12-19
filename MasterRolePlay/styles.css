@@ -208,3 +208,52 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
    barbarian/monster would otherwise shrink independently on a narrow phone. */
 .stage-cast{container-type:size}
 @supports(height:1cqh){.stage-cast .standee:not(.fallback){height:min(calc(100cqh * var(--render-height,1.8) / var(--tallest,2.05)),calc(100cqw * var(--render-height,1.8) / var(--required-width,2.5)));max-height:100%;flex-shrink:0}}
+
+/* Character creation — the illustrated portrait and live attributes share one stage. */
+.build-editor{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1;overflow:auto;scrollbar-width:thin}
+.build-editor .creation-visual{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);align-items:stretch;flex:1 0 50%;min-height:285px;isolation:isolate}
+.build-editor .creation-art{opacity:.68;filter:blur(1px)}
+.build-editor .creation-visual:after{z-index:0;background:linear-gradient(90deg,#101a2666,#101a26c9 45%,#0e1926df 100%),linear-gradient(0deg,#111c2be8,transparent 38%)}
+.creation-figure{position:relative;z-index:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:8px 4px 8px;overflow:hidden}
+.build-editor .creation-sprite{position:static;flex:1 1 0;min-height:0;max-width:100%;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 5px 7px #0009)}
+.build-editor .creation-caption{position:relative;bottom:auto;left:auto;right:auto;width:100%;flex:none;padding-top:3px;text-shadow:0 1px 4px #000,0 1px 8px #000}
+.build-editor .creation-caption b{font-size:clamp(16px,3.8vw,26px);line-height:1.1}
+.build-editor .creation-caption small{font-size:clamp(9px,2.4vw,12px);white-space:normal}
+.build-editor .creation-meters{gap:3px;flex-wrap:wrap;font-size:clamp(9px,2.4vw,12px)}
+.build-editor .creation-meters span{padding:2px 4px}
+.build-editor .race-art-note{color:#e4c796;font-size:9px!important;padding-top:3px}
+.allocation{z-index:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:12px 12px 9px 5px;text-shadow:0 1px 3px #05090f,0 1px 7px #05090f}
+.allocation-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 7px;color:#fff1d1;font-size:15px}
+.point-count{color:#ffdc91;font-size:11px;font-weight:800;white-space:nowrap}
+.point-count.spent{color:#b9d6c4}
+.allocation-rows{display:flex;flex-direction:column;gap:2px}
+.allocation-row{display:grid;grid-template-columns:minmax(0,1fr) 30px 27px 30px;gap:2px;align-items:center;min-height:36px;color:#f5f4ef}
+.allocation-row>span{font-size:12px;font-weight:750;line-height:1.1;min-width:0}
+.allocation-row small{font-size:10px;color:#d9dfec;line-height:1.1;margin-top:2px}
+.allocation-row>b{font-size:18px;color:#ffe3a5;text-align:center;font-variant-numeric:tabular-nums}
+.attribute-step{padding:0;height:29px;width:30px;font-size:18px;border:1px solid #a8b9c373;background:#172838b5;border-radius:5px;line-height:1;box-shadow:none}
+.attribute-step:disabled{opacity:.27}
+.allocation-actions{display:flex;justify-content:space-between;gap:3px}
+.allocation-actions button{font-size:11px;color:#f2d8a4;padding:4px 2px;text-shadow:0 1px 3px #000;white-space:normal}
+.build-editor .creation-fields{flex:none;align-self:stretch;max-height:none;padding:0;overflow:visible;gap:7px}
+.identity-fields{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr);gap:8px}
+.identity-fields input,.identity-fields select{height:36px;margin:3px 0 0;padding:6px 8px;font-size:16px;line-height:1.15}
+.build-editor .creation-power{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:6px}
+.build-editor .creation-power button{font-size:12px;white-space:normal;min-height:35px}
+.build-editor .creation-fields>.primary{width:100%;min-height:39px}
+.training-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0}
+.training-option{display:flex;justify-content:space-between;align-items:center;gap:4px;text-align:left;padding:9px 7px;white-space:normal;font-size:12px}
+.training-option b{color:var(--gold-light)}
+.tree-intro{margin:12px 0;color:var(--gold-light)}.tree-intro p{margin-top:4px;color:var(--muted)}
+.talent-tree{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:9px 0 14px}
+.talent-branch{display:flex;flex-direction:column;gap:18px;min-width:0}
+.talent-branch h3{margin:0;text-align:center;font-size:16px;line-height:1.3}
+.talent-node{position:relative;display:flex;flex-direction:column;gap:5px;min-height:100px;padding:10px;border:1px solid #53677b;border-radius:8px;background:#1c2b3a}
+.talent-node+.talent-node:before{content:'↓';position:absolute;top:-20px;left:50%;transform:translateX(-50%);color:#708398;font-size:18px}
+.talent-node b{font-size:13px;color:#f1e5cc}.talent-node p{font-size:11px;line-height:1.4}
+.talent-node small{font-size:10px}.talent-node.learned{border-color:#c6ac71;background:#3f402d}.talent-node.learned small{color:#eacc8b}
+.talent-node.available{border-color:#74b2ac}.talent-node.locked{opacity:.67}.talent-action{padding:5px 6px;font-size:11px;width:100%;margin-top:auto}
+@media(min-width:701px){.build-editor .creation-visual{grid-template-columns:minmax(0,48fr) minmax(0,52fr);min-height:310px}.build-editor .allocation{max-width:395px;width:100%;justify-self:center;padding:18px}.allocation-row{grid-template-columns:minmax(0,1fr) 38px 40px 38px;min-height:39px}.attribute-step{width:38px;height:34px}.allocation-row>span{font-size:15px}.allocation-head{font-size:18px}.point-count{font-size:13px}.build-editor .creation-fields{width:min(680px,100%);align-self:center}}
+@media(max-width:700px){.character-creation{gap:8px;padding:10px 9px}.build-editor{gap:7px}.build-editor .creation-visual{min-height:278px;flex:1 0 50%}.allocation{padding:7px 5px 6px 0;gap:3px}.allocation-head{font-size:13px}.point-count{font-size:10px}.allocation-row{grid-template-columns:minmax(0,1fr) 25px 22px 25px;gap:2px;min-height:33px}.allocation-row>span{font-size:11px}.allocation-row small{font-size:9px}.allocation-row>b{font-size:16px}.attribute-step{width:25px;height:28px;font-size:16px}.allocation-actions button{font-size:10px}.build-editor .creation-fields{gap:5px}.build-editor .compact-class,.build-editor .appearance-picker button{min-height:30px;font-size:11px;padding:5px 3px}.build-editor .creation-power button{min-height:32px;font-size:11px;padding:6px 3px}.build-editor .creation-fields>.primary{min-height:38px}.identity-fields select,.identity-fields input{height:34px}.talent-node{padding:8px}}
+@media(max-width:350px){.build-editor .creation-visual{grid-template-columns:minmax(0,40fr) minmax(0,60fr)}.allocation-row{grid-template-columns:minmax(0,1fr) 24px 20px 24px}.attribute-step{width:24px}}
+.keyboard-open .build-editor{overflow:auto}

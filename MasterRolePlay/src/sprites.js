@@ -1,3 +1,4 @@
+import {races} from './rules.js';
 // One canonical full-body transparent sprite per identity; combat uses the same art.
 export const spriteFiles={
   'enemy-caranguejo':new URL('../assets/sprites/enemy-caranguejo.webp',import.meta.url).href,
@@ -38,7 +39,7 @@ export const npcHeight={maira:1.73,teodoro:1.9,isela:1.76,aru:1.83,lina:1.72,cor
 export const enemyHeight={saqueador:1.82,lodo:2.7,espectro:2.25,guardiao:3.25,corven:2.35,sapo:1.95,lobo:1.55,escorpiao:1.9,harpia:2.25,serpente:2.6,medusa:2.8,caranguejo:1.85};
 export const spriteKey=(kind,id,appearance,pose)=>kind==='hero'?'hero-'+id+'-'+(appearance==='feminine'?'f':'m')+'-dialogue':kind+'-'+id;
 export const spriteSrc=(kind,id,appearance,pose)=>spriteFiles[spriteKey(kind,id,appearance,pose)];
-export const heightFor=(kind,id)=>((kind==='hero'?heroHeight:kind==='npc'?npcHeight:enemyHeight)[id]||1.8);
+export const heightFor=(kind,id,race='humano')=>((kind==='hero'?heroHeight:kind==='npc'?npcHeight:enemyHeight)[id]||1.8)*(kind==='hero'?(races[race]?.heightScale||1):1);
 
 // Actual silhouette dimensions, with approximate head-to-floor fractions where weapons extend above the head.
 const spriteMetrics={
@@ -75,4 +76,4 @@ const spriteMetrics={
   'npc-olmo':[235,514,1],
   'npc-teodoro':[442,720,1]
 };
-export function displayMetrics(kind,id,appearance){const [w,h,f]=spriteMetrics[spriteKey(kind,id,appearance)]||[1,2,1];const height=heightFor(kind,id)/f;return {height,width:height*w/h};}
+export function displayMetrics(kind,id,appearance,race){const [w,h,f]=spriteMetrics[spriteKey(kind,id,appearance)]||[1,2,1];const height=heightFor(kind,id,race)/f;return {height,width:height*w/h};}

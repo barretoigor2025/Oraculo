@@ -3,7 +3,7 @@ import {campaign} from './campaign.js';
 export const participant=(kind,id)=>({kind,id});
 export function resolveParticipant(s,ref){
  if(!ref||typeof ref.id!=='string')return null;
- if(ref.kind==='hero'){const h=s.party.find(p=>p.id===ref.id);return h?{...ref,name:h.name,artId:h.classId,appearance:h.appearance}:null;}
+ if(ref.kind==='hero'){const h=s.party.find(p=>p.id===ref.id);return h?{...ref,name:h.name,artId:h.classId,appearance:h.appearance,race:h.race||'humano'}:null;}
  if(ref.kind==='npc'&&Object.hasOwn(campaign.npcs,ref.id))return {...ref,name:campaign.npcs[ref.id].name,artId:ref.id};
  if(ref.kind==='enemy'&&Object.hasOwn(campaign.enemies,ref.id))return {...ref,name:campaign.enemies[ref.id].name,artId:ref.id};
  return null;

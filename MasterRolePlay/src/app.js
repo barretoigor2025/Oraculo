@@ -1,8 +1,8 @@
 import {campaign,questsById} from './campaign.js';
-import {classes,skills,createCharacter,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js';
+import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js';
 import {mapArt,tileStyle} from './art.js';
 import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount} from './rooms.js';
-import {archetypes,attributeNames,attributesFor,abilityAvailable} from './rules.js';
+import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js';
 import {spriteSrc,heightFor,displayMetrics} from './sprites.js';
 import {narrate} from './ai.js';
 import {describeLine,resolveParticipant,speechTargets,participant} from './dialogue.js';
@@ -20,24 +20,37 @@ const myTurn=()=>!room||remote?.started&&activeHero(remote.game).id===room.playe
 const mine=()=>myTurn()&&(!room||everyoneSeen(remote));
 const act=(label,kind,args='',disabled=false,style='')=>'<button type="button" class="'+style+'" data-action="'+kind+'" '+args+(disabled?' disabled':'')+'>'+label+'</button>';
 const img=(kind,id,extra='',label='',appearance)=>{const src=['hero','enemy','npc'].includes(kind)?spriteSrc(kind,id,appearance,kind==='enemy'?'battle':'dialogue'):null;return src?'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+' sprite-avatar '+(kind==='enemy'?'enemy-avatar':'')+'"><img src="'+src+'" alt="" draggable="false"></span>':'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+'" style=\''+tileStyle(kind,id,appearance)+'\'></span>';};
-const sprite=(kind,id,label,appearance,pose='dialogue',extra='')=>{const src=spriteSrc(kind,id,appearance);return src?'<img class="standee '+extra+'" src="'+src+'" alt="'+esc(label)+'" draggable="false" style="--person-height:'+heightFor(kind,id)+';--render-height:'+displayMetrics(kind,id,appearance).height+'">':img(kind,id,'standee fallback '+extra,label,appearance)};
+const sprite=(kind,id,label,appearance,pose='dialogue',extra='',race='humano')=>{const src=spriteSrc(kind,id,appearance);return src?'<img class="standee '+extra+'" src="'+src+'" alt="'+esc(label)+'" draggable="false" style="--person-height:'+heightFor(kind,id,race)+';--render-height:'+displayMetrics(kind,id,appearance,race).height+'">':img(kind,id,'standee fallback '+extra,label,appearance)};
 const meter=(v,max,style)=>'<span class="meter '+style+'"><i style="width:'+Math.max(0,Math.min(100,v/max*100))+'%"></i></span>';
 const countDone=s=>Object.values(s.quests).filter(q=>q.status==='done').length;
 const questsHere=s=>campaign.quests.filter(q=>q.loc===s.location&&status(s,q)==='available');
 const profile=()=>profiles[selectedSlot];
+let buildDraft=recommendedBuild(selectedClass);
+const profileBuild=p=>validBuild(p.classId,p.build)?p.build:recommendedBuild(p.classId);
+const raceName=h=>races[h.race||h.build?.race]?.name||'Humano';
 const nav=()=>'<header class="top"><button type="button" class="brand" data-action="home" aria-label="Menu inicial"><span class="brand-mark">M</span><strong>Master<span>Role</span>Play</strong></button><div class="top-side">'+(screen==='game'?'<span class="mode-indicator"><i></i>'+(room?'Cooperativo':'Solo')+'</span>':'')+act('⚙','settings','',false,'icon-button')+'</div></header>';
 function locationArt(id,extra=''){return '<div class="scene-visual '+extra+'"><div class="scene-paint" style=\''+tileStyle('scene',id)+'\'></div></div>'}
 function home(){
  return '<main class="home-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="home-content"><div class="home-kicker">MASTERROLEPLAY</div><h1>Os Sinos<br><em>de Âmbar</em></h1><p>'+esc(campaign.premise)+'</p><div class="home-buttons">'+(state?act('Continuar aventura','resume-solo','',false,'primary'):'')+act(state?'Nova aventura':'Jogar','roster','',false,state?'secondary':'primary')+act('Criar personagem','new-profile','',false,'secondary')+act('Meus personagens','roster','',false,'quiet')+(read(ROOM)?act('Retomar sala online','resume-room','',busy,'secondary'):'')+'</div><span class="home-foot">Uma campanha de fantasia · 1–4 aventureiros</span></section><div class="home-cast">'+['guerreiro','mago','barbaro'].map(id=>img('hero',id,'home-hero',classes[id].name)).join('')+'</div></main>';
 }
 function roster(){
- return '<main class="setup-screen"><div class="setup-heading">'+act('←','home','',false,'back')+'<div><h1>Seus aventureiros</h1><p>Escolha um personagem ou crie um novo.</p></div></div><div class="roster-grid">'+profiles.map((p,i)=>'<div class="slot '+(selectedSlot===i?'selected':'')+'">'+(p?act(img('hero',p.classId,'slot-art',p.name,p.appearance)+'<div class="slot-name"><b>'+esc(p.name)+'</b><small>'+classes[p.classId].name+'</small></div>','select-slot','data-slot="'+i+'"',false,'slot-pick')+act('Editar','edit-slot','data-slot="'+i+'"',false,'edit-slot'):act('<span class="plus">+</span><span>Novo personagem</span>','edit-slot','data-slot="'+i+'"',false,'empty-slot'))+'</div>').join('')+'</div><div class="setup-foot">'+act('Continuar','world','',!profile(),'primary')+'</div></main>';
+ return '<main class="setup-screen"><div class="setup-heading">'+act('←','home','',false,'back')+'<div><h1>Seus aventureiros</h1><p>Escolha um personagem ou crie um novo.</p></div></div><div class="roster-grid">'+profiles.map((p,i)=>'<div class="slot '+(selectedSlot===i?'selected':'')+'">'+(p?act(img('hero',p.classId,'slot-art',p.name,p.appearance)+'<div class="slot-name"><b>'+esc(p.name)+'</b><small>'+classes[p.classId].name+' · '+raceName(p)+'</small></div>','select-slot','data-slot="'+i+'"',false,'slot-pick')+act('Editar','edit-slot','data-slot="'+i+'"',false,'edit-slot'):act('<span class="plus">+</span><span>Novo personagem</span>','edit-slot','data-slot="'+i+'"',false,'empty-slot'))+'</div>').join('')+'</div><div class="setup-foot">'+act('Continuar','world','',!profile(),'primary')+'</div></main>';
 }
 function powersList(classId){return archetypes[classId].abilities.map(p=>'<div class="power-line"><div><b>'+esc(p.name)+'</b><small>'+esc(p.type)+'</small></div><p>'+esc(p.desc)+'</p></div>').join('')}
 function abilityStats(values){return '<div class="attribute-grid">'+attributeNames.map((n,i)=>'<div><span>'+n+'</span><b>'+values[i]+'</b><small>'+((values[i]-10)/2>=0?'+':'')+Math.floor((values[i]-10)/2)+'</small></div>').join('')+'</div>'}
+const signed=v=>(v>=0?'+':'')+v;
+function allocation(){
+ const stats=characterStats(selectedClass,buildDraft),left=pointsLeft(buildDraft.base),bonus=races[buildDraft.race].bonus;
+ return '<div class="allocation"><div class="allocation-head"><strong>Atributos</strong><span class="point-count '+(left===0?'spent':'')+'">'+left+' pontos livres</span></div><div class="allocation-rows">'+attributeNames.map((n,i)=>'<div class="allocation-row"><span>'+n+'<small>'+signed(modifier(stats.attributes[i]))+(bonus[i]?' · raça +'+bonus[i]:'')+'</small></span>'+act('−','attribute','data-id="'+i+'" data-delta="-1" aria-label="Diminuir '+n+'"',buildDraft.base[i]<=ATTRIBUTE_MIN,'attribute-step')+'<b>'+stats.attributes[i]+'</b>'+act('+','attribute','data-id="'+i+'" data-delta="1" aria-label="Aumentar '+n+'"',left<=0||buildDraft.base[i]>=ATTRIBUTE_MAX,'attribute-step')+'</div>').join('')+'</div><div class="allocation-actions">'+act('Recomendar','recommend-build','',false,'quiet')+act('Zerar','reset-attributes','',false,'quiet')+'</div></div>';
+}
 function edit(){
- const c=classes[selectedClass],a=archetypes[selectedClass];
- return '<main class="setup-screen character-creation"><div class="setup-heading">'+act('←','roster','',false,'back')+'<div><h1>Criar personagem</h1><p>Nível 1 · '+a.role+'</p></div></div><form id="profile" class="character-editor"><div class="creation-visual" style="--class-color:'+a.color+'">'+locationArt('porto','creation-art')+sprite('hero',selectedClass,c.name,selectedAppearance,'dialogue','creation-sprite')+'<div class="creation-caption"><b>'+c.name+'</b><small>'+heightFor('hero',selectedClass).toFixed(2).replace('.',',')+' m · '+a.role+'</small><div class="creation-meters"><span>'+c.hp+' PV</span><span>'+c.energy+' '+c.resource+'</span></div></div></div><div class="creation-fields"><label>Nome<input name="name" maxlength="32" placeholder="'+(selectedClass==='barbaro'?'Brutus':'Nome do aventureiro')+'" value="'+esc(profileName)+'" required></label><div class="appearance-picker">'+act('Masculino','appearance','data-id="masculine"',false,selectedAppearance==='masculine'?'selected':'')+act('Feminino','appearance','data-id="feminine"',false,selectedAppearance==='feminine'?'selected':'')+'</div><div class="compact-classes">'+Object.entries(classes).map(([id,d])=>act('<span style="color:'+archetypes[id].color+'">'+d.icon+'</span> '+d.name,'class','data-id="'+id+'"',false,'compact-class '+(id===selectedClass?'selected':''))).join('')+'</div>'+abilityStats(a.attributes)+'<div class="creation-power">'+act('Habilidades e magias · '+a.abilities.length,'class-powers','',false,'secondary')+'</div><button class="primary" type="submit">Salvar personagem</button></div></form></main>';
+ const c=classes[selectedClass],a=archetypes[selectedClass],stats=characterStats(selectedClass,buildDraft),race=races[buildDraft.race];
+ return '<main class="setup-screen character-creation"><div class="setup-heading">'+act('←','roster','',false,'back')+'<div><h1>Criar personagem</h1><p>Nível 1 · '+a.role+'</p></div></div><form id="profile" class="character-editor build-editor"><div class="creation-visual" style="--class-color:'+a.color+'">'+locationArt('porto','creation-art')+'<div class="creation-figure">'+sprite('hero',selectedClass,c.name,selectedAppearance,'dialogue','creation-sprite',buildDraft.race)+'<div class="creation-caption"><b>'+c.name+'</b><small>'+race.name+' · '+heightFor('hero',selectedClass,buildDraft.race).toFixed(2).replace('.',',')+' m</small><div class="creation-meters"><span>'+stats.hp+' PV</span><span>'+stats.energy+' '+c.resource+'</span></div>'+(buildDraft.race!=='humano'?'<small class="race-art-note">Arte de classe provisória</small>':'')+'</div></div>'+allocation()+'</div><div class="creation-fields"><div class="identity-fields"><label>Nome<input name="name" maxlength="32" placeholder="Nome do aventureiro" value="'+esc(profileName)+'" required></label><label>Raça<select name="race">'+Object.entries(races).map(([id,r])=>'<option value="'+id+'" '+(id===buildDraft.race?'selected':'')+'>'+r.name+'</option>').join('')+'</select></label></div><div class="appearance-picker">'+act('Masculino','appearance','data-id="masculine"',false,selectedAppearance==='masculine'?'selected':'')+act('Feminino','appearance','data-id="feminine"',false,selectedAppearance==='feminine'?'selected':'')+'</div><div class="compact-classes">'+Object.entries(classes).map(([id,d])=>act('<span style="color:'+archetypes[id].color+'">'+d.icon+'</span> '+d.name,'class','data-id="'+id+'"',false,'compact-class '+(id===selectedClass?'selected':''))).join('')+'</div><div class="creation-power">'+act('Perícias · '+buildDraft.trained.length+'/2','train-skills','',false,'secondary')+act('Habilidades e árvore','class-powers','',false,'secondary')+'</div><button class="primary" type="submit" '+(!validBuild(selectedClass,buildDraft)?'disabled':'')+'>Salvar personagem</button></div></form></main>';
+}
+function trainingView(){const stats=characterStats(selectedClass,buildDraft);return '<p>Escolha duas perícias. Cada perícia treinada recebe +2 nos testes d20 correspondentes.</p><div class="training-grid">'+Object.entries(skills).map(([id,n])=>{const chosen=buildDraft.trained.includes(id);return act('<span>'+esc(n)+'</span><b>'+signed(stats.modifiers[id])+'</b>','toggle-training','data-id="'+id+'"',!chosen&&buildDraft.trained.length>=2,'training-option '+(chosen?'selected':''))}).join('')+'</div><p class="hint">'+buildDraft.trained.length+'/2 treinadas</p>'+act('Concluir','close','',false,'primary');}
+function treeView(h,creating=false,editable=false){
+ const selected=creating?[buildDraft.talent]:h.talents||[],points=creating?1:talentPoints(h);
+ return '<div class="tree-intro"><strong>'+(creating?'Escolha seu talento inicial':points+' pontos de talento disponíveis')+'</strong><p>Dois caminhos de especialização. Um ponto por nível; novos talentos exigem nível e pré-requisito.</p></div><div class="talent-tree">'+talentTrees[h.classId].map(branch=>'<div class="talent-branch"><h3>'+esc(branch.name)+'</h3>'+branch.nodes.map(n=>{const learned=selected.includes(n.id),available=creating?n.level===1:editable&&canLearn(h,n.id);return '<div class="talent-node '+(learned?'learned':available?'available':'locked')+'"><small>Nível '+n.level+' · '+(learned?'Aprendido':available?'Disponível':'Bloqueado')+'</small><b>'+esc(n.name)+'</b><p>'+esc(n.description)+'</p>'+(available&&!learned?act(creating?'Escolher':'Aprender',creating?'choose-talent':'learn-talent','data-id="'+n.id+'"',false,'talent-action'):'')+'</div>'}).join('')+'</div>').join('')+'</div>';
 }
 function world(){
  const p=profile();return '<main class="world-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="world-card"><div class="world-portrait">'+img('hero',p.classId,'world-hero',p.name,p.appearance)+'<div><b>'+esc(p.name)+'</b><small>'+classes[p.classId].name+'</small></div></div><h1>Os Sinos de Âmbar</h1><p>'+esc(campaign.premise)+'</p><div class="world-actions">'+act('Jogar solo','start-solo','',busy,'primary')+act('Criar sala online','create-room','',busy)+act('Entrar em uma sala','join-menu','',busy)+act('← Personagens','roster','',false,'quiet')+'</div></section></main>';
@@ -91,12 +104,12 @@ function stageCast(s){
  else {left=heroParticipant;right=defaultNPC;}
  const renderSide=(ref,side)=>{
   if(!ref)return '<div class="cast-side '+side+'"></div>';
-  const portrait=sprite(ref.kind,ref.artId,ref.name,ref.appearance,'dialogue',ref.kind==='enemy'?'opponent-sprite':'hero-sprite');
+  const portrait=sprite(ref.kind,ref.artId,ref.name,ref.appearance,'dialogue',ref.kind==='enemy'?'opponent-sprite':'hero-sprite',ref.race);
   const hp=ref.kind==='hero'?s.party.find(h=>h.id===ref.id):ref.kind==='enemy'?b?.enemy:null;
   const label=b&&hp?'<div class="cast-label"><b>'+esc(ref.name)+'</b>'+meter(hp.hp,hp.maxHp,'hp')+'</div>':'';
   return '<div class="cast-side '+side+'">'+portrait+label+'</div>';
  };
- const lm=left?displayMetrics(left.kind,left.artId,left.appearance):{height:0,width:0},rm=right?displayMetrics(right.kind,right.artId,right.appearance):{height:0,width:0};
+ const lm=left?displayMetrics(left.kind,left.artId,left.appearance,left.race):{height:0,width:0},rm=right?displayMetrics(right.kind,right.artId,right.appearance,right.race):{height:0,width:0};
  const maxHeight=Math.max(2.05,lm.height,rm.height),requiredWidth=Math.max(1,lm.width/(b?0.41:0.5),rm.width/(b?0.59:0.5));
  return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'hero-side':'listener-side')+renderSide(right,b?'opponent-side':'speaker-side')+'</div>';
 }
@@ -129,7 +142,7 @@ function mapView(s){
 function diary(s){return '<div class="diary-summary"><b>'+countDone(s)+'/10 missões</b><span>'+s.clues.length+' pistas</span><span>Dia '+s.day+'</span></div>'+campaign.acts.map((a,i)=>'<h3>'+esc(a)+'</h3>'+campaign.quests.filter(q=>q.act===i+1).map(q=>{const st=status(s,q);return '<div class="diary-row"><span class="status-icon '+st+'">'+({done:'✓',available:'!',combat:'⚔',locked:'·'}[st])+'</span><div><b>'+esc(st==='locked'?'Missão não descoberta':q.name)+'</b><small>'+esc(st==='locked'?'Complete as missões anteriores':campaign.locations[q.loc].name+' · '+({done:'Concluída',available:'Disponível',combat:'Em combate'}[st]))+'</small></div></div>'}).join('')).join('')+'<h3>Pistas</h3><div class="clues">'+(s.clues.length?s.clues.map(x=>'<span>◇ '+esc(x)+'</span>').join(''):'Nenhuma pista registrada.')+'</div><h3>Histórico</h3>'+s.log.slice().reverse().map(l=>'<div class="history-row"><small>Dia '+l.day+' · '+(category[l.kind]||'Registro')+'</small><p>'+esc(l.text)+'</p></div>').join('')}
 function questMenu(s){const q=questsHere(s);return q.length?q.map(q=>'<article class="mission"><div class="mission-head">'+img('npc',q.npc,'portrait',campaign.npcs[q.npc].name)+'<div><small>'+esc(campaign.npcs[q.npc].name)+'</small><h3>'+esc(q.name)+'</h3></div></div><p>'+esc(q.brief)+'</p>'+q.choices.map((c,i)=>act('<b>'+esc(c.label)+'</b><small>'+esc(skills[c.skill])+' · '+(c.dc>20?'Combate':'ND '+c.dc)+'</small>','prepare-quest','data-id="'+q.id+'" data-choice="'+i+'"',!mine()||busy,'choice')).join('')+'<small>+'+q.xp+' XP · '+q.gold+' moedas</small></article>').join(''):'<p>Não há missões neste local.</p>'}
 function sheet(s,id){
- const h=s.party.find(p=>p.id===id)||activeHero(s),c=classes[h.classId];return '<div class="sheet-top">'+img('hero',h.classId,'sheet-art',h.name,h.appearance)+'<div><h3>'+esc(h.name)+'</h3><p>'+c.name+' · Nv. '+h.level+'</p><div class="stats-line"><span>Vida</span><b>'+h.hp+'/'+h.maxHp+'</b></div>'+meter(h.hp,h.maxHp,'hp')+'<div class="stats-line"><span>'+c.resource+'</span><b>'+h.energy+'/'+h.maxEnergy+'</b></div>'+meter(h.energy,h.maxEnergy,'mana')+'<small>'+h.xp+' XP · ◈ '+h.gold+'</small></div></div><h3>Atributos</h3>'+abilityStats(attributesFor(h))+'<h3>Habilidades e magias · '+archetypes[h.classId].role+'</h3>'+powersList(h.classId)+'<h3>Perícias</h3><div class="sheet-stats">'+Object.entries(h.modifiers).map(([id,v])=>'<span>'+skills[id]+' <b>+'+v+'</b></span>').join('')+'</div><h3>Equipamento</h3><p>'+esc(h.inventory.join(' · '))+'</p><div class="sheet-actions">'+act('Descansar','rest','',!mine()||!!s.combat||!!s.ending)+act('Usar poção','potion','',!mine()||!!s.ending||!activeHero(s).inventory.includes('Poção de viagem'))+'</div>';
+ const h=s.party.find(p=>p.id===id)||activeHero(s),c=classes[h.classId];return '<div class="sheet-top">'+img('hero',h.classId,'sheet-art',h.name,h.appearance)+'<div><h3>'+esc(h.name)+'</h3><p>'+c.name+' · '+raceName(h)+' · Nv. '+h.level+'</p><div class="stats-line"><span>Vida</span><b>'+h.hp+'/'+h.maxHp+'</b></div>'+meter(h.hp,h.maxHp,'hp')+'<div class="stats-line"><span>'+c.resource+'</span><b>'+h.energy+'/'+h.maxEnergy+'</b></div>'+meter(h.energy,h.maxEnergy,'mana')+'<small>'+h.xp+' XP · ◈ '+h.gold+'</small></div></div><h3>Atributos</h3>'+abilityStats(attributesFor(h))+'<h3>Habilidades e magias · '+archetypes[h.classId].role+'</h3>'+powersList(h.classId)+act('Árvore de talentos · '+talentPoints(h)+' pontos','talent-tree','data-id="'+esc(h.id)+'"',false,'secondary choice')+'<h3>Perícias</h3><div class="sheet-stats">'+Object.entries(h.modifiers).map(([id,v])=>'<span>'+skills[id]+(h.build?.trained.includes(id)?' · Treinada':'')+' <b>'+signed(v)+'</b></span>').join('')+'</div><h3>Equipamento</h3><p>'+esc(h.inventory.join(' · '))+'</p><div class="sheet-actions">'+act('Descansar','rest','',!mine()||!!s.combat||!!s.ending)+act('Usar poção','potion','',!mine()||!!s.ending||!activeHero(s).inventory.includes('Poção de viagem'))+'</div>';
 }
 function catalog(s){
  return '<h3>NPCs conhecidos</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',n.name)+'<b>'+esc(n.name)+'</b><small>'+esc(n.role)+'</small><p>'+esc(n.motivation)+'</p></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).map(([id,e])=>'<article>'+sprite('enemy',id,e.name,null,'battle','catalog-standee')+'<b>'+esc(e.name)+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(e.desc)+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!mine()||!!s.combat||!!s.ending)+'</article>').join('');
@@ -139,13 +152,15 @@ function settings(){return '<form id="keyform"><label>Chave Groq (opcional)<inpu
 function rollView(){
  if(!pending)return '<p>Nenhum teste pendente.</p>';
  const s=current(),h=activeHero(s),p=pending;
- return '<div class="roll-box"><small>'+esc(h.name)+'</small><h3>'+esc(p.label)+'</h3><div class="die3d '+(rolling?'rolling':'')+'"><span class="die-face one"></span><span class="die-face two"></span><span class="die-face three"></span><span class="die-face four"></span><span class="die-center">'+(rolling?'…':'d20')+'</span></div><div class="roll-details"><span>'+esc(skills[p.skill])+' <b>+'+(h.modifiers[p.skill]+Math.floor((h.level-1)/2))+'</b></span><span>ND <b>'+p.dc+'</b></span></div>'+act(rolling?'Rolando…':'Rolar d20','confirm-roll','',rolling||busy||!mine(),'primary roll-button')+'</div>';
+ return '<div class="roll-box"><small>'+esc(h.name)+'</small><h3>'+esc(p.label)+'</h3><div class="die3d '+(rolling?'rolling':'')+'"><span class="die-face one"></span><span class="die-face two"></span><span class="die-face three"></span><span class="die-face four"></span><span class="die-center">'+(rolling?'…':'d20')+'</span></div><div class="roll-details"><span>'+esc(skills[p.skill])+' <b>'+signed(h.modifiers[p.skill]+Math.floor((h.level-1)/2))+'</b></span><span>ND <b>'+p.dc+'</b></span></div>'+act(rolling?'Rolando…':'Rolar d20','confirm-roll','',rolling||busy||!mine(),'primary roll-button')+'</div>';
 }
 function modal(){
  if(!overlay)return '';
  const s=current(),kind=overlay.kind;let title='',body='',wide=false;
  if(kind==='map'){title='Mapa de Véspera';body=mapView(s);wide=true}
- else if(kind==='class-powers'){title=classes[selectedClass].name+' · habilidades';body=powersList(selectedClass)}
+ else if(kind==='class-powers'){title=classes[selectedClass].name+' · habilidades';body='<h3>Poderes de classe</h3>'+powersList(selectedClass)+treeView({classId:selectedClass,level:1},true)+act('Concluir','close','',false,'primary')}
+ else if(kind==='train-skills'){title='Treinar perícias';body=trainingView()}
+ else if(kind==='talent-tree'){const h=s.party.find(p=>p.id===overlay.id)||activeHero(s);title='Árvore · '+classes[h.classId].name;body=treeView(h,false,mine()&&activeHero(s).id===h.id&&storyIndex>=storyPages(s).length-1&&!s.combat&&!s.ending)}
  else if(kind==='arena'){title='Posição tática';body=arena(s)}
  else if(kind==='powers'){title='Poderes disponíveis';body=battlePowers(s)}
  else if(kind==='hunts'){title='Encontros de exploração';body=availableHunts(s).map(([id,v])=>'<article class="mission">'+sprite('enemy',v.enemy,campaign.enemies[v.enemy].name,null,'battle','hunt-sprite')+'<h3>'+esc(campaign.enemies[v.enemy].name)+'</h3><p>'+esc(v.intro)+'</p>'+act('Investigar encontro','hunt','data-id="'+id+'"',!mine()||!!s.combat,'primary')+'</article>').join('')}
@@ -157,7 +172,7 @@ function modal(){
  else if(kind==='settings'){title='Configurações';body=settings()}
  else if(kind==='roll'){title='Teste de habilidade';body=rollView()}
  else if(kind==='join'){title='Entrar em uma sala';body='<form id="joinform"><label>Convite completo<input name="invite" value="'+esc(joinCode)+'" placeholder="MRP-..." required></label><button type="submit" class="primary" '+(busy?'disabled':'')+'>Entrar</button></form>'}
- else if(kind==='add'){title='Adicionar aliado';body='<form id="addform"><label>Nome<input name="name" maxlength="32" required></label><label>Classe<select name="classId">'+Object.entries(classes).map(([id,c])=>'<option value="'+id+'">'+c.name+'</option>').join('')+'</select></label><label>Visual<select name="appearance"><option value="masculine">Masculino</option><option value="feminine">Feminino</option></select></label><button class="primary" type="submit">Adicionar</button></form>'}
+ else if(kind==='add'){title='Adicionar aliado';body='<form id="addform"><label>Nome<input name="name" maxlength="32" required></label><label>Classe<select name="classId">'+Object.entries(classes).map(([id,c])=>'<option value="'+id+'">'+c.name+'</option>').join('')+'</select></label><label>Raça<select name="alliedRace">'+Object.entries(races).map(([id,r])=>'<option value="'+id+'">'+r.name+'</option>').join('')+'</select></label><p class="hint">Ficha inicial recomendada da classe.</p><label>Visual<select name="appearance"><option value="masculine">Masculino</option><option value="feminine">Feminino</option></select></label><button class="primary" type="submit">Adicionar</button></form>'}
  return '<div class="overlay"><section class="modal '+(wide?'wide-modal':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="modal-head"><h2>'+title+'</h2>'+act('×','close','aria-label="Fechar"',rolling,'close')+'</div><div class="modal-body">'+body+'</div></section></div>';
 }
 function render(){
@@ -199,7 +214,7 @@ async function narrative(intent,opts){
 }
 async function beginRoom(join=false,invite=''){
  if(!profile()||busy)return;busy=true;render();try{
-  const p=profile(),result=join?await joinRoom(invite,p.name,p.classId,read(ROOM),p.appearance):await createRoom(p.name,p.classId,p.appearance);
+  const p=profile(),result=join?await joinRoom(invite,p.name,p.classId,read(ROOM),p.appearance,profileBuild(p)):await createRoom(p.name,p.classId,p.appearance,profileBuild(p));
   room=result.room;remote=result.data;save(ROOM,room);overlay=null;screen=remote.started?'game':'lobby';storyOffset=0;aiText='';
  }catch(e){notice=e.message;}finally{busy=false;render();}
 }
@@ -209,6 +224,7 @@ root.addEventListener('input',e=>{
  if(e.target.name==='invite')joinCode=e.target.value;
 });
 root.addEventListener('change',async e=>{
+ if(e.target.name==='race'&&screen==='edit'&&Object.hasOwn(races,e.target.value)){buildDraft.race=e.target.value;render();}
  if(e.target.name==='skill')selectedSkill=e.target.value;
  if(e.target.name==='target'){selectedTarget=e.target.value;if(selectedTarget.startsWith('npc:'))selectedNPC=selectedTarget.slice(4);}
  if(e.target.id==='fileimport'){try{const s=JSON.parse(await e.target.files[0].text());if(!validSave(s))throw Error('Arquivo incompatível.');state=s;save(LOCAL,s);room=null;remote=null;initGame();}catch(err){notify(err.message)}}
@@ -216,14 +232,22 @@ root.addEventListener('change',async e=>{
 root.addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,id=b.dataset.id;
  if(a==='home'){toHome();return}
- if(a==='new-profile'){const slot=profiles.findIndex(p=>!p);if(slot<0){screen='roster';render();notify('Quatro personagens salvos. Escolha um para editar.');return;}editingSlot=slot;profileName='';selectedClass='guerreiro';selectedAppearance='masculine';screen='edit';render();return}
+ if(a==='new-profile'){const slot=profiles.findIndex(p=>!p);if(slot<0){screen='roster';render();notify('Quatro personagens salvos. Escolha um para editar.');return;}editingSlot=slot;profileName='';selectedClass='guerreiro';selectedAppearance='masculine';buildDraft=recommendedBuild(selectedClass);screen='edit';render();return}
  if(a==='roster'){screen='roster';overlay=null;render();return}
  if(a==='select-slot'){selectedSlot=Number(b.dataset.slot);render();return}
- if(a==='edit-slot'){editingSlot=Number(b.dataset.slot);const p=profiles[editingSlot];profileName=p?.name||'';selectedClass=p?.classId||'guerreiro';selectedAppearance=p?.appearance||'masculine';screen='edit';render();return}
+ if(a==='edit-slot'){editingSlot=Number(b.dataset.slot);const p=profiles[editingSlot];profileName=p?.name||'';selectedClass=p?.classId||'guerreiro';selectedAppearance=p?.appearance||'masculine';buildDraft=p?structuredClone(profileBuild(p)):recommendedBuild(selectedClass);screen='edit';render();return}
  if(a==='appearance'){selectedAppearance=id;render();return}
- if(a==='class'){selectedClass=id;render();return}
+ if(a==='class'&&Object.hasOwn(classes,id)){if(id!==selectedClass){selectedClass=id;buildDraft=recommendedBuild(id,buildDraft.race);}render();return}
+ if(a==='attribute'){const i=Number(id),delta=Number(b.dataset.delta);if(Number.isInteger(i)&&i>=0&&i<6&&[1,-1].includes(delta)){const next=buildDraft.base[i]+delta;if(next>=ATTRIBUTE_MIN&&next<=ATTRIBUTE_MAX&&(delta<0||pointsLeft(buildDraft.base)>0))buildDraft.base[i]=next;render();}return}
+ if(a==='recommend-build'){buildDraft.base=recommendedBuild(selectedClass,buildDraft.race).base;render();return}
+ if(a==='reset-attributes'){buildDraft.base=Array(6).fill(ATTRIBUTE_MIN);render();return}
+ if(a==='train-skills'){open('train-skills');return}
+ if(a==='toggle-training'&&Object.hasOwn(skills,id)){const selected=buildDraft.trained;if(selected.includes(id))buildDraft.trained=selected.filter(x=>x!==id);else if(selected.length<2)selected.push(id);render();return}
+ if(a==='choose-talent'&&talentTrees[selectedClass].some(b=>b.nodes[0].id===id)){buildDraft.talent=id;render();return}
+ if(a==='talent-tree'){open('talent-tree',id);return}
+ if(a==='learn-talent'){await dispatch({type:'learnTalent',id});return}
  if(a==='world'){if(profile()){screen='world';render();}return}
- if(a==='start-solo'){if(state&&!confirm('Substituir a campanha solo existente? Exporte seu progresso antes.'))return;state=newGame(createCharacter(profile().name,profile().classId,undefined,profile().appearance));save(LOCAL,state);initGame();return}
+ if(a==='start-solo'){if(state&&!confirm('Substituir a campanha solo existente? Exporte seu progresso antes.'))return;state=newGame(createCharacter(profile().name,profile().classId,undefined,profile().appearance,profileBuild(profile())));save(LOCAL,state);initGame();return}
  if(a==='resume-solo'){if(state){room=null;remote=null;initGame()}return}
  if(a==='create-room'){await beginRoom();return}
  if(a==='join-menu'){open('join');return}
@@ -256,10 +280,10 @@ root.addEventListener('click',async e=>{
 });
 root.addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target,d=new FormData(f);
- if(f.id==='profile'){const name=String(d.get('name')).trim();if(!name||name.length>32)return;profiles[editingSlot]={name,classId:selectedClass,appearance:selectedAppearance};selectedSlot=editingSlot;save(PROFILES,profiles);screen='roster';render();return}
+ if(f.id==='profile'){const name=String(d.get('name')).trim();if(!name||name.length>32)return;if(!validBuild(selectedClass,buildDraft)){notify('Distribua os pontos e treine duas perícias antes de salvar.');return;}profiles[editingSlot]={name,classId:selectedClass,appearance:selectedAppearance,build:structuredClone(buildDraft)};selectedSlot=editingSlot;save(PROFILES,profiles);screen='roster';render();return}
  if(f.id==='joinform'){await beginRoom(true,String(d.get('invite')));return}
  if(f.id==='keyform'){save(KEY,String(d.get('key')).trim());clearOverlay();notify('Configuração salva no navegador.');return}
- if(f.id==='addform'){try{await dispatch({type:'addHero',hero:createCharacter(String(d.get('name')),String(d.get('classId')),undefined,String(d.get('appearance')))});}catch(e){notify(e.message)}return}
+ if(f.id==='addform'){try{await dispatch({type:'addHero',hero:createCharacter(String(d.get('name')),String(d.get('classId')),undefined,String(d.get('appearance')),recommendedBuild(String(d.get('classId')),String(d.get('alliedRace')||'humano')))});}catch(e){notify(e.message)}return}
  if(f.id==='composer'){
   const text=String(d.get('intent')).trim();if(!text||!mine())return;draft=text;
   if(mode==='speech'){const raw=String(d.get('target')),target=raw.includes(':')?raw:'npc:'+raw;const ok=await dispatch({type:'speak',text,target});if(ok){draft='';render();if(target.startsWith('npc:'))await narrative(text,{mode:'speech',target:target.slice(4)});}}

@@ -26,13 +26,13 @@ async function write(room,data,updateTime){
  const suffix=updateTime?'?currentDocument.updateTime='+encodeURIComponent(updateTime):'?currentDocument.exists=false';
  return req(roomAddress(room)+suffix,'PATCH',await sealRoom(data,room.secret));
 }
-export async function createRoom(name,classId,appearance='masculine'){
+export async function createRoom(name,classId,appearance='masculine',build=null){
  const room={id:randomHex(12),secret:randomHex(32),player:randomHex(16)};
- const hero=createCharacter(name,classId,room.player,appearance);const data={schema:1,host:room.player,started:false,members:[room.player],game:newGame(hero)};
+ const hero=createCharacter(name,classId,room.player,appearance,build);const data={schema:1,host:room.player,started:false,members:[room.player],game:newGame(hero)};
  await write(room,data);return {room,data};
 }
 export const inviteFor=room=>'MRP-'+room.id+'-'+room.secret;
-export async function joinRoom(invite,name,classId,savedRoom=null,appearance='masculine'){
+export async function joinRoom(invite,name,classId,savedRoom=null,appearance='masculine',build=null){
  const room={...parseInvite(invite),player:randomHex(16)};
  if(savedRoom?.id===room.id&&savedRoom?.secret===room.secret)room.player=savedRoom.player;
  const {data,updateTime}=await openRoom(room);
@@ -40,7 +40,7 @@ export async function joinRoom(invite,name,classId,savedRoom=null,appearance='ma
  if(data.started)throw Error('A aventura já iniciou. Use o mesmo navegador para voltar.');
  if(data.members.length>=4)throw Error('Sala cheia (máximo 4).');
  if(data.game.party.some(p=>p.name.toLowerCase()===name.trim().toLowerCase()))throw Error('Nome de personagem já usado nesta sala.');
- data.game=reduce(data.game,{type:'addHero',hero:createCharacter(name,classId,room.player,appearance)});data.members.push(room.player);await write(room,data,updateTime);return {room,data};
+ data.game=reduce(data.game,{type:'addHero',hero:createCharacter(name,classId,room.player,appearance,build)});data.members.push(room.player);await write(room,data,updateTime);return {room,data};
 }
 export const everyoneSeen=data=>!data.started||!!data.frame&&data.members.every(id=>data.frame.seen.includes(id));
 export const seenCount=data=>data.frame?.seen?.filter(id=>data.members.includes(id)).length||0;
