@@ -342,3 +342,17 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .immersive-scene .scene-bottom{position:relative;inset:auto;grid-column:1/-1;grid-row:6;padding:0;min-width:0}
 .immersive-scene .battle-card-scene{position:relative;inset:auto;grid-column:1/-1;grid-row:2;width:100%;min-height:0;max-height:100%;margin:0 auto}
 @media(max-width:700px){.immersive-scene .scene-tools .tool,.immersive-scene .objective .tool{padding:4px 8px;font-size:10px}.immersive-scene .objective-button{padding:4px 7px}.immersive-scene .scene-dialogue-text{max-height:min(12dvh,75px)}}
+
+/* Dialogue above the cast; controls stay in a bottom dock. */
+.immersive-scene{grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto}
+.immersive-scene .scene-bottom{display:contents}
+.immersive-scene .scene-bottom>.scene-dialogue{position:relative;grid-column:1/-1;grid-row:2;justify-self:center;z-index:8}
+.immersive-scene .stage-cast,.immersive-scene .stage-cast.fighting{grid-row:3;padding:0;align-self:end}
+.immersive-scene .stage-cast .cast-side:first-child{justify-content:flex-start}
+.immersive-scene .stage-cast .cast-side:last-child{justify-content:flex-end}
+.immersive-scene .stage-cast .cast-side:before{display:none}
+.immersive-scene .compact-party,.immersive-scene .compact-npcs{grid-row:4}
+.immersive-scene .objective{grid-row:5}
+.immersive-scene .scene-tools{grid-row:6}
+.immersive-scene .scene-bottom>.scene-controls{grid-column:1/-1;grid-row:7;justify-self:center;z-index:8}
+.immersive-scene .battle-card-scene{grid-row:2/4}
