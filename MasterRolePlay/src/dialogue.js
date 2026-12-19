@@ -27,5 +27,6 @@ export function describeLine(s,line){
    if(from){actor=from;speaker=from.name;text=text.slice(ix+1).trim();recipient=names.find(p=>p&&prefix===from.name+' para '+p.name)||null;}
   }
  }
- return {speaker,text,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,battleNarration:!!line.battleNarration,source:line.source};
+ const combatActions=Array.isArray(line.combatActions)?line.combatActions.map(a=>({actor:resolveParticipant(s,a.actor),recipient:resolveParticipant(s,a.recipient),text:String(a.body??a.text??''),roll:a.roll||null,damage:a.damage})).filter(a=>a.actor&&a.recipient):null;
+ return {speaker,text,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,combatActions,battleNarration:!!line.battleNarration,source:line.source};
 }

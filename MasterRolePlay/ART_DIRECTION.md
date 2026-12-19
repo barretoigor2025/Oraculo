@@ -42,3 +42,43 @@ Evitar o mesmo molde facial com cabelos diferentes. Cada personagem deve ser rec
 - NPCs: personalidade e traços próprios, diferentes idades, rostos e biotipos. Não repetir o molde dos heróis.
 
 Na interface, o receptor da fala fica à esquerda e o emissor à direita, tanto no avatar quanto nos sprites de corpo inteiro. As alturas são medidas da cabeça aos pés e as armas não contam como estatura.
+
+## Cartas de combate — padrão comum
+
+As 12 artes de classe (seis classes, dois visuais) são retratos individuais
+de busto que preservam a identidade das artes de diálogo. A moldura é feita
+na interface: mesma dimensão, proporção, texto e borda dourada em todas as
+cartas, sem incorporá-la ao arquivo de imagem. O atacante sempre ocupa a
+direita e se volta para a esquerda; o alvo ocupa a esquerda e olha para a
+direita. Espelhamento apenas quando a orientação nativa exigir. Ataques
+fazem a carta avançar; o alvo treme apenas quando o registro real indica
+dano positivo. Inimigos usam provisoriamente as silhuetas existentes,
+sem gerar novos retratos até a decisão sobre o bestiário.
+
+O apresentador aceita eventos com `combatActions`, uma lista de ações com
+`actor`, `recipient`, `body`, `roll` e `damage`, e mantém uma carta por participante.
+Resultados independentes são apresentados no centro. Isso prepara o suporte
+visual para ataques conjuntos, mas não muda a economia de turnos nem permite
+ao mestre executar ações em nome de outro jogador.
+
+## Próxima etapa de arte racial
+
+As raças têm escala e bônus mecânicos implementados. Além do tamanho,
+cada uma deve ter anatomia própria — não apenas uma mudança de cor:
+- Humano: anatomia e idade variadas conforme classe, sem orelhas pontudas.
+- Elfo: orelhas pontudas discretas, rostos angulares e alongados, estrutura
+  mais esguia, mas guerreiro e bárbaro mantêm massa muscular condizente.
+- Anão: altura menor e centro de gravidade baixo, ombros largos, braços e
+  mãos fortes, rostos sólidos; sem proporções caricatas ou chibi.
+- Meio-orc: porte maior, ombros e mandíbula pronunciados, presas discretas,
+  traços faciais próprios e variedade de expressão; não tornar todos bárbaros.
+
+Todas as combinações mantêm cor de classe, personalidade, armas equivalentes
+nos dois visuais e proporção em metros. A mesma identidade precisa ter arte
+de diálogo e carta de combate. Quatro raças × seis classes × dois visuais =
+48 identidades, 96 artes finais somando diálogo e carta. A matriz humana
+está completa; faltam 36 identidades não humanas (72 artes). Até sua
+produção individual, o jogo identifica a arte humana substituta e aplica
+somente a escala racial real. Os registros aceitam futuras variantes por
+raça/classe/visual sem migrar fichas. Não gerar todas as combinações de uma
+vez: aprovar primeiro a identidade de cada raça e produzir em lotes.

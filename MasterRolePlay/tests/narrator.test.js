@@ -42,3 +42,35 @@ test('rolagem anterior não pertence a uma cena sem teste',()=>{
  assert.ok(s.log.find(l=>l.revision===s.revision&&l.kind==='narrador').roll);
  s=reduce(s,{type:'hunt',id:'docas'});assert.equal(s.log.filter(l=>l.revision===s.revision&&l.roll).length,0);
 });
+
+import {cardMotion,mirrorCard} from '../src/presentation.js';
+test('cartas de todas as classes, frente a frente, impacto somente com dano real',()=>{
+ for(const id of ['guerreiro','mago','ladrao','arqueiro','novico','barbaro']){
+  let s=newGame(createCharacter('Herói',id,'h'));s=reduce(s,{type:'hunt',id:'docas'});
+  const idle=battlePair(s,describeLine(s,s.log.at(-1)));
+  assert.equal(idle.attacker.artId,id);
+  assert.equal(mirrorCard(idle.attacker,'right'),false);
+  assert.equal(mirrorCard(idle.attacker,'left'),true);
+  assert.equal(mirrorCard(idle.target,'left'),true);
+  const hit={kind:'combate',actor:{kind:'hero',id:'h'},recipient:{kind:'enemy',id:'caranguejo'},text:'Ataque',roll:{die:20,success:true},damage:9};
+  const pair=battlePair(s,describeLine(s,hit));
+  assert.equal(cardMotion(pair,pair.attacker,'right'),'strike');
+  assert.equal(cardMotion(pair,pair.target,'left'),'impact');
+  const miss=battlePair(s,describeLine(s,{...hit,damage:0,roll:{die:1,success:false}}));
+  assert.equal(cardMotion(miss,miss.attacker,'right'),'strike');
+  assert.equal(cardMotion(miss,miss.target,'left'),'idle');
+ }
+});
+test('ações conjuntas preservam duas cartas e dois resultados independentes',()=>{
+ let s=newGame(createCharacter('Brutus','barbaro','b'));
+ s=reduce(s,{type:'addHero',hero:createCharacter('Lia','guerreiro','g')});
+ s=reduce(s,{type:'hunt',id:'docas'});
+ const line={kind:'combate',text:'Dois aventureiros atacam.',combatActions:[
+ {actor:{kind:'hero',id:'b'},recipient:{kind:'enemy',id:'caranguejo'},text:'Machado',roll:{die:17,success:true},damage:8},
+ {actor:{kind:'hero',id:'g'},recipient:{kind:'enemy',id:'caranguejo'},text:'Espada',roll:{die:4,success:false},damage:0}
+ ]};
+ const p=battlePair(s,describeLine(s,line));
+ assert.deepEqual(p.attackers.map(a=>a.id),['b','g']);assert.deepEqual(p.targets.map(a=>a.id),['caranguejo']);
+ assert.deepEqual(p.actions.map(a=>a.roll.die),[17,4]);
+ assert.equal(cardMotion(p,p.target,'left'),'impact');
+});

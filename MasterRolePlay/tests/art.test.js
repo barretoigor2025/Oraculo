@@ -25,3 +25,29 @@ test('todo NPC e adversário tem arte WebP individual',()=>{
   assert.ok(heightFor('hero','barbaro')>heightFor('hero','guerreiro'));
   assert.ok(heightFor('hero','guerreiro')>heightFor('hero','ladrao'));
 });
+
+import {creationSize,creationScale,battlePortraitSrc,battlePortraits} from '../src/sprites.js';
+test('escala comum conserva altura e chão de todas as classes e raças',()=>{
+ for(const [w,h] of [[150,230],[285,390],[120,205],[480,410]]){
+  const rogue=creationSize('ladrao','feminine','humano',w,h),barb=creationSize('barbaro','feminine','humano',w,h);
+  assert.equal(rogue.pixelsPerMetre,barb.pixelsPerMetre);
+  assert.ok(barb.bodyHeight>rogue.bodyHeight);
+  assert.ok(Math.abs(barb.bodyHeight/rogue.bodyHeight-2.05/1.7)<.0001);
+  for(const id of Object.keys(heroHeight))for(const appearance of ['masculine','feminine'])for(const race of ['humano','elfo','anao','meioorc']){
+   const size=creationSize(id,appearance,race,w,h);assert.ok(size.width<=w+.001);assert.ok(size.height<=h+.001);
+   assert.equal(size.pixelsPerMetre,rogue.pixelsPerMetre);
+  }
+ }
+ assert.ok(creationScale.height>2.2);
+});
+test('12 retratos de combate individuais e arquivo separado da arte normal',()=>{
+ const urls=[];
+ for(const id of Object.keys(heroHeight))for(const appearance of ['masculine','feminine']){
+  const url=battlePortraitSrc(id,appearance,'humano');
+  assert.ok(url);assert.notEqual(url,spriteSrc('hero',id,appearance));urls.push(url);
+  assert.equal(readFileSync(new URL(url)).toString('ascii',8,12),'WEBP');
+  assert.equal(battlePortraitSrc(id,appearance,'anao'),url,'arte racial ainda provisória');
+ }
+ assert.equal(new Set(urls).size,12);
+ assert.equal(Object.keys(battlePortraits).length,6);
+});

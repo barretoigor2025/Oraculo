@@ -258,20 +258,35 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 @media(max-width:350px){.build-editor .creation-visual{grid-template-columns:minmax(0,40fr) minmax(0,60fr)}.allocation-row{grid-template-columns:minmax(0,1fr) 24px 20px 24px}.attribute-step{width:24px}}
 .keyboard-open .build-editor{overflow:auto}
 
-/* Experimental barbarian combat presentation: actual actor always enters from
-   the right, target from the left. Original standing sprites are untouched. */
-.battle-card-scene{position:absolute;z-index:6;top:188px;bottom:84px;left:2%;right:2%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:clamp(5px,1.2vw,16px);align-items:center;justify-content:center;max-width:1000px;margin:auto;isolation:isolate}
-.battle-card{margin:0;min-width:0;max-height:100%;height:min(100%,340px);display:flex;flex-direction:column;overflow:hidden;position:relative;border:1px solid #b3aa8c;border-radius:12px;background:radial-gradient(ellipse at 50% 42%,#65717a8f,#172838ed 72%);box-shadow:0 10px 28px #0009}
-.battle-card.right-card{border-color:#dbb77b;background:radial-gradient(ellipse at 50% 42%,#955c3e99,#251b23ed 72%)}
-.battle-card .card-fighter-art{flex:1;min-height:0;overflow:hidden}
-.card-fighter-art img{width:100%;height:100%;display:block;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 2px 7px #0008)}
-.barbarian-card .card-fighter-art img{object-fit:cover;object-position:center top}
-.left-card.barbarian-card img{transform:scaleX(-1)}
-.battle-card figcaption{display:grid;gap:3px;min-height:42px;padding:6px 7px 7px;background:#111d2bdf;border-top:1px solid #b3aa8c55;text-align:center}
-.battle-card figcaption small{font-size:9px;letter-spacing:.08em;color:#b8cadd;font-weight:800}
-.battle-card.right-card figcaption small{color:#ffd6a0}
-.battle-card figcaption b{font-size:clamp(10px,2vw,16px);overflow-wrap:anywhere;line-height:1.15;color:#fff1db}
-.battle-card figcaption .meter{height:4px}
+
+/* Constant scene scale: the largest racial / class silhouette sets the
+   pixels-per-metre budget. The feet share a baseline; widths never cause
+   independent resizing (a rogue cannot appear taller than a barbarian). */
+.build-editor .creation-visual{grid-template-columns:minmax(0,47fr) minmax(0,53fr)}
+.build-editor .creation-figure{padding:5px 3px 5px}
+.creation-standing{flex:1 1 0;min-height:0;min-width:0;width:100%;display:flex;justify-content:center;align-items:flex-end;container-type:size;position:relative}
+.build-editor .creation-standing .creation-sprite{flex:0 0 auto;width:auto;max-width:none;max-height:100%;height:calc(100% * var(--render-height) / var(--scale-height));object-fit:contain;object-position:center bottom;filter:drop-shadow(0 5px 7px #0009)}
+@supports(height:1cqh){.build-editor .creation-standing .creation-sprite{height:min(calc(100cqh * var(--render-height) / var(--scale-height)),calc(100cqw * var(--render-height) / var(--scale-width)))}}
+.build-editor .creation-caption{flex:0 0 73px;height:73px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:2px}
+.build-editor .creation-caption .creation-meters{margin-top:0}
+@media(max-width:700px){.build-editor .creation-visual{grid-template-columns:minmax(0,47fr) minmax(0,53fr)}.build-editor .creation-caption{height:65px;flex-basis:65px}}
+@media(max-width:350px){.build-editor .creation-visual{grid-template-columns:minmax(0,43fr) minmax(0,57fr)}}
+
+/* All combat cards have identical frames and proportions, regardless of art.
+   The two equal-width lanes also accommodate coordinated multi-card events. */
+.battle-card-scene{--card-gap:6px;position:absolute;z-index:6;top:188px;bottom:84px;left:2%;right:2%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:clamp(5px,1.2vw,16px);align-items:center;justify-content:center;max-width:1000px;margin:auto;isolation:isolate}
+.card-lane{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--card-gap)}
+.battle-card{box-sizing:border-box;margin:0;flex:0 0 auto;min-width:0;width:min(100%,228px);aspect-ratio:5 / 8;height:auto;max-height:calc((100% - (var(--stack-count,1) - 1) * var(--card-gap)) / var(--stack-count,1));display:flex;flex-direction:column;overflow:hidden;position:relative;border:3px solid transparent;border-radius:12px;background:linear-gradient(155deg,#344350,#101823 74%) padding-box,linear-gradient(135deg,#fff3b3 0%,#dab35f 27%,#95612e 57%,#eac575 78%,#fff0ab 100%) border-box;box-shadow:0 0 0 1px #2b1d12,0 7px 20px #000b}
+.battle-card.right-card{background:linear-gradient(155deg,#4a302b,#171720 74%) padding-box,linear-gradient(135deg,#fff3b3 0%,#dab35f 27%,#95612e 57%,#eac575 78%,#fff0ab 100%) border-box}
+.battle-card::after{content:'';pointer-events:none;position:absolute;inset:1px;border:1px solid #ffedb34d;border-radius:8px;z-index:3}
+.battle-card .card-fighter-art{flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+.card-fighter-art img{width:100%;height:100%;display:block;object-fit:contain;object-position:center;filter:drop-shadow(0 2px 7px #0008)}
+.hero-combat-card .card-fighter-art img{object-fit:cover;object-position:50% 18%}
+.mirrored-card .card-fighter-art img{transform:scaleX(-1)}
+.battle-card figcaption{box-sizing:border-box;flex:0 0 55px;height:55px;display:grid;grid-template-rows:12px minmax(0,1fr) 4px;gap:3px;padding:5px 6px;background:#111d2bf2;border-top:1px solid #cba55999;text-align:center}
+.battle-card figcaption small{font-size:9px;letter-spacing:.065em;color:#e6c67d;font-weight:800;white-space:nowrap}
+.battle-card figcaption b{font-size:clamp(10px,2vw,15px);overflow:hidden;text-overflow:ellipsis;line-height:1.05;color:#fff1db;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.card-hp,.battle-card figcaption .meter{width:100%;height:4px;min-height:4px}
 .card-story{max-height:100%;align-self:center;padding:12px 10px;border-color:#e6cb8d89;background:linear-gradient(150deg,#122134f5,#142335ec);overflow:auto;scrollbar-width:thin}
 .card-story .scene-dialogue-text{font-size:clamp(13px,1.8vw,17px);max-height:none;min-height:3em;line-height:1.48}
 .card-story .advance-story{float:none;width:100%;padding:7px 4px;line-height:1.2}
@@ -279,12 +294,35 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .card-story .dialogue-meta{justify-content:center}
 .card-story .roll-pill{white-space:normal;display:block;text-align:center;font-weight:bold;font-size:clamp(11px,1.5vw,15px);line-height:1.4}
 .card-story .roll-pill small{display:block;font-size:10px;color:inherit}
+.joint-results{display:flex;flex-direction:column;gap:5px;margin-top:5px}
+.joint-result{display:grid;gap:3px;padding:5px 3px;border-bottom:1px solid #bda87577}
+.joint-result b{font-size:11px;color:#ffe0a0;overflow-wrap:anywhere}
+.joint-result small{font-size:11px;color:#f4f0e6;line-height:1.35}
 .card-combat .scene-shade{background:linear-gradient(180deg,#142536a3,#111a25a0 50%,#111923d9)}
 .card-combat .objective{display:none}
-.left-card.enter-card{animation:card-from-left .42s cubic-bezier(.22,.75,.28,1) both}
-.right-card.enter-card{animation:card-from-right .42s cubic-bezier(.22,.75,.28,1) both}
+.left-card.enter-card{animation:card-from-left .36s cubic-bezier(.22,.75,.28,1) both}
+.right-card.enter-card{animation:card-from-right .36s cubic-bezier(.22,.75,.28,1) both}
+.right-card.enter-card.strike-card{z-index:2;animation:card-strike .92s cubic-bezier(.22,.75,.32,1) both}
+.left-card.enter-card.impact-card{animation:card-impact .92s ease-out both}
 @keyframes card-from-left{from{transform:translateX(-62%);opacity:0}to{transform:translateX(0);opacity:1}}
 @keyframes card-from-right{from{transform:translateX(62%);opacity:0}to{transform:translateX(0);opacity:1}}
-@media(max-width:700px){.battle-card-scene{top:170px;bottom:80px;left:4px;right:4px;gap:4px;grid-template-columns:minmax(0,29fr) minmax(0,42fr) minmax(0,29fr)}.battle-card{height:min(78%,240px);border-radius:8px}.battle-card figcaption{padding:5px 3px}.battle-card figcaption b{font-size:10px}.battle-card figcaption small{font-size:8px}.card-story{padding:7px 5px}.card-event-title{font-size:10px}.card-story .scene-dialogue-text{font-size:12px;line-height:1.38}.card-story .scene-pages button{font-size:14px;padding:1px 5px}.card-story .scene-pages small{font-size:9px}.card-story .advance-story{font-size:11px}}
-@media(max-height:620px){.battle-card-scene{top:135px;bottom:75px}.battle-card{height:100%;max-height:260px}}
-@media(prefers-reduced-motion:reduce){.enter-card{animation:none!important}}
+@keyframes card-strike{
+ 0%{transform:translateX(62%);opacity:0}
+ 35%{transform:translateX(0);opacity:1}
+ 46%{transform:translateX(5%);opacity:1}
+ 56%{transform:translateX(-24%) scale(1.035);opacity:1}
+ 74%{transform:translateX(0);opacity:1}
+ 100%{transform:translateX(0);opacity:1}
+}
+@keyframes card-impact{
+ 0%{transform:translateX(-62%);opacity:0}
+ 35%,55%{transform:translateX(0);opacity:1}
+ 59%{transform:translateX(-6px) rotate(-1.4deg);opacity:1;filter:brightness(1.22)}
+ 64%{transform:translateX(5px) rotate(1.2deg);filter:brightness(1)}
+ 69%{transform:translateX(-3px) rotate(-.8deg)}
+ 74%{transform:translateX(2px)}
+ 82%,100%{transform:translateX(0);opacity:1}
+}
+@media(max-width:700px){.battle-card-scene{top:177px;bottom:80px;left:4px;right:4px;gap:4px;grid-template-columns:minmax(0,30fr) minmax(0,40fr) minmax(0,30fr)}.battle-card{border-radius:9px;border-width:3px}.battle-card::after{border-radius:5px}.battle-card figcaption{height:46px;flex-basis:46px;grid-template-rows:10px minmax(0,1fr) 4px;padding:3px 3px;gap:2px}.battle-card figcaption b{font-size:10px}.battle-card figcaption small{font-size:8px}.card-story{padding:7px 5px}.card-event-title{font-size:10px}.card-story .scene-dialogue-text{font-size:12px;line-height:1.38}.card-story .scene-pages button{font-size:14px;padding:1px 5px}.card-story .scene-pages small{font-size:9px}.card-story .advance-story{font-size:11px}}
+@media(max-height:620px){.battle-card-scene{top:135px;bottom:75px}}
+@media(prefers-reduced-motion:reduce){.battle-card.enter-card,.battle-card.enter-card.strike-card,.battle-card.enter-card.impact-card{animation:none!important}}

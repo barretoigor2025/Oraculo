@@ -38,7 +38,12 @@ export const heroHeight={guerreiro:1.82,mago:1.80,ladrao:1.70,arqueiro:1.80,novi
 export const npcHeight={maira:1.73,teodoro:1.9,isela:1.76,aru:1.83,lina:1.72,corven:1.86,nara:1.64,olmo:1.74};
 export const enemyHeight={saqueador:1.82,lodo:2.7,espectro:2.25,guardiao:3.25,corven:2.35,sapo:1.95,lobo:1.55,escorpiao:1.9,harpia:2.25,serpente:2.6,medusa:2.8,caranguejo:1.85};
 export const spriteKey=(kind,id,appearance,pose)=>kind==='hero'?'hero-'+id+'-'+(appearance==='feminine'?'f':'m')+'-dialogue':kind+'-'+id;
-export const spriteSrc=(kind,id,appearance,pose)=>spriteFiles[spriteKey(kind,id,appearance,pose)];
+// Race-specific art slots are deliberately empty until individually illustrated.
+export const racialSpriteFiles=Object.freeze({});
+export const racialBattlePortraitFiles=Object.freeze({});
+export const raceArtKey=(race,id,appearance)=>
+ [race,id,appearance==='feminine'?'f':'m'].join('-');
+export const spriteSrc=(kind,id,appearance,pose,race='humano')=>kind==='hero'&&racialSpriteFiles[raceArtKey(race,id,appearance)]||spriteFiles[spriteKey(kind,id,appearance,pose)];
 export const heightFor=(kind,id,race='humano')=>((kind==='hero'?heroHeight:kind==='npc'?npcHeight:enemyHeight)[id]||1.8)*(kind==='hero'?(races[race]?.heightScale||1):1);
 
 // Actual silhouette dimensions, with approximate head-to-floor fractions where weapons extend above the head.
@@ -77,3 +82,22 @@ const spriteMetrics={
   'npc-teodoro':[442,720,1]
 };
 export function displayMetrics(kind,id,appearance,race){const [w,h,f]=spriteMetrics[spriteKey(kind,id,appearance)]||[1,2,1];const height=heightFor(kind,id,race)/f;return {height,width:height*w/h};}
+
+// One common metre-to-pixel scale for the creator, independent of the art's width.
+// Reserve enough space for the largest / widest race-class combination, including weapons.
+export const creationScale=Object.freeze(Object.keys(heroHeight).flatMap(id=>['masculine','feminine'].flatMap(appearance=>Object.keys(races).map(race=>displayMetrics('hero',id,appearance,race)))).reduce((max,metric)=>({height:Math.max(max.height,metric.height),width:Math.max(max.width,metric.width)}),{height:0,width:0}));
+export function creationSize(id,appearance,race,viewportWidth,viewportHeight){
+ const m=displayMetrics('hero',id,appearance,race),pixelsPerMetre=Math.min(viewportWidth/creationScale.width,viewportHeight/creationScale.height);
+ return {width:m.width*pixelsPerMetre,height:m.height*pixelsPerMetre,bodyHeight:heightFor('hero',id,race)*pixelsPerMetre,pixelsPerMetre};
+}
+
+export const battlePortraits={
+ guerreiro:{masculine:new URL('../assets/sprites/guerreiro-card-m.webp',import.meta.url).href,feminine:new URL('../assets/sprites/guerreiro-card-f.webp',import.meta.url).href},
+ mago:{masculine:new URL('../assets/sprites/mago-card-m.webp',import.meta.url).href,feminine:new URL('../assets/sprites/mago-card-f.webp',import.meta.url).href},
+ ladrao:{masculine:new URL('../assets/sprites/ladrao-card-m.webp',import.meta.url).href,feminine:new URL('../assets/sprites/ladrao-card-f.webp',import.meta.url).href},
+ arqueiro:{masculine:new URL('../assets/sprites/arqueiro-card-m.webp',import.meta.url).href,feminine:new URL('../assets/sprites/arqueiro-card-f.webp',import.meta.url).href},
+ novico:{masculine:new URL('../assets/sprites/novico-card-m.webp',import.meta.url).href,feminine:new URL('../assets/sprites/novico-card-f.webp',import.meta.url).href},
+ barbaro:{masculine:new URL('../assets/sprites/barbarian-card-m.webp',import.meta.url).href,feminine:new URL('../assets/sprites/barbarian-card-f.webp',import.meta.url).href}
+};
+
+export const battlePortraitSrc=(id,appearance='masculine',race='humano')=>racialBattlePortraitFiles[raceArtKey(race,id,appearance)]||battlePortraits[id]?.[appearance==='feminine'?'feminine':'masculine'];
