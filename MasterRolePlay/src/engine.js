@@ -40,7 +40,7 @@ export const activeHero=s=>s.party[s.turn%s.party.length];
 export const stage=s=>s.quests.q08?.status==='done'?3:s.quests.q04?.status==='done'?2:1;
 export const status=(s,q)=>s.quests[q.id]?.status||(q.requires.every(id=>s.quests[id]?.status==='done')?'available':'locked');
 export const accessible=(s,loc)=>!!campaign.locations[loc]&&(s.visited.includes(loc)||campaign.quests.some(q=>q.loc===loc&&status(s,q)!=='locked'));
-function addLog(s,kind,text,meta={}){s.log.push({day:s.day,kind,text,revision:s.revision+1,...meta}); if(s.log.length>160)s.log.shift();}
+function addLog(s,kind,text,meta={}){s.log.push({day:s.day,location:s.location,kind,text,revision:s.revision+1,...meta}); if(s.log.length>160)s.log.shift();}
 function advance(s){s.turn=(s.turn+1)%s.party.length}
 const heroRef=h=>participant('hero',h.id);
 const npcRef=id=>participant('npc',id);
