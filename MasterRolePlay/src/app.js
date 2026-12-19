@@ -133,8 +133,8 @@ function stageCast(s){
  const npcId=loc.npcs.includes(selectedNPC)?selectedNPC:loc.npcs[0];
  const defaultNPC=npcId?resolveParticipant(s,participant('npc',npcId)):null;
  let left,right;
- if(b){left=resolveParticipant(s,participant('enemy',b.enemy.id));right=heroParticipant;}
- else {right=heroParticipant;left=[p.actor,p.recipient].find(x=>x?.kind==='npc')||defaultNPC;}
+ if(b){right=resolveParticipant(s,participant('enemy',b.enemy.id));left=heroParticipant;}
+ else {left=heroParticipant;right=[p.actor,p.recipient].find(x=>x?.kind==='npc')||defaultNPC;}
  const renderSide=(ref,side)=>{
   if(!ref)return '<div class="cast-side '+side+'"></div>';
   const portrait=sprite(ref.kind,ref.artId,ref.name,ref.appearance,'dialogue',ref.kind==='enemy'?'opponent-sprite':'hero-sprite',ref.race);
@@ -144,7 +144,7 @@ function stageCast(s){
  };
  const lm=left?displayMetrics(left.kind,left.artId,left.appearance,left.race):{height:0,width:0},rm=right?displayMetrics(right.kind,right.artId,right.appearance,right.race):{height:0,width:0};
  const maxHeight=Math.max(2.05,lm.height,rm.height),requiredWidth=Math.max(1,lm.width/(b?0.41:0.5),rm.width/(b?0.59:0.5));
- return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'opponent-side':'npc-side')+renderSide(right,b?'hero-side':'player-side')+'</div>';
+ return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'hero-side':'player-side')+renderSide(right,b?'opponent-side':'npc-side')+'</div>';
 }
 function composer(s){
  const h=activeHero(s),c=classes[h.classId],b=s.combat,loc=campaign.locations[s.location],last=storyIndex>=storyPages(s).length-1,ready=mine()&&!busy&&!s.ending&&last&&!narratorPending()&&readPage(s),waiting=room&&!everyoneSeen(remote);
