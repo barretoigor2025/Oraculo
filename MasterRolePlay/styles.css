@@ -180,3 +180,5 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 @media(max-width:700px){.dialogue-collapsed .stage-cast{bottom:92px}}
 .cast-side:before{content:'';position:absolute;bottom:1px;left:50%;width:48%;height:13px;transform:translateX(-50%);border-radius:50%;background:#080e1770;filter:blur(7px);z-index:-1;pointer-events:none}
 .scene-dialogue .roll-pill{font-size:10px}
+
+@media(min-width:701px) and (min-height:621px){.immersive-scene .scene-tools,.immersive-scene .objective{top:84px}.immersive-scene .compact-party{top:143px}.immersive-scene .compact-npcs{top:132px}}
