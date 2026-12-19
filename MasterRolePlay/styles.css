@@ -393,3 +393,13 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .character-creation .build-editor .creation-fields{flex:0 0 auto}
 .keyboard-open .character-creation .build-editor{scroll-padding-bottom:24px}
 @media(max-height:420px){.keyboard-open .immersive-scene .scene-dialogue{display:none}}
+
+/* Explicit composer-open layout, no :has dependency. */
+.game-screen.is-writing .immersive-scene{grid-template-rows:44px minmax(0,1fr) 48px 36px 34px minmax(100px,auto);padding-bottom:8px}
+.game-screen.is-writing .immersive-scene .scene-bottom>.scene-controls.writing{height:auto;min-height:100px;max-height:none;align-self:stretch;overflow:visible;margin:0;padding:6px}
+.game-screen.is-writing #composer{margin:0;display:grid;grid-template-rows:auto minmax(44px,auto);gap:5px}
+.game-screen.is-writing #composer .composer-options{margin:0}
+.game-screen.is-writing #composer .compose-row{height:44px;min-height:44px}
+.game-screen.is-writing #composer textarea{height:44px;min-height:44px;max-height:44px;margin:0}
+.game-screen.is-writing #composer .send{height:44px}
+.keyboard-open .game-screen.is-writing .immersive-scene{grid-template-rows:44px minmax(0,1fr) 0 0 0 minmax(100px,auto)}
