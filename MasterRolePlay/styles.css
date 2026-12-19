@@ -326,3 +326,19 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 @media(max-width:700px){.battle-card-scene{top:177px;bottom:80px;left:4px;right:4px;gap:4px;grid-template-columns:minmax(0,30fr) minmax(0,40fr) minmax(0,30fr)}.battle-card{border-radius:9px;border-width:3px}.battle-card::after{border-radius:5px}.battle-card figcaption{height:46px;flex-basis:46px;grid-template-rows:10px minmax(0,1fr) 4px;padding:3px 3px;gap:2px}.battle-card figcaption b{font-size:10px}.battle-card figcaption small{font-size:8px}.card-story{padding:7px 5px}.card-event-title{font-size:10px}.card-story .scene-dialogue-text{font-size:12px;line-height:1.38}.card-story .scene-pages button{font-size:14px;padding:1px 5px}.card-story .scene-pages small{font-size:9px}.card-story .advance-story{font-size:11px}}
 @media(max-height:620px){.battle-card-scene{top:135px;bottom:75px}}
 @media(prefers-reduced-motion:reduce){.battle-card.enter-card,.battle-card.enter-card.strike-card,.battle-card.enter-card.impact-card{animation:none!important}}
+
+/* Bottom-aligned scene: reserve real layout space for controls and dialogue. */
+.immersive-scene{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto auto;gap:4px;padding:6px;box-sizing:border-box}
+.immersive-scene .scene-hud{position:relative;inset:auto;grid-column:1/-1;grid-row:1;padding:3px 5px}
+.immersive-scene .stage-cast,.immersive-scene .stage-cast.fighting,.dialogue-collapsed .immersive-scene .stage-cast{position:relative;inset:auto;grid-column:1/-1;grid-row:2;min-height:0;width:100%;height:100%;padding:0 5%;box-sizing:border-box;align-items:flex-end}
+.immersive-scene .stage-cast .cast-side{align-items:flex-end;justify-content:center}
+.immersive-scene .stage-cast .standee:not(.fallback){height:calc(85% * var(--render-height,1.8) / var(--tallest,2.05));object-fit:contain;object-position:center bottom}
+@supports(height:1cqh){.immersive-scene .stage-cast .standee:not(.fallback){height:min(calc(85cqh * var(--render-height,1.8) / var(--tallest,2.05)),calc(90cqw * var(--render-height,1.8) / var(--required-width,2.5)))}}
+.immersive-scene .compact-party,.immersive-scene .compact-npcs{position:relative;inset:auto;grid-row:3;max-width:none;min-width:0;align-items:flex-end;flex-wrap:nowrap;overflow-x:auto}
+.immersive-scene .compact-party{grid-column:1;justify-content:flex-start}
+.immersive-scene .compact-npcs{grid-column:2;justify-content:flex-end}
+.immersive-scene .objective{position:relative;inset:auto;grid-column:1/-1;grid-row:4;max-width:none;justify-content:center;align-items:center}
+.immersive-scene .scene-tools{position:relative;inset:auto;grid-column:1/-1;grid-row:5;justify-content:center;align-self:center}
+.immersive-scene .scene-bottom{position:relative;inset:auto;grid-column:1/-1;grid-row:6;padding:0;min-width:0}
+.immersive-scene .battle-card-scene{position:relative;inset:auto;grid-column:1/-1;grid-row:2;width:100%;min-height:0;max-height:100%;margin:0 auto}
+@media(max-width:700px){.immersive-scene .scene-tools .tool,.immersive-scene .objective .tool{padding:4px 8px;font-size:10px}.immersive-scene .objective-button{padding:4px 7px}.immersive-scene .scene-dialogue-text{max-height:min(12dvh,75px)}}
