@@ -21,8 +21,9 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   assert.match(root.innerHTML,/data-typewriter/);assert.match(root.innerHTML,/1\/5/);for(let i=0;i<4;i++)await click('next-story');
   await click('mode',{mode:'speech'});assert.match(root.innerHTML,/O que você diz/);
   await submit('composer',{intent:'O que houve?',target:'maira'});assert.doesNotMatch(root.innerHTML,/<textarea/);assert.match(root.innerHTML,/Continuar/);
-  assert.match(root.innerHTML,/listener-side[^]*?Maíra Vento-Sal[^]*?speaker-side[^]*?Brutus/);
-  await click('next-story');assert.match(root.innerHTML,/listener-side[^]*?Brutus[^]*?speaker-side[^]*?Maíra Vento-Sal/);
+  assert.match(root.innerHTML,/player-side[^]*?Brutus[^]*?npc-side[^]*?Maíra Vento-Sal/);
+  assert.match(root.innerHTML,/story-identity speaker[^]*?Brutus[^]*?dialogue-listeners[^]*?Maíra Vento-Sal/);
+  await click('next-story');assert.match(root.innerHTML,/story-identity speaker[^]*?Maíra Vento-Sal[^]*?dialogue-listeners[^]*?Brutus/);assert.match(root.innerHTML,/player-side[^]*?Brutus[^]*?npc-side[^]*?Maíra Vento-Sal/);
   await click('open-map');assert.match(root.innerHTML,/Mapa ilustrado de Véspera/);await click('close');
   await click('open-hunts');assert.match(root.innerHTML,/Caranguejo de bronze/);
  }finally{globalThis.setInterval=interval;globalThis.FormData=nativeForm;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}
