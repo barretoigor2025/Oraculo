@@ -17,10 +17,12 @@ test('narrador recebe somente fatos públicos e texto não altera o jogo',async(
  assert.equal(JSON.stringify(ctx).includes('Guardou uma cópia'),false);
  const snapshot=structuredClone(next),npc=appendNarration(next,action,lines,'A água não obedece mais aos sinos.');
  assert.equal(npc.actor.id,'maira');assert.equal(npc.recipient.id,'b');assert.equal(npc.source,'groq');
- next.log.pop();assert.deepEqual(next,snapshot);
+ assert.equal(next.log.filter(l=>l.revision===next.revision&&l.actor?.kind==='npc').length,1);
+ assert.deepEqual({...next,log:[]},{...snapshot,log:[]});
+ assert.deepEqual(next.log.filter(l=>l!==npc),snapshot.log.filter(l=>!(l.revision===next.revision&&l.actor?.kind==='npc')));
  assert.equal(shouldNarrate({type:'speak',target:'hero:b'}),false);
  const original=globalThis.fetch;let tries=0;
- globalThis.fetch=async(url,opts)=>{assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');assert.match(opts.headers.Authorization,/Bearer sample/);assert.match(JSON.parse(opts.body).messages[0].content,/O motor resolve/);return ++tries===1?new Response('{}',{status:403}):new Response(JSON.stringify({choices:[{message:{content:'A maré permanece quieta.'}}]}));};
+ globalThis.fetch=async(url,opts)=>{if(url.endsWith('/models'))return new Response(JSON.stringify({data:[{id:'llama-3.3-70b-versatile'},{id:'llama-3.1-8b-instant'}]}));assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');assert.match(opts.headers.Authorization,/Bearer sample/);assert.match(JSON.parse(opts.body).messages[0].content,/O motor resolve/);return ++tries===1?new Response('{}',{status:403}):new Response(JSON.stringify({choices:[{message:{content:'A maré permanece quieta.'}}]}));};
  try{assert.equal(await narrate('sample',next,action,lines),'A maré permanece quieta.');assert.equal(tries,2);}finally{globalThis.fetch=original;}
 });
 test('combate alterna cartas pelo ator real, preserva os dois dados e último golpe',()=>{
