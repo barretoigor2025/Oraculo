@@ -27,5 +27,5 @@ export function describeLine(s,line){
    if(from){actor=from;speaker=from.name;text=text.slice(ix+1).trim();recipient=names.find(p=>p&&prefix===from.name+' para '+p.name)||null;}
   }
  }
- return {speaker,text,kind:line.kind,actor,recipient};
+ return {speaker,text,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,battleNarration:!!line.battleNarration,source:line.source};
 }

@@ -28,7 +28,13 @@ export function createCharacter(name,classId,id=crypto.randomUUID(),appearance='
  inventory:[...c.gear,'Poção de viagem'],gold:20};
 }
 export function newGame(hero){
- return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,log:[{day:1,kind:'narrador',text:'O Porto de Brumal desperta diante de um oceano imóvel. Maíra, uma cartógrafa, acena perto de um barco encalhado.'}],combat:null,lastRoll:null,ending:null,revision:0};
+ return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,log:[
+ {day:1,revision:0,kind:'narrador',text:'Porto de Brumal, Arquipélago de Véspera. Durante séculos, as ilhas ergueram cidades entre canais e montanhas. Os sinos de âmbar chamavam a chuva.'},
+ {day:1,revision:0,kind:'narrador',text:'Há semanas, os sinos se calaram. A maré parou, os poços secaram e a água passou a custar uma fortuna. A desconfiança cresceu entre as ilhas.'},
+ {day:1,revision:0,kind:'narrador',text:'Ao amanhecer, você chega ao cais de Brumal. Barcos rangem sobre a lama. Guardas da Vigília vigiam as cisternas; moradores discutem em voz baixa.'},
+ {day:1,revision:0,kind:'narrador',text:'Perto de um barco encalhado, Maíra Vento-Sal protege uma carta náutica sob o manto. A cartógrafa acena discretamente. Talvez saiba por que o oceano parou.'},
+ {day:1,revision:0,kind:'narrador',text:'A aventura começa aqui. Você decide com quem falar, o que investigar e quais riscos correr. O destino das ilhas não está escrito.'}
+ ],combat:null,lastRoll:null,ending:null,revision:0};
 }
 export const activeHero=s=>s.party[s.turn%s.party.length];
 export const stage=s=>s.quests.q08?.status==='done'?3:s.quests.q04?.status==='done'?2:1;
@@ -40,7 +46,7 @@ const heroRef=h=>participant('hero',h.id);
 const npcRef=id=>participant('npc',id);
 const enemyRef=id=>participant('enemy',id);
 const speech=(s,from,to,name,body)=>addLog(s,'fala',name+': '+body,{actor:from,recipient:to,body});
-function check(s,h,skill,dc,rng,extra=0){const die=1+Math.floor(rng()*20),bonus=h.modifiers[skill]+Math.floor((h.level-1)/2)+extra,total=die+bonus; s.lastRoll={die,bonus,total,dc,skill,hero:h.name,success:total>=dc}; addLog(s,'dado',h.name+' · '+skills[skill]+' · '+die+' + '+bonus+' = '+total+' / '+dc+' · '+(total>=dc?'Sucesso':'Falha'));return total>=dc}
+function check(s,h,skill,dc,rng,extra=0,attack=false){const die=1+Math.floor(rng()*20),bonus=h.modifiers[skill]+Math.floor(h.level/2)+extra,total=die+bonus,success=attack?(die===20||(die!==1&&total>=dc)):total>=dc; s.lastRoll={die,bonus,total,dc,skill,hero:h.name,success}; addLog(s,'dado',h.name+' · '+skills[skill]+' · '+die+' + '+bonus+' = '+total+' / '+dc+' · '+(success?'Sucesso':'Falha'));return success}
 function grant(s,q,choice,success){
  s.quests[q.id]={status:'done',outcome:success?'success':'cost',choice:choice.label,day:s.day};if(!s.clues.includes(q.clue))s.clues.push(q.clue);
  s.rep[choice.faction]=clamp(s.rep[choice.faction]+(success?2:1),0,20);
@@ -62,7 +68,14 @@ function enemyResponse(s,rng,guard=false){
   for(let i=0;i<2;i++){const candidates=cells().filter(c=>dist(c,b.enemy)===1&&!living.some(h=>dist(c,b.positions[h.id])===0)).sort((a,c)=>dist(a,p)-dist(c,p));
    if(candidates[0]&&dist(candidates[0],p)<dist(b.enemy,p)){b.enemy.x=candidates[0].x;b.enemy.y=candidates[0].y;}else break;}
  }
- if(dist(b.enemy,p)<=e.range){const d=1+Math.floor(rng()*20);if(d+e.atk>=10+Math.floor(victim.modifiers.agilidade/2)+talentEffects(victim.classId,victim.talents).defense+(guard?3:0)){const damage=Math.max(1,e.dmg+Math.floor(rng()*3)-1-(guard?2:0));victim.hp=Math.max(0,victim.hp-damage);addLog(s,'combate',e.name+' atingiu '+victim.name+' por '+damage+' PV.',{actor:enemyRef(b.enemy.id),recipient:heroRef(victim),body:'Atingiu '+victim.name+' por '+damage+' PV.'});}else addLog(s,'combate',e.name+' errou o ataque contra '+victim.name+'.',{actor:enemyRef(b.enemy.id),recipient:heroRef(victim),body:'Errou o ataque contra '+victim.name+'.'});}
+ if(dist(b.enemy,p)<=e.range){
+  const die=1+Math.floor(rng()*20),dc=10+Math.floor(victim.modifiers.agilidade/2)+talentEffects(victim.classId,victim.talents).defense+(guard?3:0),bonus=e.atk,total=die+bonus,success=die===20||(die!==1&&total>=dc);
+  const roll={die,bonus,total,dc,skill:'ataque',hero:e.name,success};
+  const meta={actor:enemyRef(b.enemy.id),recipient:heroRef(victim),roll};
+  if(success){const damage=Math.max(1,e.dmg+Math.floor(rng()*3)-1-(guard?2:0));victim.hp=Math.max(0,victim.hp-damage);addLog(s,'combate',e.name+' atingiu '+victim.name+' por '+damage+' PV.',{...meta,damage,body:'Atingiu '+victim.name+' por '+damage+' PV.'});}
+  else addLog(s,'combate',e.name+' errou o ataque contra '+victim.name+'.',{...meta,damage:0,body:'Errou o ataque contra '+victim.name+'.'});
+ }
+
 }
 function battleAdvance(s){for(let i=0;i<s.party.length;i++){advance(s);if(activeHero(s).hp>0)break;}s.combat.moved=false;s.combat.round++;}
 function retreat(s){
@@ -125,7 +138,7 @@ export function reduce(state,action,rng=Math.random){
    h.energy-=cost;b.used??={};if(ability==='encounter')b.used[h.id]=true;if(ability==='daily')h.dailyUsed=true;
    const powers=archetypes[h.classId].abilities,name=powers[ability==='daily'?2:special?1:0].name;
    if(healing){const targets=ability==='daily'?s.party:[...s.party].filter(p=>p.hp>0).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp).slice(0,1);for(const p of targets)p.hp=Math.min(p.maxHp,p.hp+(ability==='daily'?10:12)+fx.heal);s.lastRoll=null;addLog(s,'combate',h.name+' usou '+name+' e restaurou a vida de '+targets.map(p=>p.name).join(', ')+'.');}
-   else{const skill=h.classId==='ladrao'?'destreza':c.range===1?'vigor':h.classId==='mago'?'investigar':h.classId==='novico'?'percepcao':'destreza';const ok=check(s,h,skill,enemy.def-(special?2:0),rng,fx.accuracy);if(ok){const dmg=c.damage+Math.floor(rng()*4)+h.level-1+fx.damage+(ability==='daily'?7+fx.dailyDamage:special?4+fx.encounterDamage:0);b.enemy.hp=Math.max(0,b.enemy.hp-dmg);addLog(s,'combate',h.name+' usou '+name+' e causou '+dmg+' de dano.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),body:'Usou '+name+' e causou '+dmg+' de dano.'});}else addLog(s,'combate',h.name+' errou o ataque.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),body:'Errou o ataque.'});guard=ability==='daily'&&['guerreiro','barbaro'].includes(h.classId);}
+   else{const skill=h.classId==='ladrao'?'destreza':c.range===1?'vigor':h.classId==='mago'?'investigar':h.classId==='novico'?'percepcao':'destreza';const ok=check(s,h,skill,enemy.def-(special?2:0),rng,fx.accuracy,true);if(ok){const dmg=c.damage+Math.floor(rng()*4)+h.level-1+fx.damage+(ability==='daily'?7+fx.dailyDamage:special?4+fx.encounterDamage:0);b.enemy.hp=Math.max(0,b.enemy.hp-dmg);addLog(s,'combate',h.name+' usou '+name+' e causou '+dmg+' de dano.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),roll:{...s.lastRoll},damage:dmg,body:'Usou '+name+' e causou '+dmg+' de dano.'});}else addLog(s,'combate',h.name+' errou o ataque.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),roll:{...s.lastRoll},damage:0,body:'Errou o ataque.'});guard=ability==='daily'&&['guerreiro','barbaro'].includes(h.classId);}
   }else {s.lastRoll=null;addLog(s,'combate',h.name+' assumiu uma guarda defensiva.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),body:'Assumiu uma guarda defensiva.'});}
   if(b.enemy.hp===0)finishBattle(s);else{enemyResponse(s,rng,guard);if(s.party.every(p=>p.hp<=0))retreat(s);else battleAdvance(s);}
  }
