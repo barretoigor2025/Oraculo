@@ -76,6 +76,12 @@ function participantAvatar(ref,role){
  if(!ref)return '<span class="story-identity '+role+' empty"><span class="story-seal">✦</span><span class="identity-name">'+(role==='speaker'?'Narrador':'Grupo')+'</span></span>';
  return '<span class="story-identity '+role+'">'+(role==='speaker'?'<span class="identity-name"><small>FALANDO</small><b>'+esc(ref.name)+'</b></span>':'')+img(ref.kind,ref.artId,'mini-speaker',ref.name,ref.appearance)+(role==='listener'?'<span class="identity-name"><small>OUVINDO</small><b>'+esc(ref.name)+'</b></span>':'')+'</span>';
 }
+function dialogueListeners(s,p){
+ const refs=[p.recipient,...s.party.map(h=>resolveParticipant(s,participant('hero',h.id)))].filter(Boolean);
+ const seen=new Set([p.actor.kind+':'+p.actor.id]);
+ const listeners=refs.filter(r=>{const key=r.kind+':'+r.id;if(seen.has(key))return false;seen.add(key);return true;});
+ return '<span class="dialogue-listeners">'+(listeners.length?listeners.map(r=>participantAvatar(r,'listener')).join(''):participantAvatar(null,'listener'))+'</span>';
+}
 function pageKey(s,p,i=storyIndex){return (room?.id||'solo')+':'+s.revision+':'+i+':'+p.text;}
 function readPage(s){return !narratorPending()&&(!root.nodeType||readKeys.has(pageKey(s,pageCurrent(s)))&&Date.now()>=motionUntil);}
 function refreshStory(){clearTimeout(typingTimer);const delay=Math.max(0,motionUntil-Date.now());if(delay>0){typingTimer=setTimeout(()=>{if(screen==='game'&&!overlay)render();},delay);}else render();}
@@ -95,7 +101,7 @@ function story(s,card=false){
  const rollMarkup=roll=>roll?'<div class="roll-pill '+(roll.success?'ok':'bad')+'">d20 '+roll.die+' '+(roll.bonus>=0?'+':'')+roll.bonus+' = '+roll.total+' <small>vs '+roll.dc+' · '+(roll.success?'Acerto / sucesso':'Falha')+'</small></div>':'';
  const roll=rollMarkup(r),joint=card&&Array.isArray(p.combatActions)&&p.combatActions.length>1?p.combatActions.map(a=>'<div class="joint-result"><b>'+esc(a.actor.name)+' → '+esc(a.recipient.name)+'</b><small>'+esc(a.text)+'</small>'+rollMarkup(a.roll)+'</div>').join(''):'';
  const controls='<div class="scene-pages">'+(i>0?act('‹','prev-story','aria-label="Página anterior"',false,'page-btn'):'')+(pages.length>1?'<small>'+(i+1)+'/'+pages.length+'</small>':'')+(next?act('›','next-story','aria-label="Próxima página"',false,'page-btn'):!ack&&!card&&shown?act(dialogueCollapsed?'▾':'−','toggle-dialogue','aria-label="'+(dialogueCollapsed?'Expandir diálogo':'Recolher diálogo')+'"',false,'page-btn'):'')+'</div>';
- const header=card?'<div class="card-event-title">'+(joint?'Ação conjunta':p.roll?'Resultado':p.battleNarration?'Mestre':'Confronto')+controls+'</div>':p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.actor.kind==='hero'?p.actor:p.recipient,p.actor.kind==='hero'?'speaker':'listener')+controls+participantAvatar(p.actor.kind==='hero'?p.recipient:p.actor,p.actor.kind==='hero'?'listener':'speaker')+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.source==='groq'?'Mestre':p.speaker)+'</b></div>'+controls+'</div>';
+ const header=card?'<div class="card-event-title">'+(joint?'Ação conjunta':p.roll?'Resultado':p.battleNarration?'Mestre':'Confronto')+controls+'</div>':p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.actor,'speaker')+controls+dialogueListeners(s,p)+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.source==='groq'?'Mestre':p.speaker)+'</b></div>'+controls+'</div>';
  return '<section class="scene-dialogue '+(card?'card-story ':'')+(dialogueCollapsed&&!next&&!ack&&!card?'collapsed':'')+'">'+header+(shown&&joint?'<div class="joint-results">'+joint+'</div>':roll&&shown?'<div class="dialogue-meta">'+roll+'</div>':'')+'<p class="scene-dialogue-text" data-typewriter aria-label="'+esc(p.text)+'">'+esc(p.text)+'</p>'+(waiting?'':next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):!shown?act('Mostrar texto','reveal-story','',false,'advance-story'):'')+'</section>';
 }
 function battleCards(s,pair){
@@ -127,8 +133,8 @@ function stageCast(s){
  const npcId=loc.npcs.includes(selectedNPC)?selectedNPC:loc.npcs[0];
  const defaultNPC=npcId?resolveParticipant(s,participant('npc',npcId)):null;
  let left,right;
- if(b){left=heroParticipant;right=resolveParticipant(s,participant('enemy',b.enemy.id));}
- else {left=heroParticipant;right=[p.actor,p.recipient].find(x=>x?.kind==='npc')||defaultNPC;}
+ if(b){left=resolveParticipant(s,participant('enemy',b.enemy.id));right=heroParticipant;}
+ else {right=heroParticipant;left=[p.actor,p.recipient].find(x=>x?.kind==='npc')||defaultNPC;}
  const renderSide=(ref,side)=>{
   if(!ref)return '<div class="cast-side '+side+'"></div>';
   const portrait=sprite(ref.kind,ref.artId,ref.name,ref.appearance,'dialogue',ref.kind==='enemy'?'opponent-sprite':'hero-sprite',ref.race);
@@ -138,7 +144,7 @@ function stageCast(s){
  };
  const lm=left?displayMetrics(left.kind,left.artId,left.appearance,left.race):{height:0,width:0},rm=right?displayMetrics(right.kind,right.artId,right.appearance,right.race):{height:0,width:0};
  const maxHeight=Math.max(2.05,lm.height,rm.height),requiredWidth=Math.max(1,lm.width/(b?0.41:0.5),rm.width/(b?0.59:0.5));
- return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'hero-side':'listener-side')+renderSide(right,b?'opponent-side':'speaker-side')+'</div>';
+ return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'opponent-side':'npc-side')+renderSide(right,b?'hero-side':'player-side')+'</div>';
 }
 function composer(s){
  const h=activeHero(s),c=classes[h.classId],b=s.combat,loc=campaign.locations[s.location],last=storyIndex>=storyPages(s).length-1,ready=mine()&&!busy&&!s.ending&&last&&!narratorPending()&&readPage(s),waiting=room&&!everyoneSeen(remote);
