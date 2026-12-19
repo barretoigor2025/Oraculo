@@ -30,7 +30,7 @@ async function completion(key,messages,maxTokens=220){
  }catch(error){if(error.message==='Chave Groq inválida.')throw error;}
  for(const model of models){
   try{
-   const response=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_completion_tokens:maxTokens,temperature:.55}),signal:AbortSignal.timeout(15000)});
+   const response=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_completion_tokens:model.startsWith('openai/gpt-oss-')?Math.max(2048,maxTokens):Math.max(512,maxTokens),temperature:.55,...(model.startsWith('openai/gpt-oss-')?{reasoning_effort:'low'}:{})}),signal:AbortSignal.timeout(15000)});
    if(!response.ok){
     if(response.status===401)throw Error('Chave Groq inválida.');
     let detail='';try{const json=await response.json();detail=String(json.error?.message||'').slice(0,180);}catch{}
@@ -40,7 +40,7 @@ async function completion(key,messages,maxTokens=220){
    }
    const json=await response.json(),content=json.choices?.[0]?.message?.content?.trim();
    if(content)return {text:content,model};
-   lastError='Groq retornou texto vazio — '+model;
+   lastError='Groq retornou texto vazio — '+model+' ('+(json.choices?.[0]?.finish_reason||'sem motivo')+')';
   }catch(error){
    if(error.message==='Chave Groq inválida.')throw error;
    lastError='Groq sem resposta — '+model;
