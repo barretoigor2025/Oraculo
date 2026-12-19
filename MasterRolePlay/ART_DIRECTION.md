@@ -1,6 +1,6 @@
 # Direção de arte — MasterRolePlay
 
-A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a paleta de cada classe e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma única ilustração canônica em posição neutra; ela é reutilizada no retrato, diálogo e combate, sem pose especial.
+A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a paleta de cada classe e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma ilustração canônica neutra para diálogo e uma carta de combate própria, preservando a mesma identidade.
 
 ## Silhueta e altura
 
@@ -24,9 +24,9 @@ NPCs têm estatura e silhueta individuais. Criaturas gigantes devem parecer real
 1. Verificar corpo completo, mãos, pés, empunhaduras e perspectiva realista de hastes.
 2. Escudo e arma têm de estar efetivamente segurados; nada pode flutuar.
 3. Não encurtar espadas, cajados ou arcos arbitrariamente. A perspectiva deve parecer intencional, não deformação.
-4. Personagem não pode estar cortado, comprimido ou amassado pela grade. REGRA OBRIGATÓRIA: gerar exatamente uma ilustração por herói, NPC, monstro e pose em arquivo próprio. Proibidas folhas de múltiplos personagens, pranchas, grids e recortes de múltiplos sujeitos. Não gerar uma segunda pose de combate. A mesma arte canônica é usada em todas as cenas.
+4. Personagem não pode estar cortado, comprimido ou amassado pela grade. REGRA OBRIGATÓRIA: gerar exatamente uma ilustração por herói, NPC, monstro e pose em arquivo próprio. Proibidas folhas de múltiplos personagens, pranchas, grids e recortes de múltiplos sujeitos. A carta de combate é uma exceção: retrato de busto individual e dinâmico, separado do sprite neutro.
 5. Exportar em transparência verdadeira, sem moldura, fundo, resíduos soltos nem elementos de outros sprites. Proibidos chão, base, vegetação, cercas, colunas, água, pedras, cachoeiras, objetos do cenário e efeitos externos ao corpo. Criaturas devem aparecer de corpo inteiro, com todos os membros, asas, caudas (quando existentes) e acessórios próprios dentro da tela. Somente o sujeito e seus equipamentos inseparáveis, nada mais.
-6. Usar a posição normal também em batalhas. Uma transformação real na história (ex.: Corven vestindo um exotraje) é uma entidade distinta, não uma variação de pose.
+6. Usar a carta dinâmica nas apresentações de ações de batalha; manter o sprite normal nas demais cenas. Uma transformação real na história (ex.: Corven vestindo um exotraje) é uma entidade distinta, não uma variação de pose.
 7. Verificar o sprite sobre cenário claro e escuro, e em escala reduzida. Os monstros enfrentam o herói, enquanto a altura é calculada por escala relativa no jogo.
 
 ## Anatomia e expressão — identidades únicas
@@ -82,3 +82,7 @@ produção individual, o jogo identifica a arte humana substituta e aplica
 somente a escala racial real. Os registros aceitam futuras variantes por
 raça/classe/visual sem migrar fichas. Não gerar todas as combinações de uma
 vez: aprovar primeiro a identidade de cada raça e produzir em lotes.
+
+## Expressão e intenção nas cartas de batalha
+
+A carta representa intenção de agir, não um ataque armado específico. Preferir armas fora do enquadramento; não mostrar golpe, conjuração ou habilidade específica. Busto em perspectiva dinâmica, tronco inclinado para avançar, olhar dirigido ao adversário, movimento de roupa e cabelo. Guerreiro: disciplina e determinação; mago: concentração e controle; ladino: astúcia e sorriso perigoso; arqueiro: precisão e foco; noviço: serenidade concentrada, sem sorriso amigável; bárbaro: ódio, raiva e ferocidade. Personalidades insanas devem parecer perturbadoras quando isso fizer parte da identidade, sem atribuir insanidade automaticamente a uma raça. Variar anatomia e expressão por indivíduo, raça e classe, sem sexualizar ou suavizar as mulheres. Preservar a paleta medieval fantástica, dimensões idênticas, borda dourada na interface e confronto olho no olho. Gerar individualmente, sem substituir sprites de diálogo.
