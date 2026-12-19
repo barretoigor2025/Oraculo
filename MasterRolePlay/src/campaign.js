@@ -20,6 +20,7 @@ export const campaign = {
    olmo:{name:'Olmo Sete-Nós',role:'Barqueiro',faction:'caravanas',voice:'Divertido, fala em frases curtas.',motivation:'Reabrir as travessias e limpar seu nome.',secret:'Transportou caixotes do administrador sem saber o conteúdo.',line:'Remo firme, língua quieta. Mas hoje, quem sabe, eu fale um pouco.'}
  },
  enemies:{
+   guarda_local:{name:'Guarda local',hp:24,def:13,atk:3,dmg:5,range:1,desc:'Agente da ordem que intervém em agressões públicas.'},
    saqueador:{name:'Cobrador mascarado',hp:16,def:11,atk:2,dmg:4,range:1,desc:'Mercenário que intimida viajantes em nome de credores.'},
    lodo:{name:'Sentinela de lodo',hp:19,def:12,atk:3,dmg:4,range:1,desc:'Massa de argila animada pela pressão de runas hidráulicas.'},
    espectro:{name:'Eco da comporta',hp:22,def:13,atk:4,dmg:5,range:3,desc:'Ressonância mágica que repete comandos esquecidos.'},
