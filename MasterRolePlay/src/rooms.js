@@ -1,7 +1,7 @@
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261220-5';
-import {shouldNarrate,appendNarration} from './ai.js?v=20261220-5';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261220-6';
+import {shouldNarrate,appendNarration} from './ai.js?v=20261220-6';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -72,7 +72,7 @@ async function applyRoomAction(room,action,narrator){
   const lines=data.game.log.filter(l=>l.revision===old+1);
   data.frame={revision:data.game.revision,lines:lines.length?lines:data.game.log.slice(-1),roll:['quest','free','attack'].includes(action.type)?data.game.lastRoll:null,seen:[]};
   if(shouldNarrate(action)){
-   if(narrator){try{const text=await narrator(data.game,action,data.frame.lines);const line=appendNarration(data.game,action,data.frame.lines,text);if(line)data.frame.lines.push(line);}catch{data.frame.narrationFallback=true;}}
+   if(narrator){try{const text=await narrator(data.game,action,data.frame.lines);const line=appendNarration(data.game,action,data.frame.lines,text);if(line)data.frame.lines.push(line);else data.frame.narrationFallback=true;}catch{data.frame.narrationFallback=true;}}
    else if(data.masterEnabled)data.frame.narrationPending={action,until:Date.now()+32000};
   }
  }

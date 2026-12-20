@@ -1,6 +1,7 @@
-import {campaign,questsById} from './campaign.js?v=20261220-5';
+import {campaign,questsById} from './campaign.js?v=20261220-6';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js';
-import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261220-5';
+import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261220-6';
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects} from './actions.js?v=20261220-6';
 export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma'};
 export const classes={
  guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},
@@ -28,7 +29,7 @@ export function createCharacter(name,classId,id=crypto.randomUUID(),appearance='
  inventory:[...c.gear,'Poção de viagem'],gold:20};
 }
 export function newGame(hero){
- return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,npcNames:{},log:[
+ return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,npcNames:{},sceneObjects:{instrumento:{holder:null,location:'porto'}},log:[
  ...campaign.opening.map((intro,index)=>({day:1,revision:0,location:campaign.start,kind:'narrador',text:intro.text,intro:{title:intro.title,scene:intro.scene,index,total:campaign.opening.length}})),
  {day:1,revision:0,location:campaign.start,kind:'narrador',text:campaign.openingIncident,openingIncident:true}
  ],combat:null,lastRoll:null,ending:null,revision:0};
@@ -112,7 +113,7 @@ export function validSave(s){
 }
 // Única função mutadora de jogo. Retorna cópia: não altera o estado anterior.
 export function reduce(state,action,rng=Math.random){
- assert(validSave(state),'Estado inválido.');const s=structuredClone(state),h=activeHero(s);
+ assert(validSave(state),'Estado inválido.');const s=structuredClone(state);restoreSceneObjects(s);const h=activeHero(s);
  assert(action&&typeof action.type==='string','Ação inválida.');
  if(action.type==='addHero'){assert(!s.combat&&!s.ending&&s.party.length<4,'Grupo indisponível.');assert(!s.party.some(p=>p.id===action.hero?.id),'Herói já existe.');const newcomer=createCharacter(action.hero.name,action.hero.classId,action.hero.id,action.hero.appearance,action.hero.build||null);s.party.push(newcomer);addLog(s,'sistema',newcomer.name+' juntou-se ao grupo.');}
  else if(action.type==='learnTalent'){assert(!s.combat&&!s.ending&&h.hp>0&&canLearn(h,action.id),'Talento indisponível. Confira nível, pré-requisito e pontos.');const old=talentEffects(h.classId,h.talents);h.talents=[...(h.talents||[]),action.id];const fx=talentEffects(h.classId,h.talents);h.maxHp+=fx.hp-old.hp;h.hp+=fx.hp-old.hp;h.maxEnergy+=fx.energy-old.energy;h.energy+=fx.energy-old.energy;addLog(s,'sistema',h.name+' aprendeu um novo talento.');}
@@ -128,7 +129,9 @@ export function reduce(state,action,rng=Math.random){
    const request=action.text.trim().toLocaleLowerCase('pt-BR');
    const reply=isNameQuestion(action.text)?'Meu nome é '+n.name+'.':target.id==='maira'&&s.location==='porto'&&/instrumento|cobre|carroça|barril|ajud|carta|mapa/.test(request)?'É um instrumento de medir as marés. Caiu quando a carroça quebrou. Você o viu? Preciso recuperá-lo antes que alguém o leve.':
     target.id==='maira'&&s.location==='porto'&&/^(olá|oi|bom dia|boa tarde|boa noite|com licença)[!.,\s]*$/i.test(request)?'Olá. Desculpe a pressa. Perdi um instrumento de cobre aqui no cais. Você viu alguma coisa?':n.line;
-   speech(s,target,heroRef(h),n.name,'“'+reply+'”');advance(s);
+   const object=instrumentState(s);
+   const contextual=target.id==='maira'&&s.location==='porto'&&!isNameQuestion(action.text)&&/instrumento|cobre|objeto/.test(request)?(object.holder===h.id?'Você está com o meu instrumento. Posso recuperá-lo?':object.holder==='npc:maira'?'O instrumento já está comigo. Obrigada.':reply):reply;
+   speech(s,target,heroRef(h),n.name,'“'+contextual+'”');advance(s);
   }else{
    // A real player controls their own reply; a directed address gives them the floor.
    s.turn=s.party.findIndex(p=>p.id===target.id);
@@ -138,7 +141,26 @@ export function reduce(state,action,rng=Math.random){
  else if(action.type==='travel'){assert(!s.combat&&!s.ending,'Viagem indisponível.');assert(campaign.locations[s.location].routes.includes(action.to)&&accessible(s,action.to),'Rota ainda indisponível.');s.location=action.to;if(!s.visited.includes(action.to))s.visited.push(action.to);s.day++;addLog(s,'narrador','O grupo chegou a '+campaign.locations[s.location].name+'. '+campaign.locations[s.location].desc);}
  else if(action.type==='hunt'){const hunt=campaign.hunts[action.id];assert(!s.combat&&!s.ending&&hunt&&hunt.loc===s.location&&!s.hunts?.[action.id]&&h.hp>0,'Encontro indisponível.');const e=campaign.enemies[hunt.enemy];s.combat={quest:null,hunt:action.id,enemy:{id:hunt.enemy,hp:e.hp+4*(s.party.length-1),maxHp:e.hp+4*(s.party.length-1),x:5,y:1},positions:Object.fromEntries(s.party.map((p,i)=>[p.id,{x:0,y:i}])),moved:false,round:1,used:{}};addLog(s,'combate',hunt.intro);}
  else if(action.type==='quest'){const q=questsById[action.id];assert(!s.combat&&!s.ending&&q&&q.loc===s.location&&status(s,q)==='available','Missão indisponível.');const choice=q.choices[action.choice];assert(choice,'Opção inválida.');assert(h.hp>0,'Herói incapacitado. Descanse.');if(choice.dc>20)s.lastRoll=null;const ok=choice.dc<=20&&check(s,h,choice.skill,choice.dc,rng);addLog(s,'narrador',ok?choice.success:choice.failure,{roll:s.lastRoll?{...s.lastRoll}:null});if(!ok&&choice.enemy)startBattle(s,q,choice);else grant(s,q,choice,ok);}
- else if(action.type==='free'){assert(!s.combat&&!s.ending,'Ação indisponível.');assert(h.hp>0&&skills[action.skill]&&typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Intenção inválida.');const ok=check(s,h,action.skill,12,rng);addLog(s,'acao',h.name+': '+action.text.trim(),{actor:heroRef(h),body:action.text.trim()});addLog(s,'narrador',ok?'A tentativa foi bem-sucedida no teste. O grupo pode aproveitar a oportunidade na próxima decisão.':'A tentativa não atingiu a dificuldade. A situação permanece em aberto.',{roll:{...s.lastRoll}});rememberScene(s,h,action,ok);if(!s.combat)advance(s);}
+ else if(action.type==='free'){
+  assert(!s.combat&&!s.ending,'Ação indisponível.');
+  assert(h.hp>0&&skills[action.skill]&&typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Intenção inválida.');
+  const intent=playerIntent(action.text),instrument=instrumentAction(s,action.text),item=instrumentState(s);
+  assert(instrument!=='compound','Faça uma tentativa por vez: primeiro pegar o objeto; depois decida o que fazer com ele.');
+  // Already resolved or absent objects cannot be obtained again by rolling.
+  const blocked=instrument&&(instrument==='pickup'?item.holder!==null:item.holder!==h.id);
+  let ok=false; s.lastRoll=null;
+  if(!blocked)ok=check(s,h,action.skill,12,rng);
+  const resolved=applyInstrumentAction(s,h,instrument,ok);
+  const attempt=attemptText(h.name,intent),resultText=resolved?.text||ordinaryOutcome(intent,ok);
+  addLog(s,'acao',attempt+' '+resultText,{actor:heroRef(h),body:attempt,intent:action.text.trim(),resultText,roll:s.lastRoll?{...s.lastRoll}:null,actionEffect:resolved?.effect||null});
+  rememberScene(s,h,action,ok);
+  if(resolved?.effect==='picked-up'||resolved?.effect==='returned'){
+   const id='maira',name=npcPublicName(s,id),reply=resolved.effect==='picked-up'?'Você encontrou! Esse é meu instrumento de medir as marés. Posso recuperá-lo?':'Obrigada. É importante para mim.';
+   const reaction=resolved.effect==='picked-up'?'Olha para o instrumento.':'Assente.';
+   addLog(s,'fala',reaction+' “'+reply+'”',{actor:npcRef(id),recipient:heroRef(h),actorName:name,recipientName:h.name,body:reaction+' “'+reply+'”',dialogue:{reaction,speech:reply},actionReaction:true});
+  }
+  if(!s.combat)advance(s);
+ }
  else if(action.type==='rest'){assert(!s.combat&&!s.ending,'Descanso indisponível.');s.day++;for(const p of s.party){p.hp=p.maxHp;p.energy=p.maxEnergy;p.dailyUsed=false;}addLog(s,'sistema','O grupo descansou. PV e recursos restaurados.');}
  else if(action.type==='potion'){assert(!s.ending&&h.inventory.includes('Poção de viagem'),'Sem poção.');h.inventory.splice(h.inventory.indexOf('Poção de viagem'),1);h.hp=Math.min(h.maxHp,h.hp+12);addLog(s,'sistema',h.name+' recuperou PV com uma poção.');if(s.combat){enemyResponse(s,rng);if(s.party.every(p=>p.hp<=0))retreat(s);else battleAdvance(s);}}
  else if(action.type==='joinFaction'){assert(!s.combat&&!s.ending&&campaign.factions[action.id]&&s.rep[action.id]>=2,'É preciso conquistar reputação.');assert(!s.membership||s.membership===action.id,'O grupo já jurou compromisso com outra facção.');s.membership=action.id;addLog(s,'sistema','O grupo jurou compromisso com '+campaign.factions[action.id].name+'.');}
@@ -161,6 +183,7 @@ export function reduce(state,action,rng=Math.random){
  }
  else if(action.type==='ending'){assert(!s.ending&&!s.combat&&s.quests.q10?.status==='done','O desfecho ainda não foi desbloqueado.');const ending=campaign.endings.find(e=>e.id===action.id);assert(ending&&Object.values(s.rep).reduce((a,b)=>a+b,0)>=ending.need,'Desfecho indisponível.');s.ending=ending.id;addLog(s,'narrador',ending.name+'. '+ending.desc);}
  else throw Error('Ação desconhecida.');
+ for(const l of s.log)if(l.revision===s.revision+1)l.initiator=h.id;
  s.revision++;return s;
 }
 validateCampaign();

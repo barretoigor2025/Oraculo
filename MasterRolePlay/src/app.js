@@ -1,13 +1,14 @@
-import {campaign,questsById} from './campaign.js?v=20261220-5';
-import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261220-5';
+import {campaign,questsById} from './campaign.js?v=20261220-6';
+import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261220-6';
 import {mapArt,tileStyle} from './art.js';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration} from './rooms.js?v=20261220-5';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration} from './rooms.js?v=20261220-6';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js';
-import {narrate,shouldNarrate,appendNarration,testGroq} from './ai.js?v=20261220-5';
-import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261220-5';
-import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames} from './dialogue.js?v=20261220-5';
+import {narrate,shouldNarrate,appendNarration,testGroq} from './ai.js?v=20261220-6';
+import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261220-6';
+import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames,legacyUntrustedNarration} from './dialogue.js?v=20261220-6';
 
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState} from './actions.js?v=20261220-6';
 const root=document.getElementById('app');
 const LOCAL='masterroleplay.save.v1',ROOM='masterroleplay.room.v1',KEY='masterroleplay.groqKey',PROFILES='masterroleplay.profiles.v1';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
@@ -66,9 +67,18 @@ function lobby(){
 }
 function storyPages(s){
  if(narratorPending())return [{text:'O mestre está preparando a próxima cena…',kind:'narrador',speaker:'Mestre',waiting:true}];
- const source=room&&remote?.frame?remote.frame.lines:frameLines||s.log.slice(-1);
+ const original=room&&remote?.frame?remote.frame.lines:frameLines||s.log.slice(-1);
+ const source=[];
+ for(const line of original){
+  if(legacyUntrustedNarration(line))continue;
+  const prev=source.at(-1);
+  if(prev?.kind==='acao'&&!prev.intent&&line.kind==='narrador'&&line.roll&&/^A tentativa (?:foi bem-sucedida no teste|não atingiu a dificuldade)/.test(line.text)){
+   const intent=playerIntent(prev.body??prev.text.replace(/^[^:]+:\s*/,''));source[source.length-1]={...prev,roll:line.roll,resultText:ordinaryOutcome(intent,line.roll.success)};continue;
+  }
+  source.push(line);
+ }
  const hasGroqSpeech=source.some(l=>l.source==='groq'&&l.kind==='fala');
- const pages=source.filter(l=>l.kind!=='dado'&&!(hasGroqSpeech&&l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq')).map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>p.intro?[{...p,lastEventPage:true}]:paginateParts(p.parts,battlePair(s,p)?105:162).map((page,i,all)=>({...p,...page,lastEventPage:i===all.length-1})));
+ const pages=source.filter(l=>l.kind!=='dado'&&!(hasGroqSpeech&&l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq')).map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>p.intro?[{...p,lastEventPage:true}]:paginateParts(p.parts,battlePair(s,p)?105:162).map((page,i,all)=>({...p,...page,roll:i===all.length-1?p.roll:null,resultText:i===all.length-1?p.resultText:null,lastEventPage:i===all.length-1})));
  if(!pages.length)pages.push({text:campaign.locations[s.location].desc,kind:'narrador',speaker:'Narrador'});
  return pages;
 }
@@ -95,7 +105,7 @@ function participantAvatar(ref,role){
  return '<span class="story-identity '+role+'" aria-label="'+(speaker?'Falando: ':'Ouvindo: ')+esc(ref.name)+'" data-participant="'+esc(ref.id)+'">'+(speaker?avatar+name:name+avatar)+'</span>';
 }
 function dialogueListeners(s,p){
- return '<span class="dialogue-listeners">'+participantAvatar(p.recipient,'listener')+'</span>';
+ return p.recipient?'<span class="dialogue-listeners">'+participantAvatar(p.recipient,'listener')+'</span>':'<span class="dialogue-listeners empty" aria-hidden="true"></span>';
 }
 function pageParts(p){return p.parts?.length?p.parts:[{kind:'reaction',text:p.text}];}
 function storyText(p){return pageParts(p).map(run=>'<span data-story-part class="story-'+run.kind+'">'+esc(run.text)+'</span>').join('');}
@@ -126,11 +136,11 @@ function startTyping(){
 function story(s,card=false){
  const pages=storyPages(s),i=Math.min(storyIndex,pages.length-1),p=pages[i],r=p.roll||(!card&&i===pages.length-1&&!pages.some(page=>page.roll)?(room?remote.frame?.roll:frameRoll):null);
  const next=i<pages.length-1,ack=pendingRead(s),shown=readKeys.has(pageKey(s,p,i)),waiting=p.waiting;
- const rollMarkup=roll=>roll?'<div class="roll-pill '+(roll.success?'ok':'bad')+'">d20 '+roll.die+' '+(roll.bonus>=0?'+':'')+roll.bonus+' = '+roll.total+' <small>vs '+roll.dc+' · '+(roll.success?'Acerto / sucesso':'Falha')+'</small></div>':'';
+ const rollMarkup=roll=>roll&&[roll.die,roll.bonus,roll.total,roll.dc].every(Number.isFinite)?'<div class="kage-roll '+(roll.success?'ok':'bad')+'" aria-label="Resultado do teste"><span class="kage-die-face" aria-hidden="true">'+roll.die+'</span><div class="kage-roll-detail"><b>d20 '+roll.die+' '+(roll.bonus>=0?'+':'')+roll.bonus+' = '+roll.total+'</b><small>ND '+roll.dc+' · <strong>'+(roll.success?'SUCESSO':'FALHA')+'</strong></small></div></div>':'';
  const roll=rollMarkup(r),joint=card&&Array.isArray(p.combatActions)&&p.combatActions.length>1?p.combatActions.map(a=>'<div class="joint-result"><b>'+esc(a.actor.name)+' → '+esc(a.recipient.name)+'</b><small>'+esc(a.text)+'</small>'+rollMarkup(a.roll)+'</div>').join(''):'';
  const controls='<div class="scene-pages">'+(i>0?act('‹','prev-story','aria-label="Página anterior"',false,'page-btn'):'')+(pages.length>1?'<small>'+(i+1)+'/'+pages.length+'</small>':'')+(next?act('›','next-story','aria-label="Próxima página"',false,'page-btn'):!ack&&!card&&shown?act(dialogueCollapsed?'▾':'−','toggle-dialogue','aria-label="'+(dialogueCollapsed?'Expandir diálogo':'Recolher diálogo')+'"',false,'page-btn'):'')+'</div>';
  const header=card?'<div class="card-event-title">'+(joint?'Ação conjunta':p.roll?'Resultado':p.battleNarration?'Mestre':'Confronto')+controls+'</div>':p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.nameRevealed&&p.lastEventPage&&shown?{...p.actor,name:p.nameRevealed}:p.actor,'speaker')+controls+dialogueListeners(s,p)+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.source==='groq'?'Mestre':p.speaker)+'</b></div>'+controls+'</div>';
- return '<section class="scene-dialogue '+(card?'card-story ':'')+(dialogueCollapsed&&!next&&!ack&&!card?'collapsed':'')+'">'+header+(shown&&joint?'<div class="joint-results">'+joint+'</div>':roll&&shown?'<div class="dialogue-meta">'+roll+'</div>':'')+'<p class="scene-dialogue-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p>'+(waiting?'':next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):!shown?act('Mostrar texto','reveal-story','',false,'advance-story'):'')+'</section>';
+ return '<section class="scene-dialogue '+(card?'card-story ':'')+(p.kind==='acao'?'action-story ':'')+(dialogueCollapsed&&!next&&!ack&&!card?'collapsed':'')+'">'+header+'<p class="scene-dialogue-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p>'+(shown&&joint?'<div class="joint-results">'+joint+'</div>':roll&&shown?'<div class="dialogue-meta">'+roll+'</div>':'')+(shown&&p.resultText?'<p class="action-consequence">'+esc(p.resultText)+'</p>':'')+(waiting?'':next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):!shown?act('Mostrar texto','reveal-story','',false,'advance-story'):'')+'</section>';
 }
 function battleCards(s,pair){
  const page=pageCurrent(s),key=(room?.id||'solo')+':'+s.revision+':'+page.eventId+':'+pair.attackers.map(a=>a.id).join(',')+':'+pair.targets.map(a=>a.id).join(','),animate=cardKey!==key;cardKey=key;
@@ -212,7 +222,7 @@ function game(){
 function mapView(s){
  const l=campaign.locations[s.location];return '<div class="map-art"><img src="'+mapArt+'" alt="Mapa ilustrado de Véspera">'+Object.entries(campaign.locations).map(([id,v])=>{const known=accessible(s,id),can=l.routes.includes(id)&&known&&mine()&&!s.combat&&!s.ending;return act(known?v.icon:'?','travel','data-id="'+id+'" style="left:'+v.x+'%;top:'+v.y+'%" title="'+esc(known?v.name:'Local não descoberto')+'"',!can,'map-pin '+(id===s.location?'here':known?'known':'unknown'))}).join('')+'</div><div class="map-legend"><b>'+esc(l.name)+'</b><span>Escolha uma rota</span></div><div class="route-list">'+l.routes.filter(id=>accessible(s,id)).map(id=>act(esc(campaign.locations[id].name),'travel','data-id="'+id+'"',!mine()||!!s.combat||!!s.ending,'route')).join('')+(!l.routes.some(id=>accessible(s,id))?'<p>Complete a missão local para desbloquear caminhos.</p>':'')+'</div>';
 }
-function diary(s){return '<div class="diary-summary"><b>'+countDone(s)+'/10 missões</b><span>'+s.clues.length+' pistas</span><span>Dia '+s.day+'</span></div>'+campaign.acts.map((a,i)=>'<h3>'+esc(a)+'</h3>'+campaign.quests.filter(q=>q.act===i+1).map(q=>{const st=status(s,q);return '<div class="diary-row"><span class="status-icon '+st+'">'+({done:'✓',available:'!',combat:'⚔',locked:'·'}[st])+'</span><div><b>'+esc(st==='locked'||q.id==='q01'&&!contactedPort(s)?'Missão não descoberta':visibleText(s,q.name))+'</b><small>'+esc(st==='locked'?'Complete as missões anteriores':campaign.locations[q.loc].name+' · '+({done:'Concluída',available:'Disponível',combat:'Em combate'}[st]))+'</small></div></div>'}).join('')).join('')+'<h3>Pistas</h3><div class="clues">'+(s.clues.length?s.clues.map(x=>'<span>◇ '+esc(visibleText(s,x))+'</span>').join(''):'Nenhuma pista registrada.')+'</div><h3>Histórico</h3>'+s.log.slice().reverse().map(l=>'<div class="history-row"><small>Dia '+l.day+' · '+(category[l.kind]||'Registro')+'</small><p>'+esc(visibleText(s,l.text))+'</p></div>').join('')}
+function diary(s){return '<div class="diary-summary"><b>'+countDone(s)+'/10 missões</b><span>'+s.clues.length+' pistas</span><span>Dia '+s.day+'</span></div>'+campaign.acts.map((a,i)=>'<h3>'+esc(a)+'</h3>'+campaign.quests.filter(q=>q.act===i+1).map(q=>{const st=status(s,q);return '<div class="diary-row"><span class="status-icon '+st+'">'+({done:'✓',available:'!',combat:'⚔',locked:'·'}[st])+'</span><div><b>'+esc(st==='locked'||q.id==='q01'&&!contactedPort(s)?'Missão não descoberta':visibleText(s,q.name))+'</b><small>'+esc(st==='locked'?'Complete as missões anteriores':campaign.locations[q.loc].name+' · '+({done:'Concluída',available:'Disponível',combat:'Em combate'}[st]))+'</small></div></div>'}).join('')).join('')+'<h3>Pistas</h3><div class="clues">'+(s.clues.length?s.clues.map(x=>'<span>◇ '+esc(visibleText(s,x))+'</span>').join(''):'Nenhuma pista registrada.')+'</div><h3>Histórico</h3>'+s.log.filter(l=>!legacyUntrustedNarration(l)&&!/^A tentativa (?:foi bem-sucedida no teste|não atingiu a dificuldade)/.test(l.text)).slice().reverse().map(l=>'<div class="history-row"><small>Dia '+l.day+' · '+(category[l.kind]||'Registro')+'</small><p>'+esc(visibleText(s,l.kind==='acao'?describeLine(s,l).text+(l.resultText?' '+l.resultText:''):l.text))+'</p></div>').join('')}
 function questMenu(s){const q=questsHere(s);return q.length?q.map(q=>'<article class="mission"><div class="mission-head">'+img('npc',q.npc,'portrait',visibleNpcName(s,q.npc))+'<div><small>'+esc(visibleNpcName(s,q.npc))+'</small><h3>'+esc(visibleText(s,q.name))+'</h3></div></div><p>'+esc(visibleText(s,q.brief))+'</p>'+q.choices.map((c,i)=>act('<b>'+esc(visibleText(s,c.label))+'</b><small>'+esc(skills[c.skill])+' · '+(c.dc>20?'Combate':'ND '+c.dc)+'</small>','prepare-quest','data-id="'+q.id+'" data-choice="'+i+'"',!mine()||busy,'choice')).join('')+'<small>+'+q.xp+' XP · '+q.gold+' moedas</small></article>').join(''):'<p>Não há missões neste local.</p>'}
 function sheet(s,id){
  const h=s.party.find(p=>p.id===id)||activeHero(s),c=classes[h.classId];return '<div class="sheet-top">'+img('hero',h.classId,'sheet-art',h.name,h.appearance,h.race)+'<div><h3>'+esc(h.name)+'</h3><p>'+c.name+' · '+raceName(h)+' · Nv. '+h.level+'</p><div class="stats-line"><span>Vida</span><b>'+h.hp+'/'+h.maxHp+'</b></div>'+meter(h.hp,h.maxHp,'hp')+'<div class="stats-line"><span>'+c.resource+'</span><b>'+h.energy+'/'+h.maxEnergy+'</b></div>'+meter(h.energy,h.maxEnergy,'mana')+'<small>'+h.xp+' XP · ◈ '+h.gold+'</small></div></div><h3>Atributos</h3>'+abilityStats(attributesFor(h))+'<h3>Habilidades e magias · '+archetypes[h.classId].role+'</h3>'+powersList(h.classId)+act('Árvore de talentos · '+talentPoints(h)+' pontos','talent-tree','data-id="'+esc(h.id)+'"',false,'secondary choice')+'<h3>Perícias</h3><div class="sheet-stats">'+Object.entries(h.modifiers).map(([id,v])=>'<span>'+skills[id]+(h.build?.trained.includes(id)?' · Treinada':'')+' <b>'+signed(v)+'</b></span>').join('')+'</div><h3>Equipamento</h3><p>'+esc(h.inventory.join(' · '))+'</p><div class="sheet-actions">'+act('Descansar','rest','',!mine()||!!s.combat||!!s.ending)+act('Usar poção','potion','',!mine()||!!s.ending||!activeHero(s).inventory.includes('Poção de viagem'))+'</div>';
@@ -225,7 +235,7 @@ function settings(){return '<form id="keyform"><label>Chave Groq (opcional)<inpu
 function rollView(){
  if(!pending)return '<p>Nenhum teste pendente.</p>';
  const s=current(),h=activeHero(s),p=pending;
- return '<div class="roll-box"><small>'+esc(h.name)+'</small><h3>'+esc(p.label)+'</h3><div class="die3d '+(rolling?'rolling':'')+'"><span class="die-face one"></span><span class="die-face two"></span><span class="die-face three"></span><span class="die-face four"></span><span class="die-center">'+(rolling?'…':'d20')+'</span></div><div class="roll-details"><span>'+esc(skills[p.skill])+' <b>'+signed(h.modifiers[p.skill]+Math.floor(h.level/2))+'</b></span><span>ND <b>'+p.dc+'</b></span></div>'+act(rolling?'Rolando…':'Rolar d20','confirm-roll','',rolling||busy||!mine(),'primary roll-button')+'</div>';
+ return '<div class="roll-box kage-roll-box"><small>'+esc(h.name)+'</small><h3>'+esc(p.label)+'</h3><div class="die3d '+(rolling?'rolling':'')+'"><span class="die-face one"></span><span class="die-face two"></span><span class="die-face three"></span><span class="die-face four"></span><span class="die-center">'+(rolling?'…':'d20')+'</span></div><div class="roll-details"><span>'+esc(skills[p.skill])+' <b>'+signed(h.modifiers[p.skill]+Math.floor(h.level/2))+'</b></span><span>ND <b>'+p.dc+'</b></span></div>'+act(rolling?'Rolando…':'Rolar d20','confirm-roll','',rolling||busy||!mine(),'kage-roll-button roll-button')+'</div>';
 }
 function modal(){
  if(!overlay)return '';
@@ -269,7 +279,7 @@ function chosenSkill(text){
  if(/convenc|negoci|persuad|ameaç|dialog|convers/.test(t))return 'influencia';
  if(/esquiv|salt|correr|corr|furtiv|escond/.test(t))return 'agilidade';
  if(/empurr|levant|quebr|forç|atac|arrast/.test(t))return 'vigor';
- if(/abrir|desarm|travar|manipul/.test(t))return 'destreza';
+ if(/abrir|desarm|travar|manipul|pegar|apanhar|recolher|recuperar|segurar|devolver|entregar/.test(t))return 'destreza';
  return 'investigar';
 }
 async function dispatch(action,{close=true,renderAfter=true}={}){
@@ -364,7 +374,14 @@ root.addEventListener('submit',async e=>{
  if(f.id==='composer'){
   const text=String(d.get('intent')).trim();if(!text||!mine())return;draft=text;
   if(mode==='speech'){const raw=String(d.get('target')),target=raw.includes(':')?raw:'npc:'+raw;const ok=await dispatch({type:'speak',text,target});if(ok){draft='';render();}}
-  else{selectedSkill=String(d.get('skill'));const skill=chosenSkill(text);pending={action:{type:'free',text,skill},label:text,skill,dc:12};composerOpen=false;open('roll');}
+  else{
+   selectedSkill=String(d.get('skill'));const skill=chosenSkill(text),action={type:'free',text,skill},s=current(),object=instrumentState(s),kind=instrumentAction(s,text);
+   if(kind==='compound'){notify('Uma tentativa por vez: primeiro pegue o instrumento; depois decida o que fazer.');return;}
+   if(kind&&(kind==='pickup'?object.holder!==null:object.holder!==activeHero(s).id)){
+    if(await dispatch(action)){draft='';render();}return;
+   }
+   pending={action,label:attemptText(activeHero(s).name,playerIntent(text)),skill,dc:12};composerOpen=false;open('roll');
+  }
  }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay&&!rolling)clearOverlay()});

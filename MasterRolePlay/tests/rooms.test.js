@@ -47,6 +47,21 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   assert.deepEqual((await openRoom(b.room)).data.frame,completed.frame);
   await finalizeNarration(a.room,guest.game.revision,async()=> 'Não duplicar');
   assert.equal((await openRoom(a.room)).data.frame.lines.filter(l=>l.source==='groq').length,1);
+  await Promise.all([roomAction(a.room,{type:'ack',revision:completed.game.revision}),roomAction(b.room,{type:'ack',revision:completed.game.revision})]);
+  const free={type:'free',text:'Eu consigo pegar o instrumento que caiu?',skill:'destreza'};
+  const tested=await roomAction(a.room,free,{narrator:async()=>JSON.stringify({npc:'maira',gestos:['olhar_objeto'],fala:'Posso ver o instrumento?'})});
+  const attempt=tested.frame.lines.find(l=>l.kind==='acao');
+  assert.equal(attempt.body,'Nilo tenta pegar o instrumento que caiu.');
+  assert.equal(attempt.actor.id,a.room.player);
+  assert.ok(attempt.roll);
+  assert.equal(tested.frame.lines.find(l=>l.source==='groq').recipient.id,a.room.player);
+  assert.equal(tested.game.turn,1);
+  assert.equal(everyoneSeen(tested),false);
+  const shared=(await openRoom(b.room)).data;
+  assert.deepEqual(shared.game.sceneObjects,tested.game.sceneObjects);
+  assert.deepEqual(shared.frame,tested.frame);
+  await assert.rejects(roomAction(b.room,{type:'speak',target:'npc:maira',text:'Olá'}),/confirmarem/);
+ 
  
   await assert.rejects(openRoom({...b.room,secret:'0'.repeat(64)}));
  }finally{globalThis.fetch=original;}

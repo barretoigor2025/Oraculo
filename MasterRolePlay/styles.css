@@ -455,3 +455,32 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .opening-continue:hover:not(:disabled){background:linear-gradient(180deg,#b6332d,#751924 72%);border-color:#f1d091;color:#fff0c5}
 .opening-back{padding:7px;font-size:22px;color:#d9ba7c;border-color:#806f4f;background:#222c36}
 @media(max-height:500px){.campaign-opening{padding:4px}.opening-illustration{flex-basis:25%;min-height:55px}.opening-copy{padding:10px 15px;gap:8px}.opening-heading{padding-bottom:6px}.opening-heading h1{font-size:21px}.opening-text{font-size:14px;line-height:1.42}.opening-footer{padding:4px 12px 7px}.opening-continue{min-height:38px;padding:6px}.opening-chapter{bottom:4px}}
+
+/* Result treatment from the original Kagehama game: one red die face,
+   legible arithmetic and status, not a floating pill or extra page. */
+.kage-roll{display:flex;align-items:center;justify-content:center;gap:9px;padding:3px 0;min-width:0;color:#fff;font-size:13px;line-height:1.25}
+.kage-die-face{flex:none;display:grid;place-items:center;width:35px;height:35px;border-radius:7px;background:linear-gradient(140deg,#d52b1c,#760b06);border:1px solid #f28a76;box-shadow:inset 0 1px #ffc1a166,0 3px 8px #0008;font:22px Georgia,serif;color:#fff}
+.kage-roll-detail{display:flex;flex-direction:column;gap:2px;min-width:0;font-variant-numeric:tabular-nums}
+.kage-roll-detail b{font-size:13px;white-space:nowrap;color:#fff}
+.kage-roll-detail small{font-size:11px;color:#d3c4bd;white-space:nowrap}
+.kage-roll.ok strong{color:#a7e6bd}
+.kage-roll.bad strong{color:#ffb0a1}
+.dialogue-meta:has(.kage-roll){justify-content:center;min-height:0;padding:3px 0;border-top:1px solid #edcf953b}
+.action-consequence{margin:1px 0 3px;color:#f7f4ef;font-size:inherit;line-height:1.4;overflow:auto;max-height:4.4em;scrollbar-width:thin}
+.immersive-scene .scene-bottom>.scene-dialogue.action-story{max-height:clamp(155px,35%,235px)}
+.action-story .action-consequence{flex:0 1 auto;min-height:0;font-size:clamp(13px,2.6vw,15px)}
+.scene-dialogue.collapsed .action-consequence,.scene-dialogue.collapsed .dialogue-meta{display:none}
+.card-story .kage-roll{flex-wrap:wrap;gap:5px}
+.card-story .kage-roll-detail b{font-size:12px}
+.card-story .kage-die-face{width:29px;height:29px;font-size:18px}
+.kage-roll-box{color:#fff;background:radial-gradient(ellipse at center,#24100fe8,#050505f5);padding:16px 12px;border-radius:9px}
+.kage-roll-box>small{color:#d4a397}
+.kage-roll-box .die3d{background:conic-gradient(from 30deg,#fd7863,#7e0804,#e52a16,#6f0805,#f3492d,#a00f07,#fd7863);filter:drop-shadow(0 8px 12px #a3110a88)}
+.kage-roll-box .die-center{color:#fff5ec;text-shadow:0 2px 2px #420a04}
+.kage-roll-button{background:linear-gradient(180deg,#b23b25,#74130d);color:#ffe1a0;border:1px solid #dc8b62;box-shadow:inset 0 1px #ffbc7855;font-weight:700}
+@media(max-width:360px){.kage-roll{gap:6px}.kage-roll-detail b{font-size:12px}.kage-die-face{width:31px;height:31px;font-size:20px}}
+/* On short viewports scroll the complete event only when necessary; never
+   shrink the attempt or consequence behind the roll and Continue button. */
+.immersive-scene .scene-bottom>.scene-dialogue.action-story{overflow:auto;scrollbar-width:thin}
+.immersive-scene .scene-bottom>.scene-dialogue.action-story .scene-dialogue-text{flex:0 0 auto;max-height:5.8em}
+.immersive-scene .scene-bottom>.scene-dialogue.action-story .action-consequence{flex:0 0 auto;max-height:4.4em}

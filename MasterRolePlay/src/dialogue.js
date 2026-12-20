@@ -1,5 +1,6 @@
 // Stable identity for narrative events, independent of whose mechanical turn is next.
-import {campaign} from './campaign.js?v=20261220-5';
+import {campaign} from './campaign.js?v=20261220-6';
+import {playerIntent,attemptText} from './actions.js?v=20261220-6';
 export const participant=(kind,id)=>({kind,id});
 export function resolveParticipant(s,ref){
  if(!ref||typeof ref.id!=='string')return null;
@@ -31,10 +32,14 @@ export function describeLine(s,line){
  if(actor&&line.actorName)actor={...actor,name:line.actorName};
  if(recipient&&line.recipientName)recipient={...recipient,name:line.recipientName};
  speaker=actor?.name||speaker;
+ // Old saves may contain an unparsed free-action reply. Never render that
+ // response as narration: it was not constrained to NPCs.
+ if(line.source==='groq'&&line.kind==='narrador'&&!line.narrationPolicy)text='Narração anterior não validada.';
+ if(line.kind==='acao'&&actor?.kind==='hero'&&!line.intent)text=attemptText(actor.name,playerIntent(text));
  if(!(actor?.kind==='hero'&&['fala','acao'].includes(line.kind)))text=maskNpcNames(s,text);
  const dialogue=line.dialogue?{reaction:maskNpcNames(s,line.dialogue.reaction),speech:maskNpcNames(s,line.dialogue.speech)}:null;
  const parts=storyParts(text,line.kind,actor,dialogue);
- return {intro:line.intro,openingIncident:line.openingIncident,nameRevealed:line.nameRevealed,speaker,text:parts.map(p=>p.text).join(''),parts,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,combatActions,battleNarration:!!line.battleNarration,source:line.source};
+ return {resultText:line.resultText?maskNpcNames(s,line.resultText):null,intent:line.intent,intro:line.intro,openingIncident:line.openingIncident,nameRevealed:line.nameRevealed,speaker,text:parts.map(p=>p.text).join(''),parts,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,combatActions,battleNarration:!!line.battleNarration,source:line.source};
 }
 
 
@@ -64,14 +69,27 @@ const withoutReactionSubject=(value,name)=>{
  }
  return s;
 };
+// JSON is parsed before semantic formatting. Never send braces or field labels
+// returned by a model into the typewriter. Only the two known spellings are read.
+export function parseReplyObject(text){
+ if(typeof text!=='string')return null;
+ const raw=text.trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
+ if(!raw.startsWith('{'))return null;
+ try{const value=JSON.parse(raw);return value&&typeof value==='object'&&!Array.isArray(value)?value:null;}catch{return null;}
+}
+export function legacyUntrustedNarration(line){
+ return line.source==='groq'&&line.kind==='narrador'&&!line.narrationPolicy;
+}
 export function npcReply(text,name){
  if(typeof text!=='string'||!text.trim())return null;
  const raw=text.trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
  if(raw.startsWith('{')){
   try{
-   const data=JSON.parse(raw);
-   if(typeof data.reacao!=='string'||typeof data.fala!=='string')return null;
-   const reaction=withoutReactionSubject(data.reacao,name).slice(0,450).trim(),speech=withoutOuterQuotes(withoutSpeakerPrefix(data.fala,name)).slice(0,650).trim();
+   const data=parseReplyObject(raw);
+   if(!data)return null;
+   const r=data.reacao??data.reaction, f=data.fala??data.speech;
+   if(typeof r!=='string'||typeof f!=='string')return null;
+   const reaction=withoutReactionSubject(r,name).slice(0,450).trim(),speech=withoutOuterQuotes(withoutSpeakerPrefix(f,name)).slice(0,650).trim();
    if(!reaction&&!speech)return null;
    return {reaction,speech};
   }catch{return null;}
@@ -98,6 +116,7 @@ export function storyParts(text,kind,actor,dialogue){
  const plain=cleanText(text);
  // A player controls their own words; never mistake the quoted content for narration.
  if(kind==='fala'&&actor?.kind==='hero')return [{kind:'speech',text:quoted(plain)}];
+ if(kind==='acao'&&actor?.kind==='hero')return [{kind:'reaction',text:plain}];
  const runs=[],matches=plain.matchAll(/“[^”]+”|"[^"]+"/gu);let end=0;
  for(const m of matches){
   if(m.index>end)runs.push({kind:'reaction',text:plain.slice(end,m.index)});

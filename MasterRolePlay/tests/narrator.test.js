@@ -42,7 +42,7 @@ test('combate alterna cartas pelo ator real, preserva os dois dados e último go
 
 test('rolagem anterior não pertence a uma cena sem teste',()=>{
  let s=newGame(createCharacter('Brutus','barbaro','b'));s=reduce(s,{type:'free',text:'Observar',skill:'percepcao'},()=>.5);
- assert.ok(s.log.find(l=>l.revision===s.revision&&l.kind==='narrador').roll);
+ assert.ok(s.log.find(l=>l.revision===s.revision&&l.kind==='acao').roll);
  s=reduce(s,{type:'hunt',id:'docas'});assert.equal(s.log.filter(l=>l.revision===s.revision&&l.roll).length,0);
 });
 
