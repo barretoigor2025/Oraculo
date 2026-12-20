@@ -22,7 +22,7 @@ export function cardMotion(pair,ref,side){
  const same=(a,b)=>a?.id===b?.id&&a?.kind===b?.kind;
  return side==='right'?pair.actions.some(a=>same(a.actor,ref)&&a.roll)?'strike':'idle':pair.actions.some(a=>same(a.recipient,ref)&&a.roll?.success===true&&a.damage>0)?'impact':'idle';
 }
-const enemyFacing={corven:'right',caranguejo:'left',escorpiao:'left',espectro:'left',guardiao:'front',harpia:'left',lobo:'left',lodo:'front',medusa:'front',sapo:'left',saqueador:'left',serpente:'left'};
+const enemyFacing={guarda_local:'left',corven:'right',caranguejo:'left',escorpiao:'left',espectro:'left',guardiao:'front',harpia:'left',lobo:'left',lodo:'front',medusa:'front',sapo:'left',saqueador:'left',serpente:'left'};
 export function nativeFacing(ref){
  if(ref.kind==='hero')return 'left';
  return enemyFacing[ref.artId]||'front';
@@ -37,3 +37,4 @@ export function paginateText(text,maxChars=162){
  if(buf)out.push(buf);return out;
 }
 export const graphemes=text=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter('pt-BR',{granularity:'grapheme'}).segment(text),s=>s.segment):Array.from(text);
+

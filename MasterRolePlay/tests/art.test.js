@@ -14,8 +14,9 @@ test('todas as classes usam o mesmo sprite canônico em diálogo e batalha', () 
 test('todo NPC e adversário tem arte WebP individual',()=>{
   for(const id of Object.keys(campaign.npcs)) assert.ok(spriteSrc('npc',id));
   for(const id of Object.keys(campaign.enemies)) assert.ok(spriteSrc('enemy',id));
-  assert.equal(Object.keys(spriteFiles).length,32);
-  assert.equal(new Set(Object.values(spriteFiles)).size,32);
+  const expected=Object.keys(campaign.npcs).length+Object.keys(campaign.enemies).length+Object.keys(heroHeight).length*2;
+  assert.equal(Object.keys(spriteFiles).length,expected);
+  assert.equal(new Set(Object.values(spriteFiles)).size,expected);
   for(const [key,url] of Object.entries(spriteFiles)){
     const data=readFileSync(new URL(url));
     assert.equal(data.toString('ascii',8,12),'WEBP',key);
@@ -51,3 +52,4 @@ test('12 retratos de combate individuais e arquivo separado da arte normal',()=>
  assert.equal(new Set(urls).size,12);
  assert.equal(Object.keys(battlePortraits).length,6);
 });
+

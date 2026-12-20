@@ -5,6 +5,7 @@ export const spriteFiles={
   'enemy-corven':new URL('../assets/sprites/enemy-corven.webp',import.meta.url).href,
   'enemy-escorpiao':new URL('../assets/sprites/enemy-escorpiao.webp',import.meta.url).href,
   'enemy-espectro':new URL('../assets/sprites/enemy-espectro.webp',import.meta.url).href,
+  'enemy-guarda_local':new URL('../assets/sprites/enemy-guarda_local.webp',import.meta.url).href,
   'enemy-guardiao':new URL('../assets/sprites/enemy-guardiao.webp',import.meta.url).href,
   'enemy-harpia':new URL('../assets/sprites/enemy-harpia.webp',import.meta.url).href,
   'enemy-lobo':new URL('../assets/sprites/enemy-lobo.webp',import.meta.url).href,
@@ -36,7 +37,7 @@ export const spriteFiles={
 };
 export const heroHeight={guerreiro:1.82,mago:1.80,ladrao:1.70,arqueiro:1.80,novico:1.78,barbaro:2.05};
 export const npcHeight={maira:1.73,teodoro:1.9,isela:1.76,aru:1.83,lina:1.72,corven:1.86,nara:1.64,olmo:1.74};
-export const enemyHeight={saqueador:1.82,lodo:2.7,espectro:2.25,guardiao:3.25,corven:2.35,sapo:1.95,lobo:1.55,escorpiao:1.9,harpia:2.25,serpente:2.6,medusa:2.8,caranguejo:1.85};
+export const enemyHeight={guarda_local:1.82,saqueador:1.82,lodo:2.7,espectro:2.25,guardiao:3.25,corven:2.35,sapo:1.95,lobo:1.55,escorpiao:1.9,harpia:2.25,serpente:2.6,medusa:2.8,caranguejo:1.85};
 export const spriteKey=(kind,id,appearance,pose)=>kind==='hero'?'hero-'+id+'-'+(appearance==='feminine'?'f':'m')+'-dialogue':kind+'-'+id;
 // Race-specific art slots are deliberately empty until individually illustrated.
 export const racialSpriteFiles=Object.freeze({});
@@ -52,6 +53,7 @@ const spriteMetrics={
   'enemy-corven':[407,500,1],
   'enemy-escorpiao':[559,468,1],
   'enemy-espectro':[706,850,1],
+  'enemy-guarda_local':[532,850,1],
   'enemy-guardiao':[487,503,1],
   'enemy-harpia':[518,471,1],
   'enemy-lobo':[531,388,1],
@@ -101,3 +103,4 @@ export const battlePortraits={
 };
 
 export const battlePortraitSrc=(id,appearance='masculine',race='humano')=>racialBattlePortraitFiles[raceArtKey(race,id,appearance)]||battlePortraits[id]?.[appearance==='feminine'?'feminine':'masculine'];
+
