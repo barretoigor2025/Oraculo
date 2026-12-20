@@ -4,10 +4,11 @@ import {newGame,createCharacter,reduce} from '../src/engine.js';
 import {appendNarration,narrationContext,shouldNarrate,narrate} from '../src/ai.js';
 import {describeLine} from '../src/dialogue.js';
 import {battlePair,paginateText,graphemes} from '../src/presentation.js';
-test('prólogo em cinco páginas, sem perder palavras ou dividir acentos',()=>{
+test('prólogo em sete páginas e incidente sem revelar identidade',()=>{
  const s=newGame(createCharacter('Brutus','barbaro','b'));
- assert.equal(s.log.length,5);assert.ok(s.log.every(l=>l.revision===0));
- assert.ok(s.log.every(l=>paginateText(l.text).length===1));
+ assert.equal(s.log.length,8);assert.ok(s.log.every(l=>l.revision===0));
+ assert.equal(s.log.filter(l=>l.intro).length,7);assert.ok(s.log.every(l=>!l.text.includes('Maíra Vento-Sal')));
+ assert.equal(s.log.some(l=>l.actor?.kind==='hero'),false);
  assert.equal(graphemes('a\u0301').length,1);assert.equal(paginateText('dois três quatro',8).join(' '),'dois três quatro');
 });
 test('narrador recebe somente fatos públicos e texto não altera o jogo',async()=>{

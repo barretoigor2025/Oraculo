@@ -1,6 +1,6 @@
-import {campaign,questsById} from './campaign.js';
+import {campaign,questsById} from './campaign.js?v=20261220-5';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js';
-import {participant,readTarget} from './dialogue.js';
+import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261220-5';
 export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma'};
 export const classes={
  guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},
@@ -28,19 +28,16 @@ export function createCharacter(name,classId,id=crypto.randomUUID(),appearance='
  inventory:[...c.gear,'Poção de viagem'],gold:20};
 }
 export function newGame(hero){
- return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,log:[
- {day:1,revision:0,kind:'narrador',text:'Porto de Brumal, Arquipélago de Véspera. Durante séculos, as ilhas ergueram cidades entre canais e montanhas. Os sinos de âmbar chamavam a chuva.'},
- {day:1,revision:0,kind:'narrador',text:'Há semanas, os sinos se calaram. A maré parou, os poços secaram e a água passou a custar uma fortuna. A desconfiança cresceu entre as ilhas.'},
- {day:1,revision:0,kind:'narrador',text:'Ao amanhecer, você chega ao cais de Brumal. Barcos rangem sobre a lama. Guardas da Vigília vigiam as cisternas; moradores discutem em voz baixa.'},
- {day:1,revision:0,kind:'narrador',text:'Perto de um barco encalhado, Maíra Vento-Sal protege uma carta náutica sob o manto. A cartógrafa acena discretamente. Talvez saiba por que o oceano parou.'},
- {day:1,revision:0,kind:'narrador',text:'A aventura começa aqui. Você decide com quem falar, o que investigar e quais riscos correr. O destino das ilhas não está escrito.'}
+ return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,npcNames:{},log:[
+ ...campaign.opening.map((intro,index)=>({day:1,revision:0,location:campaign.start,kind:'narrador',text:intro.text,intro:{title:intro.title,scene:intro.scene,index,total:campaign.opening.length}})),
+ {day:1,revision:0,location:campaign.start,kind:'narrador',text:campaign.openingIncident,openingIncident:true}
  ],combat:null,lastRoll:null,ending:null,revision:0};
 }
 export const activeHero=s=>s.party[s.turn%s.party.length];
 export const stage=s=>s.quests.q08?.status==='done'?3:s.quests.q04?.status==='done'?2:1;
 export const status=(s,q)=>s.quests[q.id]?.status||(q.requires.every(id=>s.quests[id]?.status==='done')?'available':'locked');
 export const accessible=(s,loc)=>!!campaign.locations[loc]&&(s.visited.includes(loc)||campaign.quests.some(q=>q.loc===loc&&status(s,q)!=='locked'));
-function addLog(s,kind,text,meta={}){s.log.push({day:s.day,location:s.location,kind,text,revision:s.revision+1,...meta}); if(s.log.length>160)s.log.shift();}
+function addLog(s,kind,text,meta={}){if(!(['fala','acao'].includes(kind)&&meta.actor?.kind==='hero')){text=maskNpcNames(s,text);if(typeof meta.body==='string')meta={...meta,body:maskNpcNames(s,meta.body)};}s.log.push({day:s.day,location:s.location,kind,text,revision:s.revision+1,...meta}); if(s.log.length>160)s.log.shift();}
 function rememberScene(s,h,action,ok){
  const body=action.text.trim(),normalized=body.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const aggressive=/\b(ataco|atacar|agredir|agrido|golpeio|golpear|soco|chuto|espanco|apunhalo|esfaqueio|matar|mato|bater|acertar|dou|solto|lanco|disparo|conjuro)\b/.test(normalized)&&/\b(cajado|cabeca|pessoa|homem|mulher|cara|magia|feitico|fogo|espada|machado|soco|npc|guarda|maira|olmo)\b/.test(normalized);
@@ -58,7 +55,11 @@ function advance(s){s.turn=(s.turn+1)%s.party.length}
 const heroRef=h=>participant('hero',h.id);
 const npcRef=id=>participant('npc',id);
 const enemyRef=id=>participant('enemy',id);
-const speech=(s,from,to,name,body)=>addLog(s,'fala',name+': '+body,{actor:from,recipient:to,body});
+const speech=(s,from,to,name,body)=>{
+ const actorName=from.kind==='npc'?npcPublicName(s,from.id):name,recipientName=to.kind==='npc'?npcPublicName(s,to.id):s.party.find(h=>h.id===to.id)?.name;
+ const reveal=from.kind==='npc'?learnNpcName(s,from.id,body,s.revision+1):null;
+ addLog(s,'fala',actorName+': '+body,{actor:from,recipient:to,body,actorName,recipientName,...(reveal?{nameRevealed:reveal.name,previousNpcName:reveal.previous}: {})});
+};
 function check(s,h,skill,dc,rng,extra=0,attack=false){const die=1+Math.floor(rng()*20),bonus=h.modifiers[skill]+Math.floor(h.level/2)+extra,total=die+bonus,success=attack?(die===20||(die!==1&&total>=dc)):total>=dc; s.lastRoll={die,bonus,total,dc,skill,hero:h.name,success}; addLog(s,'dado',h.name+' · '+skills[skill]+' · '+die+' + '+bonus+' = '+total+' / '+dc+' · '+(success?'Sucesso':'Falha'),{roll:{...s.lastRoll}});return success}
 function grant(s,q,choice,success){
  s.quests[q.id]={status:'done',outcome:success?'success':'cost',choice:choice.label,day:s.day};if(!s.clues.includes(q.clue))s.clues.push(q.clue);
@@ -123,8 +124,10 @@ export function reduce(state,action,rng=Math.random){
   assert(h.hp>0&&typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Fala inválida.');
   speech(s,heroRef(h),target,h.name,'“'+action.text.trim()+'”');
   if(target.kind==='npc'){
-   const n=campaign.npcs[target.id],q=campaign.quests.find(q=>q.loc===s.location&&q.npc===target.id&&status(s,q)==='available');
-   const reply=q?n.line+' '+q.brief:s.clues.length?n.line+' Já temos '+s.clues.length+' pista(s) para seguir. Não deixe a investigação parar.':n.line;
+   const n=campaign.npcs[target.id];
+   const request=action.text.trim().toLocaleLowerCase('pt-BR');
+   const reply=isNameQuestion(action.text)?'Meu nome é '+n.name+'.':target.id==='maira'&&s.location==='porto'&&/instrumento|cobre|carroça|barril|ajud|carta|mapa/.test(request)?'É um instrumento de medir as marés. Caiu quando a carroça quebrou. Você o viu? Preciso recuperá-lo antes que alguém o leve.':
+    target.id==='maira'&&s.location==='porto'&&/^(olá|oi|bom dia|boa tarde|boa noite|com licença)[!.,\s]*$/i.test(request)?'Olá. Desculpe a pressa. Perdi um instrumento de cobre aqui no cais. Você viu alguma coisa?':n.line;
    speech(s,target,heroRef(h),n.name,'“'+reply+'”');advance(s);
   }else{
    // A real player controls their own reply; a directed address gives them the floor.
@@ -161,3 +164,4 @@ export function reduce(state,action,rng=Math.random){
  s.revision++;return s;
 }
 validateCampaign();
+

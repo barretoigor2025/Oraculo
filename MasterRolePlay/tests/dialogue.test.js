@@ -8,8 +8,8 @@ test('fala e resposta NPC conservam emissor/destinatário mesmo depois da passag
  s=reduce(s,{type:'addHero',hero:createCharacter('Lia','mago','l','feminine')});
  s=reduce(s,{type:'speak',target:'npc:maira',text:'O que ocorreu?'},()=>{throw Error('Fala não rola dados')});
  const [x,y]=s.log.slice(-2).map(l=>describeLine(s,l));
- assert.deepEqual([x.actor.name,x.recipient.name],['Brutus','Maíra Vento-Sal']);
- assert.deepEqual([y.actor.name,y.recipient.name],['Maíra Vento-Sal','Brutus']);
+ assert.deepEqual([x.actor.name,x.recipient.name],['Brutus','Mulher dos mapas']);
+ assert.deepEqual([y.actor.name,y.recipient.name],['Mulher dos mapas','Brutus']);
  assert.equal(activeHero(s).id,'l');assert.ok(validSave(s));
 });
 test('dirigir-se a outro jogador passa a vez sem resposta fabricada; NPC ausente e alvo próprio recusados',()=>{
@@ -44,4 +44,28 @@ test('reação e fala têm cores semânticas separadas, aspas e nome sem duplica
  assert.equal(npcReply('{"reacao":42,"fala":"Oi"}','Maíra'),null);
  assert.deepEqual(npcReply('Cruza os braços. “Não sei.”','Maíra'),{reaction:'Cruza os braços.',speech:'Não sei.'});
  assert.equal(storyParts('Não sei.','fala',{kind:'npc'})[0].kind,'speech');
+});
+
+import {npcPublicName,maskNpcNames,learnNpcName,isNameQuestion} from '../src/dialogue.js';
+import {appendNarration} from '../src/ai.js';
+test('nomes só são revelados quando o NPC os pronuncia numa apresentação',()=>{
+ let s=newGame(createCharacter('Lyle','mago','l'));
+ assert.equal(npcPublicName(s,'maira'),'Mulher dos mapas');assert.equal(speechTargets(s,'l')[0].name,'Mulher dos mapas');
+ assert.equal(maskNpcNames(s,'Maíra Vento-Sal e Olmo'),'Mulher dos mapas e Barqueiro');
+ s=reduce(s,{type:'speak',target:'npc:maira',text:'Oi!'});assert.equal(npcPublicName(s,'maira'),'Mulher dos mapas');
+ assert.ok(isNameQuestion('Como você se chama?'));
+ const action={type:'speak',target:'npc:maira',text:'Qual é seu nome?'};
+ s=reduce(s,action);assert.equal(npcPublicName(s,'maira'),'Maíra Vento-Sal');
+ const lines=s.log.filter(l=>l.revision===s.revision);
+ assert.equal(describeLine(s,lines[0]).recipient.name,'Mulher dos mapas');
+ assert.equal(describeLine(s,lines[1]).actor.name,'Mulher dos mapas');
+ assert.equal(lines[1].nameRevealed,'Maíra Vento-Sal');
+ const refused=appendNarration(s,action,lines,'{"reacao":"Olha desconfiada.","fala":"Prefiro não dizer."}');
+ assert.equal(npcPublicName(s,'maira'),'Mulher dos mapas');assert.equal(refused.nameRevealed,undefined);
+ s=reduce(s,action);const next=s.log.filter(l=>l.revision===s.revision);
+ const reply=appendNarration(s,action,next,'{"reacao":"Assente.","fala":"Me chamo Maíra."}');
+ assert.equal(npcPublicName(s,'maira'),'Maíra');assert.equal(reply.nameRevealed,'Maíra');assert.ok(!reply.body.includes('Vento-Sal'));
+ assert.equal(maskNpcNames(s,'Maíra Vento-Sal encontrou Olmo.'),'Maíra encontrou Barqueiro.');
+ const cloned=JSON.parse(JSON.stringify(s));assert.equal(npcPublicName(cloned,'maira'),'Maíra');
+ assert.equal(learnNpcName(s,'olmo','Conheço Olmo de vista.',s.revision),null);
 });

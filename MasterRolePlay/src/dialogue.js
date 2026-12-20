@@ -1,15 +1,15 @@
 // Stable identity for narrative events, independent of whose mechanical turn is next.
-import {campaign} from './campaign.js';
+import {campaign} from './campaign.js?v=20261220-5';
 export const participant=(kind,id)=>({kind,id});
 export function resolveParticipant(s,ref){
  if(!ref||typeof ref.id!=='string')return null;
  if(ref.kind==='hero'){const h=s.party.find(p=>p.id===ref.id);return h?{...ref,name:h.name,artId:h.classId,appearance:h.appearance,race:h.race||'humano'}:null;}
- if(ref.kind==='npc'&&Object.hasOwn(campaign.npcs,ref.id))return {...ref,name:campaign.npcs[ref.id].name,artId:ref.id};
- if(ref.kind==='enemy'&&Object.hasOwn(campaign.enemies,ref.id))return {...ref,name:campaign.enemies[ref.id].name,artId:ref.id};
+ if(ref.kind==='npc'&&Object.hasOwn(campaign.npcs,ref.id))return {...ref,name:npcPublicName(s,ref.id),artId:ref.id};
+ if(ref.kind==='enemy'&&Object.hasOwn(campaign.enemies,ref.id))return {...ref,name:maskNpcNames(s,campaign.enemies[ref.id].name),artId:ref.id};
  return null;
 }
 export function speechTargets(s,actorId){
- return [...campaign.locations[s.location].npcs.map(id=>({value:'npc:'+id,ref:participant('npc',id),name:campaign.npcs[id].name})),
+ return [...campaign.locations[s.location].npcs.map(id=>({value:'npc:'+id,ref:participant('npc',id),name:npcPublicName(s,id)})),
  ...s.party.filter(h=>h.id!==actorId&&h.hp>0).map(h=>({value:'hero:'+h.id,ref:participant('hero',h.id),name:h.name}))];
 }
 export function readTarget(s,actorId,target){
@@ -28,8 +28,13 @@ export function describeLine(s,line){
   }
  }
  const combatActions=Array.isArray(line.combatActions)?line.combatActions.map(a=>({actor:resolveParticipant(s,a.actor),recipient:resolveParticipant(s,a.recipient),text:String(a.body??a.text??''),roll:a.roll||null,damage:a.damage})).filter(a=>a.actor&&a.recipient):null;
- const parts=storyParts(text,line.kind,actor,line.dialogue);
- return {speaker,text:parts.map(p=>p.text).join(''),parts,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,combatActions,battleNarration:!!line.battleNarration,source:line.source};
+ if(actor&&line.actorName)actor={...actor,name:line.actorName};
+ if(recipient&&line.recipientName)recipient={...recipient,name:line.recipientName};
+ speaker=actor?.name||speaker;
+ if(!(actor?.kind==='hero'&&['fala','acao'].includes(line.kind)))text=maskNpcNames(s,text);
+ const dialogue=line.dialogue?{reaction:maskNpcNames(s,line.dialogue.reaction),speech:maskNpcNames(s,line.dialogue.speech)}:null;
+ const parts=storyParts(text,line.kind,actor,dialogue);
+ return {intro:line.intro,openingIncident:line.openingIncident,nameRevealed:line.nameRevealed,speaker,text:parts.map(p=>p.text).join(''),parts,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,combatActions,battleNarration:!!line.battleNarration,source:line.source};
 }
 
 
@@ -101,4 +106,54 @@ export function storyParts(text,kind,actor,dialogue){
  if(end<plain.length)runs.push({kind:'reaction',text:plain.slice(end)});
  if(kind==='fala'&&!runs.some(p=>p.kind==='speech'))return [{kind:'speech',text:quoted(plain)}];
  return runs.length?runs:[{kind:'reaction',text:plain}];
+}
+
+// NPC names are shared discoveries, not labels exposed from the campaign data.
+export function npcNameRecord(s,id){
+ const record=s.npcNames?.[id];
+ if(record&&typeof record.name==='string')return record;
+ // Old saves: recover only actual introductions from preserved NPC dialogue.
+ if(!s.npcNames)for(const line of [...(s.log||[])].reverse()){
+  if(line.kind==='fala'&&line.actor?.kind==='npc'&&line.actor.id===id){
+   const name=introductionName(id,line.dialogue?.speech??line.body??line.text);
+   if(name)return {name,revision:line.revision??0};
+  }
+ }
+ return null;
+}
+export function npcPublicName(s,id,beforeRevision=Infinity){
+ const npc=campaign.npcs[id],record=npcNameRecord(s,id);
+ return record&&record.revision<beforeRevision?record.name:npc?.publicName||'Desconhecido';
+}
+const reEscape=s=>s.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&');
+export function introductionName(id,text){
+ const n=campaign.npcs[id];if(!n||typeof text!=='string')return null;
+ const namePattern=[n.name,n.alias].filter(Boolean).map(reEscape).join('|');
+ const rx=new RegExp('(?:\\bme chamo|\\bmeu nome (?:é|e)|\\bchamo-me|\\b(?:eu )?sou|\\b(?:pode|podem) me chamar de)\\s+(?:o\\s+|a\\s+)?('+namePattern+')(?![\\p{L}\\p{N}])','iu');
+ const m=text.match(rx);
+ return m?([n.name,n.alias].find(x=>x?.toLocaleLowerCase('pt-BR')===m[1].toLocaleLowerCase('pt-BR'))||m[1]):null;
+}
+export function isNameQuestion(text){
+ const t=String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return /(?:qual|diga|dizer|pergunt[oa]|saber|inform[ae]).{0,35}\b(?:nome|se chama)\b|\b(?:seu|teu) nome\b|\bcomo (?:voce )?se chama\b|\bcomo (?:posso|devo|podemos) (?:te |lhe )?chamar\b|\bquem (?:e voce|voce e|es tu)\b/.test(t);
+}
+export function learnNpcName(s,id,speech,revision){
+ const name=introductionName(id,speech);if(!name)return null;
+ const old=npcNameRecord(s,id);
+ if(old?.name===name||old?.name===campaign.npcs[id].name)return null;
+ s.npcNames??=Object.fromEntries(Object.keys(campaign.npcs).map(k=>[k,npcNameRecord(s,k)]).filter(([,v])=>v));
+ s.npcNames[id]={name,revision};
+ return {name,previous:old};
+}
+export function maskNpcNames(s,text,beforeRevision=Infinity){
+ let out=String(text??'');
+ for(const [id,n] of Object.entries(campaign.npcs)){
+  const label=npcPublicName(s,id,beforeRevision);
+  if(label===n.name)continue;
+  for(const name of [...new Set([n.name,n.alias])].filter(Boolean)){
+   if(name===label)continue;
+   out=out.replace(new RegExp('(?<![\\p{L}\\p{N}_])'+reEscape(name)+'(?![\\p{L}\\p{N}_])','giu'),()=>label);
+  }
+ }
+ return out;
 }

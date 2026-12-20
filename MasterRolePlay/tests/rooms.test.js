@@ -22,6 +22,9 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   assert.equal(b.data.game.party.length,2);
   await assert.rejects(roomAction(b.room,{type:'start'}),/anfitrião/);
   const first=await roomAction(a.room,{type:'start'});
+  assert.equal(first.frame.lines.filter(l=>l.intro).length,7);
+  assert.equal(first.frame.lines.some(l=>l.actor?.kind==='hero'),false);
+  assert.deepEqual(first.game.npcNames,{});
   await assert.rejects(roomAction(a.room,{type:'quest',id:'q01',choice:0}),/confirmarem/);
   await Promise.all([roomAction(a.room,{type:'ack',revision:first.game.revision}),roomAction(b.room,{type:'ack',revision:first.game.revision})]);
   await assert.rejects(roomAction(b.room,{type:'quest',id:'q01',choice:0}),/turno/);
@@ -48,3 +51,4 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   await assert.rejects(openRoom({...b.room,secret:'0'.repeat(64)}));
  }finally{globalThis.fetch=original;}
 });
+

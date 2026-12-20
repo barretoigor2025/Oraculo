@@ -1,7 +1,7 @@
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js';
-import {shouldNarrate,appendNarration} from './ai.js?v=20261220-3';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261220-5';
+import {shouldNarrate,appendNarration} from './ai.js?v=20261220-5';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -55,7 +55,7 @@ export async function roomAction(room,action,{narrator=null}={}){
 }
 async function applyRoomAction(room,action,narrator){
  const {data,updateTime}=await openRoom(room);if(!data.members.includes(room.player))throw Error('Participante não reconhecido.');
- if(action.type==='start'){if(data.host!==room.player||data.started)throw Error('Somente o anfitrião inicia.');data.started=true;data.frame={revision:data.game.revision,lines:data.game.log.filter(l=>l.kind==='narrador'||l.kind==='sistema'),roll:null,seen:[]};}
+ if(action.type==='start'){if(data.host!==room.player||data.started)throw Error('Somente o anfitrião inicia.');data.started=true;data.frame={revision:data.game.revision,lines:data.game.log.some(l=>l.intro)?data.game.log.filter(l=>l.intro||l.openingIncident):data.game.log.filter(l=>l.kind==='narrador'||l.kind==='sistema'),roll:null,seen:[]};}
  else if(action.type==='ack'){
   if(!data.started||action.revision!==data.frame?.revision)throw Error('A cena mudou; leia a atualização.');
   if(data.frame.narrationPending)throw Error('Aguarde a narração do mestre.');

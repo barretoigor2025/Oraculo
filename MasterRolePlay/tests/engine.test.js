@@ -20,7 +20,7 @@ test('visual do personagem é persistido e fala contextual não rola dados',()=>
  s=reduce(s,{type:'speak',npc:'maira',text:'O que aconteceu com o oceano?'},()=>{throw Error('Não deve rolar dados na fala');});
  assert.equal(s.lastRoll,before);assert.equal(activeHero(s).id,'other');
  assert.match(s.log.at(-2).text,/O que aconteceu com o oceano/);
- assert.match(s.log.at(-1).text,/Maíra/);
+ assert.match(s.log.at(-1).text,/Mulher dos mapas/);assert.doesNotMatch(s.log.at(-1).text,/Maíra/);
  assert.throws(()=>reduce(s,{type:'speak',npc:'corven',text:'Olá'}));
  assert.equal(validSave(s),true);
 });
@@ -38,3 +38,4 @@ test('poder diário e de encontro respeitam frequência, e descanso restaura di�
  const p=s.combat.positions.hero,e=s.combat.enemy;if(Math.abs(p.x-e.x)+Math.abs(p.y-e.y)>3)s=reduce(s,{type:'move',x:p.x+1,y:p.y},high);
  s=reduce(s,{type:'attack',ability:'daily'},high);assert.equal(s.party[0].dailyUsed,true);if(s.combat)assert.throws(()=>reduce(s,{type:'attack',ability:'daily'},high),/utilizado/);
 });
+

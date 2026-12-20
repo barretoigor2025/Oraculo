@@ -1,4 +1,4 @@
-import {resolveParticipant,participant} from './dialogue.js?v=20261220-3';
+import {resolveParticipant,participant} from './dialogue.js?v=20261220-5';
 const unique=refs=>[...new Map(refs.filter(Boolean).map(ref=>[ref.kind+':'+ref.id,ref])).values()];
 const isBattleRef=ref=>ref&&['hero','enemy'].includes(ref.kind);
 // Each action owns its participants and roll; a joint action never borrows

@@ -1,12 +1,12 @@
-import {campaign,questsById} from './campaign.js';
-import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js';
+import {campaign,questsById} from './campaign.js?v=20261220-5';
+import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261220-5';
 import {mapArt,tileStyle} from './art.js';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration} from './rooms.js?v=20261220-3';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration} from './rooms.js?v=20261220-5';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js';
-import {narrate,shouldNarrate,appendNarration,testGroq} from './ai.js?v=20261220-3';
-import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261220-4';
-import {describeLine,resolveParticipant,speechTargets,participant} from './dialogue.js?v=20261220-3';
+import {narrate,shouldNarrate,appendNarration,testGroq} from './ai.js?v=20261220-5';
+import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261220-5';
+import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames} from './dialogue.js?v=20261220-5';
 
 const root=document.getElementById('app');
 const LOCAL='masterroleplay.save.v1',ROOM='masterroleplay.room.v1',KEY='masterroleplay.groqKey',PROFILES='masterroleplay.profiles.v1';
@@ -14,6 +14,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{retu
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state=read(LOCAL);if(!validSave(state))state=null;
+else if(state.revision===0&&!state.log.some(l=>l.intro)){const fresh=newGame(state.party[0]);state.log=fresh.log;state.npcNames??={};save(LOCAL,state);}
 let profiles=Array.from({length:4},(_,i)=>{const p=read(PROFILES)?.[i];return p&&typeof p.name==='string'&&classes[p.classId]?p:null});
 let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedSkill='auto',selectedNPC='',selectedTarget='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null,composerOpen=false,frameLines=null,frameRoll=null,storyIndex=0,dialogueCollapsed=false;
 let keyDraft=null,typingTimer=null,typingKey='',typingChars=[],typingCount=0,typingNode=null,cardKey='',motionUntil=0,readKeys=new Set(),castEntrance=null;
@@ -27,7 +28,8 @@ const img=(kind,id,extra='',label='',appearance,race='humano')=>{const src=['her
 const sprite=(kind,id,label,appearance,pose='dialogue',extra='',race='humano')=>{const src=spriteSrc(kind,id,appearance,pose,race);return src?'<img class="standee '+extra+'" src="'+src+'" alt="'+esc(label)+'" draggable="false" style="--person-height:'+heightFor(kind,id,race)+';--render-height:'+displayMetrics(kind,id,appearance,race).height+'">':img(kind,id,'standee fallback '+extra,label,appearance,race)};
 const meter=(v,max,style)=>'<span class="meter '+style+'"><i style="width:'+Math.max(0,Math.min(100,v/max*100))+'%"></i></span>';
 const countDone=s=>Object.values(s.quests).filter(q=>q.status==='done').length;
-const questsHere=s=>campaign.quests.filter(q=>q.loc===s.location&&status(s,q)==='available');
+const contactedPort=s=>!!s.quests.q01||s.log.some(l=>l.actor?.kind==='hero'&&['fala','acao'].includes(l.kind));
+const questsHere=s=>campaign.quests.filter(q=>q.loc===s.location&&status(s,q)==='available'&&(q.id!=='q01'||contactedPort(s)));
 const profile=()=>profiles[selectedSlot];
 let buildDraft=recommendedBuild(selectedClass);
 const profileBuild=p=>validBuild(p.classId,p.build)?p.build:recommendedBuild(p.classId);
@@ -66,11 +68,25 @@ function storyPages(s){
  if(narratorPending())return [{text:'O mestre está preparando a próxima cena…',kind:'narrador',speaker:'Mestre',waiting:true}];
  const source=room&&remote?.frame?remote.frame.lines:frameLines||s.log.slice(-1);
  const hasGroqSpeech=source.some(l=>l.source==='groq'&&l.kind==='fala');
- const pages=source.filter(l=>l.kind!=='dado'&&!(hasGroqSpeech&&l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq')).map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>paginateParts(p.parts,battlePair(s,p)?105:162).map(page=>({...p,...page})));
+ const pages=source.filter(l=>l.kind!=='dado'&&!(hasGroqSpeech&&l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq')).map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>p.intro?[{...p,lastEventPage:true}]:paginateParts(p.parts,battlePair(s,p)?105:162).map((page,i,all)=>({...p,...page,lastEventPage:i===all.length-1})));
  if(!pages.length)pages.push({text:campaign.locations[s.location].desc,kind:'narrador',speaker:'Narrador'});
  return pages;
 }
 const pageCurrent=s=>{const pages=storyPages(s);return pages[Math.min(storyIndex,pages.length-1)]};
+// During the turn in which a name was introduced, don't show it in menus
+// before the player has read the introduction itself.
+function visibleNpcName(s,id){
+ const record=npcNameRecord(s,id);
+ if(record?.revision===s.revision){const pages=storyPages(s),reveal=pages.findLastIndex(p=>p.nameRevealed&&p.actor?.id===id&&p.lastEventPage);
+  if(reveal>=0&&(storyIndex<reveal||storyIndex===reveal&&!readKeys.has(pageKey(s,pages[reveal],reveal))))return npcPublicName(s,id,s.revision);
+ }
+ return npcPublicName(s,id);
+}
+function visibleText(s,text){
+ let result=maskNpcNames(s,text);
+ for(const id of Object.keys(campaign.npcs)){const current=npcPublicName(s,id),visible=visibleNpcName(s,id);if(current!==visible)result=result.split(current).join(visible);}
+ return result;
+}
 function pendingRead(s){return room&&!remote.frame?.seen?.includes(room.player);}
 function participantAvatar(ref,role){
  const speaker=role==='speaker';
@@ -113,7 +129,7 @@ function story(s,card=false){
  const rollMarkup=roll=>roll?'<div class="roll-pill '+(roll.success?'ok':'bad')+'">d20 '+roll.die+' '+(roll.bonus>=0?'+':'')+roll.bonus+' = '+roll.total+' <small>vs '+roll.dc+' · '+(roll.success?'Acerto / sucesso':'Falha')+'</small></div>':'';
  const roll=rollMarkup(r),joint=card&&Array.isArray(p.combatActions)&&p.combatActions.length>1?p.combatActions.map(a=>'<div class="joint-result"><b>'+esc(a.actor.name)+' → '+esc(a.recipient.name)+'</b><small>'+esc(a.text)+'</small>'+rollMarkup(a.roll)+'</div>').join(''):'';
  const controls='<div class="scene-pages">'+(i>0?act('‹','prev-story','aria-label="Página anterior"',false,'page-btn'):'')+(pages.length>1?'<small>'+(i+1)+'/'+pages.length+'</small>':'')+(next?act('›','next-story','aria-label="Próxima página"',false,'page-btn'):!ack&&!card&&shown?act(dialogueCollapsed?'▾':'−','toggle-dialogue','aria-label="'+(dialogueCollapsed?'Expandir diálogo':'Recolher diálogo')+'"',false,'page-btn'):'')+'</div>';
- const header=card?'<div class="card-event-title">'+(joint?'Ação conjunta':p.roll?'Resultado':p.battleNarration?'Mestre':'Confronto')+controls+'</div>':p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.actor,'speaker')+controls+dialogueListeners(s,p)+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.source==='groq'?'Mestre':p.speaker)+'</b></div>'+controls+'</div>';
+ const header=card?'<div class="card-event-title">'+(joint?'Ação conjunta':p.roll?'Resultado':p.battleNarration?'Mestre':'Confronto')+controls+'</div>':p.actor?'<div class="dialogue-cast-header">'+participantAvatar(p.nameRevealed&&p.lastEventPage&&shown?{...p.actor,name:p.nameRevealed}:p.actor,'speaker')+controls+dialogueListeners(s,p)+'</div>':'<div class="dialogue-line"><div class="dialogue-name"><span class="story-seal">✦</span><b>'+esc(p.source==='groq'?'Mestre':p.speaker)+'</b></div>'+controls+'</div>';
  return '<section class="scene-dialogue '+(card?'card-story ':'')+(dialogueCollapsed&&!next&&!ack&&!card?'collapsed':'')+'">'+header+(shown&&joint?'<div class="joint-results">'+joint+'</div>':roll&&shown?'<div class="dialogue-meta">'+roll+'</div>':'')+'<p class="scene-dialogue-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p>'+(waiting?'':next?act('Continuar ›','next-story','',false,'advance-story'):ack?act('Li · Continuar','ack','',busy,'advance-story primary'):!shown?act('Mostrar texto','reveal-story','',false,'advance-story'):'')+'</section>';
 }
 function battleCards(s,pair){
@@ -131,19 +147,19 @@ function partyStrip(s){
  return '<div class="party-strip compact-party">'+s.party.map(h=>act(img('hero',h.classId,'party-portrait',h.name,h.appearance,h.race)+'<span class="party-info"><b>'+esc(h.name)+'</b>'+meter(h.hp,h.maxHp,'hp')+meter(h.energy,h.maxEnergy,'mana')+'</span>','sheet','data-id="'+esc(h.id)+'"',false,'party-member '+(h.id===activeHero(s).id?'active':''))).join('')+(!room&&s.party.length<4&&!s.combat&&!s.ending?act('+','add-hero','',false,'add-party'):'')+'</div>';
 }
 function npcStrip(s){
- return '<div class="npc-strip compact-npcs">'+campaign.locations[s.location].npcs.map(id=>act(img('npc',id,'npc-art',campaign.npcs[id].name)+'<span>'+esc(campaign.npcs[id].name.split(' ')[0])+'</span>','target','data-id="'+id+'"',!mine()||(storyIndex<storyPages(s).length-1||!readPage(s))||!!s.combat||!!s.ending,'npc-chip '+(selectedNPC===id?'selected':''))).join('')+'</div>';
+ return '<div class="npc-strip compact-npcs">'+campaign.locations[s.location].npcs.map(id=>act(img('npc',id,'npc-art',visibleNpcName(s,id))+'<span>'+esc(visibleNpcName(s,id))+'</span>','target','data-id="'+id+'"',!mine()||(storyIndex<storyPages(s).length-1||!readPage(s))||!!s.combat||!!s.ending,'npc-chip '+(selectedNPC===id?'selected':''))).join('')+'</div>';
 }
 function availableHunts(s){return Object.entries(campaign.hunts).filter(([id,h])=>h.loc===s.location&&!s.hunts?.[id]);}
 function hud(s){
- const q=questsHere(s),h=availableHunts(s),label=s.ending?'Campanha concluída':s.quests.q10?.status==='done'?'Desfecho':q.length?q[0].name:'Explorar uma nova rota';
- return '<div class="scene-hud"><div><span class="act-label">'+esc(campaign.acts[stage(s)-1])+' · Dia '+s.day+'</span><h1>'+esc(campaign.locations[s.location].name)+'</h1></div><span class="progress-label">'+countDone(s)+'/'+campaign.quests.length+'</span></div><div class="scene-tools">'+act('⌖ <span>Mapa</span>','open-map','',false,'tool')+act('▤ <span>Diário</span>','open-diary','',false,'tool')+act('♜ <span>Catálogo</span>','open-catalog','',false,'tool')+'</div>'+(!s.combat?'<div class="objective">'+act('<span class="objective-icon">✧</span><span><small>'+(q.length?'MISSÃO ATUAL':'PRÓXIMO PASSO')+'</small><b>'+esc(label)+'</b></span><span class="chev">›</span>',s.ending?'open-diary':s.quests.q10?.status==='done'?'open-ending':q.length?'open-quests':'open-map','',false,'objective-button')+(h.length&&!s.ending?act('⚔ Explorar','open-hunts','',false,'tool hunt-tool'):'')+'</div>':'');
+ const q=questsHere(s),h=availableHunts(s),label=!contactedPort(s)&&s.location==='porto'?'Observe a confusão no cais':s.ending?'Campanha concluída':s.quests.q10?.status==='done'?'Desfecho':q.length?q[0].name:'Explorar uma nova rota';
+ return '<div class="scene-hud"><div><span class="act-label">'+esc(campaign.acts[stage(s)-1])+' · Dia '+s.day+'</span><h1>'+esc(campaign.locations[s.location].name)+'</h1></div><span class="progress-label">'+countDone(s)+'/'+campaign.quests.length+'</span></div><div class="scene-tools">'+act('⌖ <span>Mapa</span>','open-map','',false,'tool')+act('▤ <span>Diário</span>','open-diary','',false,'tool')+act('♜ <span>Catálogo</span>','open-catalog','',false,'tool')+'</div>'+(!s.combat?'<div class="objective">'+act('<span class="objective-icon">✧</span><span><small>'+(q.length?'MISSÃO ATUAL':'PRÓXIMO PASSO')+'</small><b>'+esc(label)+'</b></span><span class="chev">›</span>',s.ending?'open-diary':s.quests.q10?.status==='done'?'open-ending':q.length?'open-quests':!contactedPort(s)&&s.location==='porto'?'mode':'open-map',!contactedPort(s)&&s.location==='porto'?'data-mode="action"':'',!contactedPort(s)&&s.location==='porto'&&(!mine()||storyIndex<storyPages(s).length-1||!readPage(s)),'objective-button')+(h.length&&!s.ending?act('⚔ Explorar','open-hunts','',false,'tool hunt-tool'):'')+'</div>':'');
 }
 function stageCast(s){
  const active=activeHero(s),b=s.combat,loc=campaign.locations[s.location],p=pageCurrent(s);
  const hero=([p.actor,p.recipient].find(x=>x?.kind==='hero')&&s.party.find(h=>h.id===[p.actor,p.recipient].find(x=>x?.kind==='hero').id))||active;
  const heroParticipant=resolveParticipant(s,participant('hero',hero.id));
  const npcId=loc.npcs.includes(selectedNPC)?selectedNPC:loc.npcs[0];
- const defaultNPC=npcId?resolveParticipant(s,participant('npc',npcId)):null;
+ const defaultNPC=npcId?{...resolveParticipant(s,participant('npc',npcId)),name:visibleNpcName(s,npcId)}:null;
  let left,right;
  if(b){right=resolveParticipant(s,participant('enemy',b.enemy.id));left=heroParticipant;}
  else if(p.actor?.kind==='hero'&&p.recipient?.kind==='hero'){left=p.actor;right=p.recipient;}
@@ -166,7 +182,7 @@ function stageCast(s){
 function composer(s){
  const h=activeHero(s),c=classes[h.classId],b=s.combat,loc=campaign.locations[s.location],last=storyIndex>=storyPages(s).length-1,ready=mine()&&!busy&&!s.ending&&last&&!narratorPending()&&readPage(s),waiting=room&&!everyoneSeen(remote);
  if(!loc.npcs.includes(selectedNPC))selectedNPC=loc.npcs[0]||'';
- const availableTargets=speechTargets(s,h.id);if(!availableTargets.some(t=>t.value===selectedTarget))selectedTarget=availableTargets[0]?.value||'';
+ const availableTargets=speechTargets(s,h.id).map(t=>({...t,name:t.ref.kind==='npc'?visibleNpcName(s,t.ref.id):t.name}));if(!availableTargets.some(t=>t.value===selectedTarget))selectedTarget=availableTargets[0]?.value||'';
  const message=narratorPending()||busy?'Mestre preparando a cena…':!last?'Leia a cena':room&&waiting?'Leitura '+seenCount(remote)+'/'+remote.members.length:room&&!myTurn()?'Turno de '+h.name:'Vez de '+h.name;
  if(b){
   const p=b.positions[h.id],distance=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y),canHit=distance<=c.range,a=archetypes[h.classId].abilities;
@@ -178,24 +194,31 @@ function composer(s){
 }
 function arena(s){
  const b=s.combat,h=activeHero(s),e=campaign.enemies[b.enemy.id],p=b.positions[h.id];
- return '<p>Selecione uma casa acessível para se aproximar ou recuar. Você pode mover até 2 casas antes do ataque.</p><div class="arena modal-arena">'+Array.from({length:24},(_,i)=>{const x=i%6,y=Math.floor(i/6),victim=s.party.find(o=>o.hp>0&&b.positions[o.id]?.x===x&&b.positions[o.id]?.y===y),enemy=b.enemy.x===x&&b.enemy.y===y,dd=Math.abs(x-p.x)+Math.abs(y-p.y),can=mine()&&!b.moved&&dd>0&&dd<=2&&!victim&&!enemy;return act(enemy?img('enemy',b.enemy.id,'cell-art',e.name):victim?img('hero',victim.classId,'cell-art',victim.name,victim.appearance,victim.race):'<span>·</span>','move','data-x="'+x+'" data-y="'+y+'" aria-label="'+(enemy?esc(e.name):victim?esc(victim.name):'Casa '+x+','+y)+'"',!can,'cell '+(enemy?'foe':victim?'ally':can?'reachable':''))}).join('')+'</div>';
+ return '<p>Selecione uma casa acessível para se aproximar ou recuar. Você pode mover até 2 casas antes do ataque.</p><div class="arena modal-arena">'+Array.from({length:24},(_,i)=>{const x=i%6,y=Math.floor(i/6),victim=s.party.find(o=>o.hp>0&&b.positions[o.id]?.x===x&&b.positions[o.id]?.y===y),enemy=b.enemy.x===x&&b.enemy.y===y,dd=Math.abs(x-p.x)+Math.abs(y-p.y),can=mine()&&!b.moved&&dd>0&&dd<=2&&!victim&&!enemy;return act(enemy?img('enemy',b.enemy.id,'cell-art',visibleText(s,e.name)):victim?img('hero',victim.classId,'cell-art',victim.name,victim.appearance,victim.race):'<span>·</span>','move','data-x="'+x+'" data-y="'+y+'" aria-label="'+(enemy?esc(visibleText(s,e.name)):victim?esc(victim.name):'Casa '+x+','+y)+'"',!can,'cell '+(enemy?'foe':victim?'ally':can?'reachable':''))}).join('')+'</div>';
 }
 function battlePowers(s){const h=activeHero(s),c=classes[h.classId],b=s.combat,p=b.positions[h.id],range=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y)<=c.range;
  return archetypes[h.classId].abilities.slice(1).map(a=>act('<b>'+esc(a.name)+'</b><small>'+a.type+' · '+a.desc+'</small>','use-power','data-id="'+a.id+'"',!mine()||!abilityAvailable(h,a.id,b)||(!range&&h.classId!=='novico'),'choice')).join('')+act('Poção de viagem','potion','',!mine()||!h.inventory.includes('Poção de viagem'),'choice')
 }
+function campaignOpening(s,p){
+ const {title,scene,index,total}=p.intro;
+ return '<main class="campaign-opening"><section class="opening-panel">'+
+  '<div class="opening-illustration">'+locationArt(scene)+'<div class="opening-art-shade"></div><small class="opening-chapter">Os Sinos de Âmbar · Prólogo</small></div>'+
+  '<div class="opening-copy"><div class="opening-heading"><h1>'+esc(title)+'</h1><small>'+ (index+1)+'/'+total+'</small></div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div>'+
+  '<div class="opening-footer">'+(index>0?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+'<span></span></div></section></main>';
+}
 function game(){
- const s=current(),pair=battlePair(s,pageCurrent(s));if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(composerOpen?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
+ const s=current(),page=pageCurrent(s);if(page.intro){castEntrance=null;motionUntil=0;return campaignOpening(s,page);}const pair=battlePair(s,page);if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(composerOpen?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
 }
 function mapView(s){
  const l=campaign.locations[s.location];return '<div class="map-art"><img src="'+mapArt+'" alt="Mapa ilustrado de Véspera">'+Object.entries(campaign.locations).map(([id,v])=>{const known=accessible(s,id),can=l.routes.includes(id)&&known&&mine()&&!s.combat&&!s.ending;return act(known?v.icon:'?','travel','data-id="'+id+'" style="left:'+v.x+'%;top:'+v.y+'%" title="'+esc(known?v.name:'Local não descoberto')+'"',!can,'map-pin '+(id===s.location?'here':known?'known':'unknown'))}).join('')+'</div><div class="map-legend"><b>'+esc(l.name)+'</b><span>Escolha uma rota</span></div><div class="route-list">'+l.routes.filter(id=>accessible(s,id)).map(id=>act(esc(campaign.locations[id].name),'travel','data-id="'+id+'"',!mine()||!!s.combat||!!s.ending,'route')).join('')+(!l.routes.some(id=>accessible(s,id))?'<p>Complete a missão local para desbloquear caminhos.</p>':'')+'</div>';
 }
-function diary(s){return '<div class="diary-summary"><b>'+countDone(s)+'/10 missões</b><span>'+s.clues.length+' pistas</span><span>Dia '+s.day+'</span></div>'+campaign.acts.map((a,i)=>'<h3>'+esc(a)+'</h3>'+campaign.quests.filter(q=>q.act===i+1).map(q=>{const st=status(s,q);return '<div class="diary-row"><span class="status-icon '+st+'">'+({done:'✓',available:'!',combat:'⚔',locked:'·'}[st])+'</span><div><b>'+esc(st==='locked'?'Missão não descoberta':q.name)+'</b><small>'+esc(st==='locked'?'Complete as missões anteriores':campaign.locations[q.loc].name+' · '+({done:'Concluída',available:'Disponível',combat:'Em combate'}[st]))+'</small></div></div>'}).join('')).join('')+'<h3>Pistas</h3><div class="clues">'+(s.clues.length?s.clues.map(x=>'<span>◇ '+esc(x)+'</span>').join(''):'Nenhuma pista registrada.')+'</div><h3>Histórico</h3>'+s.log.slice().reverse().map(l=>'<div class="history-row"><small>Dia '+l.day+' · '+(category[l.kind]||'Registro')+'</small><p>'+esc(l.text)+'</p></div>').join('')}
-function questMenu(s){const q=questsHere(s);return q.length?q.map(q=>'<article class="mission"><div class="mission-head">'+img('npc',q.npc,'portrait',campaign.npcs[q.npc].name)+'<div><small>'+esc(campaign.npcs[q.npc].name)+'</small><h3>'+esc(q.name)+'</h3></div></div><p>'+esc(q.brief)+'</p>'+q.choices.map((c,i)=>act('<b>'+esc(c.label)+'</b><small>'+esc(skills[c.skill])+' · '+(c.dc>20?'Combate':'ND '+c.dc)+'</small>','prepare-quest','data-id="'+q.id+'" data-choice="'+i+'"',!mine()||busy,'choice')).join('')+'<small>+'+q.xp+' XP · '+q.gold+' moedas</small></article>').join(''):'<p>Não há missões neste local.</p>'}
+function diary(s){return '<div class="diary-summary"><b>'+countDone(s)+'/10 missões</b><span>'+s.clues.length+' pistas</span><span>Dia '+s.day+'</span></div>'+campaign.acts.map((a,i)=>'<h3>'+esc(a)+'</h3>'+campaign.quests.filter(q=>q.act===i+1).map(q=>{const st=status(s,q);return '<div class="diary-row"><span class="status-icon '+st+'">'+({done:'✓',available:'!',combat:'⚔',locked:'·'}[st])+'</span><div><b>'+esc(st==='locked'||q.id==='q01'&&!contactedPort(s)?'Missão não descoberta':visibleText(s,q.name))+'</b><small>'+esc(st==='locked'?'Complete as missões anteriores':campaign.locations[q.loc].name+' · '+({done:'Concluída',available:'Disponível',combat:'Em combate'}[st]))+'</small></div></div>'}).join('')).join('')+'<h3>Pistas</h3><div class="clues">'+(s.clues.length?s.clues.map(x=>'<span>◇ '+esc(visibleText(s,x))+'</span>').join(''):'Nenhuma pista registrada.')+'</div><h3>Histórico</h3>'+s.log.slice().reverse().map(l=>'<div class="history-row"><small>Dia '+l.day+' · '+(category[l.kind]||'Registro')+'</small><p>'+esc(visibleText(s,l.text))+'</p></div>').join('')}
+function questMenu(s){const q=questsHere(s);return q.length?q.map(q=>'<article class="mission"><div class="mission-head">'+img('npc',q.npc,'portrait',visibleNpcName(s,q.npc))+'<div><small>'+esc(visibleNpcName(s,q.npc))+'</small><h3>'+esc(visibleText(s,q.name))+'</h3></div></div><p>'+esc(visibleText(s,q.brief))+'</p>'+q.choices.map((c,i)=>act('<b>'+esc(visibleText(s,c.label))+'</b><small>'+esc(skills[c.skill])+' · '+(c.dc>20?'Combate':'ND '+c.dc)+'</small>','prepare-quest','data-id="'+q.id+'" data-choice="'+i+'"',!mine()||busy,'choice')).join('')+'<small>+'+q.xp+' XP · '+q.gold+' moedas</small></article>').join(''):'<p>Não há missões neste local.</p>'}
 function sheet(s,id){
  const h=s.party.find(p=>p.id===id)||activeHero(s),c=classes[h.classId];return '<div class="sheet-top">'+img('hero',h.classId,'sheet-art',h.name,h.appearance,h.race)+'<div><h3>'+esc(h.name)+'</h3><p>'+c.name+' · '+raceName(h)+' · Nv. '+h.level+'</p><div class="stats-line"><span>Vida</span><b>'+h.hp+'/'+h.maxHp+'</b></div>'+meter(h.hp,h.maxHp,'hp')+'<div class="stats-line"><span>'+c.resource+'</span><b>'+h.energy+'/'+h.maxEnergy+'</b></div>'+meter(h.energy,h.maxEnergy,'mana')+'<small>'+h.xp+' XP · ◈ '+h.gold+'</small></div></div><h3>Atributos</h3>'+abilityStats(attributesFor(h))+'<h3>Habilidades e magias · '+archetypes[h.classId].role+'</h3>'+powersList(h.classId)+act('Árvore de talentos · '+talentPoints(h)+' pontos','talent-tree','data-id="'+esc(h.id)+'"',false,'secondary choice')+'<h3>Perícias</h3><div class="sheet-stats">'+Object.entries(h.modifiers).map(([id,v])=>'<span>'+skills[id]+(h.build?.trained.includes(id)?' · Treinada':'')+' <b>'+signed(v)+'</b></span>').join('')+'</div><h3>Equipamento</h3><p>'+esc(h.inventory.join(' · '))+'</p><div class="sheet-actions">'+act('Descansar','rest','',!mine()||!!s.combat||!!s.ending)+act('Usar poção','potion','',!mine()||!!s.ending||!activeHero(s).inventory.includes('Poção de viagem'))+'</div>';
 }
 function catalog(s){
- return '<h3>NPCs conhecidos</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',n.name)+'<b>'+esc(n.name)+'</b><small>'+esc(n.role)+'</small><p>'+esc(n.motivation)+'</p></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).map(([id,e])=>'<article>'+sprite('enemy',id,e.name,null,'battle','catalog-standee')+'<b>'+esc(e.name)+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(e.desc)+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!mine()||!!s.combat||!!s.ending)+'</article>').join('');
+ return '<h3>Pessoas encontradas</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',visibleNpcName(s,id))+'<b>'+esc(visibleNpcName(s,id))+'</b></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).filter(([id])=>id!=='corven'||!!s.quests.q10||s.combat?.enemy.id==='corven').map(([id,e])=>'<article>'+sprite('enemy',id,visibleText(s,e.name),null,'battle','catalog-standee')+'<b>'+esc(visibleText(s,e.name))+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(visibleText(s,e.desc))+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!mine()||!!s.combat||!!s.ending)+'</article>').join('');
 }
 function ending(s){const total=Object.values(s.rep).reduce((a,b)=>a+b,0);return s.ending?'<h3>'+campaign.endings.find(e=>e.id===s.ending).name+'</h3><p>'+campaign.endings.find(e=>e.id===s.ending).desc+'</p>':campaign.endings.map(e=>act('<b>'+e.name+'</b><small>'+e.desc+'</small>','end','data-id="'+e.id+'"',!mine()||total<e.need,'choice')).join('')}
 function settings(){return '<form id="keyform"><label>Chave Groq (opcional)<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??read(KEY)??'')+'"></label><p class="hint">Mestre narrador para solo e cooperativo. Configure a chave no navegador do anfitrião antes de criar a sala. Nada da chave é enviado ao Firebase ou ao repositório. A Groq recebe somente contexto de jogo.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
@@ -323,7 +346,7 @@ root.addEventListener('click',async e=>{
  if(a==='hide-composer'){composerOpen=false;render();return}
  if(a==='mode'){mode=b.dataset.mode;composerOpen=true;render();return}
  if(a==='target'){selectedNPC=id;selectedTarget='npc:'+id;mode='speech';composerOpen=true;render();return}
- if(a==='prepare-quest'){const q=questsById[id],choice=Number(b.dataset.choice),c=q.choices[choice];if(c.dc>20){await dispatch({type:'quest',id,choice});return;}pending={action:{type:'quest',id,choice},label:c.label,skill:c.skill,dc:c.dc};open('roll');return}
+ if(a==='prepare-quest'){const q=questsById[id],choice=Number(b.dataset.choice),c=q.choices[choice];if(c.dc>20){await dispatch({type:'quest',id,choice});return;}pending={action:{type:'quest',id,choice},label:visibleText(current(),c.label),skill:c.skill,dc:c.dc};open('roll');return}
  if(a==='confirm-roll'&&pending&&!rolling&&!busy){
   rolling=true;render();const p=pending;await new Promise(r=>setTimeout(r,450));rolling=false;const ok=await dispatch(p.action);
   if(ok&&p.action.type==='free'){draft='';render();}return;
