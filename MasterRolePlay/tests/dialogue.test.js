@@ -26,3 +26,22 @@ test('dirigir-se a outro jogador passa a vez sem resposta fabricada; NPC ausente
  s=reduce(s,{type:'free',text:'examino o barco',skill:'investigar'},()=>.9);
  const a=s.log.findLast(l=>l.kind==='acao');assert.equal(describeLine(s,a).actor.name,'Brutus');assert.equal(activeHero(s).id,'l');
 });
+
+
+import {npcReply,replyBody,storyParts} from '../src/dialogue.js';
+import {paginateParts} from '../src/presentation.js';
+test('reação e fala têm cores semânticas separadas, aspas e nome sem duplicação',()=>{
+ const reply=npcReply('{"reacao":"Maíra Vento-Sal cruza os braços.","fala":"Ainda não sei o que houve."}','Maíra Vento-Sal');
+ assert.deepEqual(reply,{reaction:'Cruza os braços.',speech:'Ainda não sei o que houve.'});
+ const parts=storyParts(replyBody(reply),'fala',{kind:'npc'},reply);
+ assert.deepEqual(parts,[{kind:'reaction',text:'Cruza os braços. '},{kind:'speech',text:'“Ainda não sei o que houve.”'}]);
+ const pages=paginateParts(parts,22);
+ assert.equal(pages.map(p=>p.text).join(' '),replyBody(reply));
+ assert.ok(pages.at(-1).parts.every(p=>p.kind==='speech'));
+ assert.deepEqual(storyParts('“Olá, amigo.”','fala',{kind:'hero'}),[{kind:'speech',text:'“Olá, amigo.”'}]);
+ const silence=npcReply('{"reacao":"Recua em silêncio.","fala":""}','Maíra Vento-Sal');
+ assert.deepEqual(storyParts(replyBody(silence),'fala',{kind:'npc'},silence),[{kind:'reaction',text:'Recua em silêncio.'}]);
+ assert.equal(npcReply('{"reacao":42,"fala":"Oi"}','Maíra'),null);
+ assert.deepEqual(npcReply('Cruza os braços. “Não sei.”','Maíra'),{reaction:'Cruza os braços.',speech:'Não sei.'});
+ assert.equal(storyParts('Não sei.','fala',{kind:'npc'})[0].kind,'speech');
+});

@@ -1,7 +1,7 @@
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
 import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js';
-import {shouldNarrate,appendNarration} from './ai.js';
+import {shouldNarrate,appendNarration} from './ai.js?v=20261220-3';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -92,3 +92,4 @@ export async function finalizeNarration(room,revision,narrator=null){
  delete data.frame.narrationPending;
  try{await write(room,data,updateTime);return data;}catch(e){if(e.message.includes('A sala mudou'))return (await openRoom(room)).data;throw e;}
 }
+

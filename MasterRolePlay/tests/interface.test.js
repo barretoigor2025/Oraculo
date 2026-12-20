@@ -23,7 +23,8 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   await click('mode',{mode:'speech'});assert.match(root.innerHTML,/O que você diz/);
   await submit('composer',{intent:'O que houve?',target:'maira'});assert.doesNotMatch(root.innerHTML,/<textarea/);assert.match(root.innerHTML,/Continuar/);
   assert.match(root.innerHTML,/player-side[^]*?Brutus[^]*?npc-side[^]*?Maíra Vento-Sal/);
-  assert.match(root.innerHTML,/story-identity speaker[^]*?Brutus[^]*?dialogue-listeners[^]*?Maíra Vento-Sal/);
+  assert.match(root.innerHTML,/story-identity speaker[^]*?mini-speaker[^]*?Brutus[^]*?dialogue-listeners[^]*?Maíra Vento-Sal/);
+  assert.match(root.innerHTML,/class="story-speech"[^>]*>“O que houve\?”/);
   await click('next-story');assert.match(root.innerHTML,/story-identity speaker[^]*?Maíra Vento-Sal[^]*?dialogue-listeners[^]*?Brutus/);assert.match(root.innerHTML,/player-side[^]*?Brutus[^]*?npc-side[^]*?Maíra Vento-Sal/);
   await click('open-map');assert.match(root.innerHTML,/Mapa ilustrado de Véspera/);await click('close');
   await click('open-hunts');assert.match(root.innerHTML,/Caranguejo de bronze/);

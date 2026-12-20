@@ -1,4 +1,4 @@
-import {resolveParticipant,participant} from './dialogue.js';
+import {resolveParticipant,participant} from './dialogue.js?v=20261220-3';
 const unique=refs=>[...new Map(refs.filter(Boolean).map(ref=>[ref.kind+':'+ref.id,ref])).values()];
 const isBattleRef=ref=>ref&&['hero','enemy'].includes(ref.kind);
 // Each action owns its participants and roll; a joint action never borrows
@@ -38,3 +38,21 @@ export function paginateText(text,maxChars=162){
 }
 export const graphemes=text=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter('pt-BR',{granularity:'grapheme'}).segment(text),s=>s.segment):Array.from(text);
 
+
+
+// Keep semantic colour runs across word-wrapped pages, including continued quotes.
+// Whitespace is normalised exactly as paginateText, preserving all words.
+export function paginateParts(parts,maxChars=162){
+ const pages=[];let current=[],length=0,space=false;
+ const add=(kind,text)=>{if(!text)return;const previous=current.at(-1);if(previous?.kind===kind)previous.text+=text;else current.push({kind,text});length+=text.length;};
+ const flush=()=>{if(length)pages.push({parts:current,text:current.map(p=>p.text).join('')});current=[];length=0;};
+ for(const part of parts){
+  for(const token of String(part.text).match(/\s+|\S+/gu)||[]){
+   if(/^\s+$/u.test(token)){space=true;continue;}
+   if(length&&space&&length+1+token.length>maxChars)flush();
+   if(length&&space)add(part.kind,' ');
+   add(part.kind,token);space=false;
+  }
+ }
+ flush();return pages;
+}

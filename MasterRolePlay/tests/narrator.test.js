@@ -76,3 +76,17 @@ test('ações conjuntas preservam duas cartas e dois resultados independentes',(
  assert.deepEqual(p.actions.map(a=>a.roll.die),[17,4]);
  assert.equal(cardMotion(p,p.target,'left'),'impact');
 });
+
+
+test('resposta estruturada da IA nunca muda participante, turno ou dado e preserva silêncio',()=>{
+ let s=newGame(createCharacter('Brutus','barbaro','b'));
+ const action={type:'speak',target:'npc:maira',text:'O que houve?'};
+ s=reduce(s,action);const lines=s.log.filter(l=>l.revision===s.revision),before=structuredClone(s);
+ assert.equal(appendNarration(s,action,lines,'{"reacao":'),null);
+ assert.deepEqual(s,before);
+ const npc=appendNarration(s,action,lines,JSON.stringify({reacao:'Olha para o cais.',fala:'Vi algo.',actor:{id:'b'},damage:20}));
+ assert.equal(npc.actor.id,'maira');assert.equal(npc.recipient.id,'b');assert.equal(npc.body,'Olha para o cais. “Vi algo.”');
+ const displayed=describeLine(s,npc);
+ assert.equal(displayed.parts[0].kind,'reaction');assert.equal(displayed.parts[1].kind,'speech');
+ assert.deepEqual({...s,log:[]},{...before,log:[]});
+});
