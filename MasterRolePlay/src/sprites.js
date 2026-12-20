@@ -1,4 +1,6 @@
 import {races} from './rules.js';
+import {racialSpriteFiles,racialBattlePortraitFiles,racialMetrics} from './racial-art.js';
+export {racialSpriteFiles,racialBattlePortraitFiles};
 // One canonical full-body transparent sprite per identity; combat uses the same art.
 export const spriteFiles={
   'enemy-caranguejo':new URL('../assets/sprites/enemy-caranguejo.webp',import.meta.url).href,
@@ -39,9 +41,6 @@ export const heroHeight={guerreiro:1.82,mago:1.80,ladrao:1.70,arqueiro:1.80,novi
 export const npcHeight={maira:1.73,teodoro:1.9,isela:1.76,aru:1.83,lina:1.72,corven:1.86,nara:1.64,olmo:1.74};
 export const enemyHeight={guarda_local:1.82,saqueador:1.82,lodo:2.7,espectro:2.25,guardiao:3.25,corven:2.35,sapo:1.95,lobo:1.55,escorpiao:1.9,harpia:2.25,serpente:2.6,medusa:2.8,caranguejo:1.85};
 export const spriteKey=(kind,id,appearance,pose)=>kind==='hero'?'hero-'+id+'-'+(appearance==='feminine'?'f':'m')+'-dialogue':kind+'-'+id;
-// Race-specific art slots are deliberately empty until individually illustrated.
-export const racialSpriteFiles=Object.freeze({});
-export const racialBattlePortraitFiles=Object.freeze({});
 export const raceArtKey=(race,id,appearance)=>
  [race,id,appearance==='feminine'?'f':'m'].join('-');
 export const spriteSrc=(kind,id,appearance,pose,race='humano')=>kind==='hero'&&racialSpriteFiles[raceArtKey(race,id,appearance)]||spriteFiles[spriteKey(kind,id,appearance,pose)];
@@ -83,7 +82,7 @@ const spriteMetrics={
   'npc-olmo':[235,514,1],
   'npc-teodoro':[442,720,1]
 };
-export function displayMetrics(kind,id,appearance,race){const [w,h,f]=spriteMetrics[spriteKey(kind,id,appearance)]||[1,2,1];const height=heightFor(kind,id,race)/f;return {height,width:height*w/h};}
+export function displayMetrics(kind,id,appearance,race){const [w,h,f]=(kind==='hero'?racialMetrics[raceArtKey(race,id,appearance)]:null)||spriteMetrics[spriteKey(kind,id,appearance)]||[1,2,1];const height=heightFor(kind,id,race)/f;return {height,width:height*w/h};}
 
 // One common metre-to-pixel scale for the creator, independent of the art's width.
 // Reserve enough space for the largest / widest race-class combination, including weapons.
@@ -104,3 +103,9 @@ export const battlePortraits={
 
 export const battlePortraitSrc=(id,appearance='masculine',race='humano')=>racialBattlePortraitFiles[raceArtKey(race,id,appearance)]||battlePortraits[id]?.[appearance==='feminine'?'feminine':'masculine'];
 
+
+
+export function avatarSrc(kind,id,appearance,race='humano'){
+ const key=raceArtKey(race,id,appearance);
+ return kind==='hero'&&(racialSpriteFiles[key]||racialBattlePortraitFiles[key])||spriteSrc(kind,id,appearance,'dialogue',race);
+}

@@ -14,7 +14,8 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   await import('../src/app.js');
   assert.match(root.innerHTML,/Criar personagem/);
   await click('new-profile');assert.match(root.innerHTML,/Força/);assert.match(root.innerHTML,/Habilidades e árvore/);
-  await click('class',{id:'barbaro'});assert.match(root.innerHTML,/2,05 m/);
+  await click('class',{id:'barbaro'});assert.match(root.innerHTML,/2,05 m/);await click('preview-action-card');assert.match(root.innerHTML,/action-card-preview/);assert.match(root.innerHTML,/barbarian-card-m.webp/);await click('close');
+  await listeners.change({target:{name:'race',value:'elfo'}});await click('appearance',{id:'feminine'});await click('preview-action-card');assert.match(root.innerHTML,/elfo-barbaro-f-card.webp/);await click('close');await listeners.change({target:{name:'race',value:'humano'}});await click('appearance',{id:'masculine'});
   await click('attribute',{id:'0',delta:'-1'});assert.match(root.innerHTML,/1 pontos livres/);await click('attribute',{id:'2',delta:'1'});assert.match(root.innerHTML,/0 pontos livres/);await click('train-skills');assert.match(root.innerHTML,/Escolha duas perícias/);await click('toggle-training',{id:'forca'});await click('toggle-training',{id:'percepcao'});await click('close');await click('class-powers');assert.match(root.innerHTML,/Fúria da montanha/);assert.match(root.innerHTML,/Espírito indomável/);await click('choose-talent',{id:'1-0'}); 
   await click('close');await submit('profile',{name:'Brutus'});assert.match(root.innerHTML,/Brutus/);
   await click('world');await click('start-solo');assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/<textarea/);
@@ -28,3 +29,4 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   await click('open-hunts');assert.match(root.innerHTML,/Caranguejo de bronze/);
  }finally{globalThis.setInterval=interval;globalThis.FormData=nativeForm;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}
 });
+

@@ -403,3 +403,9 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .game-screen.is-writing #composer textarea{height:44px;min-height:44px;max-height:44px;margin:0}
 .game-screen.is-writing #composer .send{height:44px}
 .keyboard-open .game-screen.is-writing .immersive-scene{grid-template-rows:44px minmax(0,1fr) 0 0 0 minmax(100px,auto)}
+
+
+/* Preview the exact action card that will appear for the selected race/class. */
+.build-editor .creation-power{grid-template-columns:repeat(3,minmax(0,1fr))}
+.action-card-preview{margin:0 auto;width:min(100%,260px);aspect-ratio:2/3;border:3px solid transparent;border-radius:12px;overflow:hidden;background:linear-gradient(#101823,#101823) padding-box,linear-gradient(135deg,#fff3b3,#d7aa54,#97642f,#eac575,#fff0ab) border-box;box-shadow:0 5px 18px #0008}
+.action-card-preview img{width:100%;height:100%;object-fit:cover;display:block}

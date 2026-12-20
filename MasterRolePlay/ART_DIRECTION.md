@@ -61,7 +61,7 @@ Resultados independentes são apresentados no centro. Isso prepara o suporte
 visual para ataques conjuntos, mas não muda a economia de turnos nem permite
 ao mestre executar ações em nome de outro jogador.
 
-## Próxima etapa de arte racial
+## Arte racial
 
 As raças têm escala e bônus mecânicos implementados. Além do tamanho,
 cada uma deve ter anatomia própria — não apenas uma mudança de cor:
@@ -74,15 +74,16 @@ cada uma deve ter anatomia própria — não apenas uma mudança de cor:
   traços faciais próprios e variedade de expressão; não tornar todos bárbaros.
 
 Todas as combinações mantêm cor de classe, personalidade, armas equivalentes
-nos dois visuais e proporção em metros. A mesma identidade precisa ter arte
-de diálogo e carta de combate. Quatro raças × seis classes × dois visuais =
-48 identidades, 96 artes finais somando diálogo e carta. A matriz humana
-está completa; faltam 36 identidades não humanas (72 artes). Até sua
-produção individual, o jogo identifica a arte humana substituta e aplica
-somente a escala racial real. Os registros aceitam futuras variantes por
-raça/classe/visual sem migrar fichas. Não gerar todas as combinações de uma
-vez: aprovar primeiro a identidade de cada raça e produzir em lotes.
+nos dois visuais e proporção em metros. Quatro raças × seis classes × dois
+visuais = 48 identidades. Cada uma tem seu retrato de ação próprio (48 cartas
+ao todo). A arte de corpo inteiro está concluída para humanos, elfos e
+bárbaros anões e meio-orcs (28 de 48). Para as outras 20 combinações, o avatar
+usa o novo retrato racial, e o corpo inteiro humano provisório é identificado
+na criação do personagem. Os registros preservam a ficha salva e aplicam
+a escala racial real. O botão Ver card na criação permite conferir o retrato
+da raça, classe e visual selecionados sem iniciar uma aventura.
 
 ## Expressão e intenção nas cartas de batalha
 
 A carta representa intenção de agir, não um ataque armado específico. Nenhuma arma, escudo, cajado, arco, adaga ou objeto empunhado deve aparecer. O mesmo retrato precisa funcionar para corrida, esforço físico, arremesso, ataque ou teste de perícia. Enquadramento vertical 2:3, aproximado no rosto e parte superior do torso, com cabeça e olhar em destaque, sem cortar o rosto. Cabeça, olhos, ombros e tronco avançam juntos em direção ao adversário; não girar cabeça e tronco em sentidos opostos. Perspectiva dinâmica e movimento de roupa e cabelo, sem efeitos associados a uma habilidade específica. O espelhamento continua por conta da interface. Guerreiro: disciplina e determinação; mago: concentração e controle; ladino: astúcia e sorriso perigoso; arqueiro: precisão e foco; noviço: serenidade concentrada, sem sorriso amigável; bárbaro: raiva e ferocidade, rugindo de boca aberta, maxilar e ombros fortes. Personalidades insanas devem parecer perturbadoras quando isso fizer parte da identidade, sem atribuir insanidade automaticamente a uma raça. Variar anatomia e expressão por indivíduo, raça e classe, sem sexualizar ou suavizar as mulheres. Preservar a paleta medieval fantástica, dimensões idênticas, borda dourada na interface e confronto olho no olho. Gerar individualmente, sem substituir sprites de diálogo.
+
