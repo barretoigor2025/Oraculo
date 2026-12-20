@@ -5,7 +5,7 @@ import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js';
 import {narrate,shouldNarrate,appendNarration,testGroq} from './ai.js?v=20261220-3';
-import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard} from './presentation.js?v=20261220-3';
+import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261220-4';
 import {describeLine,resolveParticipant,speechTargets,participant} from './dialogue.js?v=20261220-3';
 
 const root=document.getElementById('app');
@@ -16,7 +16,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let state=read(LOCAL);if(!validSave(state))state=null;
 let profiles=Array.from({length:4},(_,i)=>{const p=read(PROFILES)?.[i];return p&&typeof p.name==='string'&&classes[p.classId]?p:null});
 let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedSkill='auto',selectedNPC='',selectedTarget='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null,composerOpen=false,frameLines=null,frameRoll=null,storyIndex=0,dialogueCollapsed=false;
-let keyDraft=null,typingTimer=null,typingKey='',typingChars=[],typingCount=0,typingNode=null,cardKey='',motionUntil=0,readKeys=new Set();
+let keyDraft=null,typingTimer=null,typingKey='',typingChars=[],typingCount=0,typingNode=null,cardKey='',motionUntil=0,readKeys=new Set(),castEntrance=null;
 const current=()=>room?remote?.game:state;
 const myTurn=()=>!room||remote?.started&&activeHero(remote.game).id===room.player;
 const mine=()=>myTurn()&&(!room||everyoneSeen(remote));
@@ -148,16 +148,20 @@ function stageCast(s){
  if(b){right=resolveParticipant(s,participant('enemy',b.enemy.id));left=heroParticipant;}
  else if(p.actor?.kind==='hero'&&p.recipient?.kind==='hero'){left=p.actor;right=p.recipient;}
  else {left=heroParticipant;right=[p.actor,p.recipient].find(x=>x?.kind==='npc')||defaultNPC;}
- const renderSide=(ref,side)=>{
+ const scope=(room?.id||'solo')+':'+s.location;
+ const event={key:s.revision+':'+(p.eventId??'narrator'),actor:p.actor};
+ castEntrance=sceneEntrance(castEntrance,scope,{left,right},event,Date.now());
+ const renderSide=(ref,side,direction)=>{
   if(!ref)return '<div class="cast-side '+side+'"></div>';
   const portrait=sprite(ref.kind,ref.artId,ref.name,ref.appearance,'dialogue',ref.kind==='enemy'?'opponent-sprite':'hero-sprite',ref.race);
   const hp=ref.kind==='hero'?s.party.find(h=>h.id===ref.id):ref.kind==='enemy'?b?.enemy:null;
   const label=b&&hp?'<div class="cast-label"><b>'+esc(ref.name)+'</b>'+meter(hp.hp,hp.maxHp,'hp')+'</div>':'';
-  return '<div class="cast-side '+side+'">'+portrait+label+'</div>';
+  const motion=castEntrance[direction],entry=motion.animate?' enter-from-'+direction:'',style=motion.animate?' style="--actor-entry-delay:-'+Math.round(motion.elapsed)+'ms"':'';
+  return '<div class="cast-side '+side+entry+'"'+style+'>'+portrait+label+'</div>';
  };
  const lm=left?displayMetrics(left.kind,left.artId,left.appearance,left.race):{height:0,width:0},rm=right?displayMetrics(right.kind,right.artId,right.appearance,right.race):{height:0,width:0};
  const maxHeight=Math.max(2.05,lm.height,rm.height),requiredWidth=Math.max(1,lm.width/(b?0.41:0.5),rm.width/(b?0.59:0.5));
- return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'hero-side':'player-side')+renderSide(right,b?'opponent-side':'npc-side')+'</div>';
+ return '<div class="stage-cast '+(b?'fighting':'conversation-cast')+'" style="--tallest:'+maxHeight+';--required-width:'+requiredWidth+'">'+renderSide(left,b?'hero-side':'player-side','left')+renderSide(right,b?'opponent-side':'npc-side','right')+'</div>';
 }
 function composer(s){
  const h=activeHero(s),c=classes[h.classId],b=s.combat,loc=campaign.locations[s.location],last=storyIndex>=storyPages(s).length-1,ready=mine()&&!busy&&!s.ending&&last&&!narratorPending()&&readPage(s),waiting=room&&!everyoneSeen(remote);
@@ -180,7 +184,7 @@ function battlePowers(s){const h=activeHero(s),c=classes[h.classId],b=s.combat,p
  return archetypes[h.classId].abilities.slice(1).map(a=>act('<b>'+esc(a.name)+'</b><small>'+a.type+' · '+a.desc+'</small>','use-power','data-id="'+a.id+'"',!mine()||!abilityAvailable(h,a.id,b)||(!range&&h.classId!=='novico'),'choice')).join('')+act('Poção de viagem','potion','',!mine()||!h.inventory.includes('Poção de viagem'),'choice')
 }
 function game(){
- const s=current(),pair=battlePair(s,pageCurrent(s));if(!pair)motionUntil=0;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(composerOpen?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
+ const s=current(),pair=battlePair(s,pageCurrent(s));if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(composerOpen?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
 }
 function mapView(s){
  const l=campaign.locations[s.location];return '<div class="map-art"><img src="'+mapArt+'" alt="Mapa ilustrado de Véspera">'+Object.entries(campaign.locations).map(([id,v])=>{const known=accessible(s,id),can=l.routes.includes(id)&&known&&mine()&&!s.combat&&!s.ending;return act(known?v.icon:'?','travel','data-id="'+id+'" style="left:'+v.x+'%;top:'+v.y+'%" title="'+esc(known?v.name:'Local não descoberto')+'"',!can,'map-pin '+(id===s.location?'here':known?'known':'unknown'))}).join('')+'</div><div class="map-legend"><b>'+esc(l.name)+'</b><span>Escolha uma rota</span></div><div class="route-list">'+l.routes.filter(id=>accessible(s,id)).map(id=>act(esc(campaign.locations[id].name),'travel','data-id="'+id+'"',!mine()||!!s.combat||!!s.ending,'route')).join('')+(!l.routes.some(id=>accessible(s,id))?'<p>Complete a missão local para desbloquear caminhos.</p>':'')+'</div>';
@@ -233,7 +237,7 @@ function notify(text){notice=text;render()}
 function open(kind,id){overlay={kind,id};render()}
 function clearOverlay(){overlay=null;pending=null;render()}
 function toHome(){room=null;remote=null;screen='home';overlay=null;pending=null;busy=false;render()}
-function initGame(){typingKey='';readKeys.clear();cardKey='';motionUntil=0;screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';selectedSkill='auto';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:frameLines?.some(l=>l.kind==='dado')?state?.lastRoll||null:null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
+function initGame(){castEntrance=null;typingKey='';readKeys.clear();cardKey='';motionUntil=0;screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';selectedSkill='auto';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:frameLines?.some(l=>l.kind==='dado')?state?.lastRoll||null:null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
 function chosenSkill(text){
  if(selectedSkill!=='auto')return selectedSkill;
  const t=text.toLowerCase();
@@ -261,7 +265,7 @@ async function dispatch(action,{close=true,renderAfter=true}={}){
 async function beginRoom(join=false,invite=''){
  if(!profile()||busy)return;busy=true;render();try{
   const p=profile(),result=join?await joinRoom(invite,p.name,p.classId,read(ROOM),p.appearance,profileBuild(p)):await createRoom(p.name,p.classId,p.appearance,profileBuild(p),!!master());
-  room=result.room;remote=result.data;save(ROOM,room);overlay=null;screen=remote.started?'game':'lobby';storyOffset=0;aiText='';
+  room=result.room;remote=result.data;save(ROOM,room);overlay=null;screen=remote.started?'game':'lobby';castEntrance=null;storyOffset=0;aiText='';
  }catch(e){notice=e.message;}finally{busy=false;render();}
 }
 root.addEventListener('input',e=>{
@@ -298,7 +302,7 @@ root.addEventListener('click',async e=>{
  if(a==='resume-solo'){if(state){room=null;remote=null;initGame()}return}
  if(a==='create-room'){await beginRoom();return}
  if(a==='join-menu'){open('join');return}
- if(a==='resume-room'){busy=true;try{let r=read(ROOM),result=await openRoom(r);if(!result.data.members.includes(r.player))throw Error('Participante não reconhecido.');room=r;remote=result.data;screen=remote.started?'game':'lobby';storyOffset=0;storyIndex=0;composerOpen=false;overlay=null;}catch(err){notice=err.message;}finally{busy=false;render()}return}
+ if(a==='resume-room'){busy=true;try{let r=read(ROOM),result=await openRoom(r);if(!result.data.members.includes(r.player))throw Error('Participante não reconhecido.');room=r;remote=result.data;screen=remote.started?'game':'lobby';castEntrance=null;storyOffset=0;storyIndex=0;composerOpen=false;overlay=null;}catch(err){notice=err.message;}finally{busy=false;render()}return}
  if(a==='start-room'){if(await dispatch({type:'start'}))initGame();return}
  if(a==='leave'){toHome();return}
  if(a==='copy'){try{await navigator.clipboard.writeText(inviteFor(room));notify('Convite copiado.')}catch{notify('Copie o convite manualmente.')}return}

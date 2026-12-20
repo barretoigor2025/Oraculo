@@ -56,3 +56,21 @@ export function paginateParts(parts,maxChars=162){
  }
  flush();return pages;
 }
+
+// MindRolePlay entrance: presentation only, not a change to the shared game state.
+// Persist the start time through full UI renders so typing, overlays and polling
+// never restart the same entrance. Each actual new speaker event may enter again.
+export const SCENE_ENTRANCE_MS=620;
+export function sceneEntrance(previous,scope,cast,event,now){
+ const next={scope,eventKey:event.key};
+ for(const side of ['left','right']){
+  const ref=cast[side],identity=ref?JSON.stringify([ref.kind,ref.id,ref.artId,ref.appearance,ref.race]):null;
+  const old=previous?.[side];
+  const speaking=ref&&event.actor?.kind===ref.kind&&event.actor?.id===ref.id;
+  const changed=!!identity&&(previous?.scope!==scope||old?.identity!==identity||(speaking&&previous?.eventKey!==event.key));
+  const startedAt=identity?(changed?now:(old?.startedAt??now)):null;
+  const elapsed=startedAt===null?SCENE_ENTRANCE_MS:Math.max(0,now-startedAt);
+  next[side]={identity,startedAt,animate:!!identity&&elapsed<SCENE_ENTRANCE_MS,elapsed};
+ }
+ return next;
+}

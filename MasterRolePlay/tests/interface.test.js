@@ -19,6 +19,7 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   await click('attribute',{id:'0',delta:'-1'});assert.match(root.innerHTML,/1 pontos livres/);await click('attribute',{id:'2',delta:'1'});assert.match(root.innerHTML,/0 pontos livres/);await click('train-skills');assert.match(root.innerHTML,/Escolha duas perícias/);await click('toggle-training',{id:'forca'});await click('toggle-training',{id:'percepcao'});await click('close');await click('class-powers');assert.match(root.innerHTML,/Fúria da montanha/);assert.match(root.innerHTML,/Espírito indomável/);await click('choose-talent',{id:'1-0'}); 
   await click('close');await submit('profile',{name:'Brutus'});assert.match(root.innerHTML,/Brutus/);
   await click('world');await click('start-solo');assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/<textarea/);
+  assert.match(root.innerHTML,/cast-side player-side enter-from-left/);assert.match(root.innerHTML,/cast-side npc-side enter-from-right/);
   assert.match(root.innerHTML,/data-typewriter/);assert.match(root.innerHTML,/1\/5/);for(let i=0;i<4;i++)await click('next-story');
   await click('mode',{mode:'speech'});assert.match(root.innerHTML,/O que você diz/);
   await submit('composer',{intent:'O que houve?',target:'maira'});assert.doesNotMatch(root.innerHTML,/<textarea/);assert.match(root.innerHTML,/Continuar/);

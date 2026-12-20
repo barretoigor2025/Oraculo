@@ -427,3 +427,11 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .dialogue-collapsed .immersive-scene .stage-cast.conversation-cast{padding-top:48px}
 @media(max-width:700px){.dialogue-cast-header .mini-speaker{width:34px;height:34px}.dialogue-cast-header .identity-name b{font-size:11px}}
 @media(max-height:420px){.keyboard-open .immersive-scene .stage-cast.conversation-cast{padding-top:0}}
+
+/* Entrada cinematográfica original do MindRolePlay. The standee retains its
+   measured height and ground position; only its wrapper moves horizontally. */
+.stage-cast.conversation-cast .cast-side.enter-from-left{animation:actor-enter-left .62s cubic-bezier(.2,.75,.24,1) both;animation-delay:var(--actor-entry-delay,0ms)}
+.stage-cast.conversation-cast .cast-side.enter-from-right{animation:actor-enter-right .62s cubic-bezier(.2,.75,.24,1) both;animation-delay:var(--actor-entry-delay,0ms)}
+@keyframes actor-enter-left{from{transform:translateX(-120vw);opacity:.15}to{transform:translateX(0);opacity:1}}
+@keyframes actor-enter-right{from{transform:translateX(120vw);opacity:.15}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.stage-cast.conversation-cast .cast-side.enter-from-left,.stage-cast.conversation-cast .cast-side.enter-from-right{animation:none!important}}
