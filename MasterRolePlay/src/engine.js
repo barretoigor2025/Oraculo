@@ -1,8 +1,8 @@
-import {campaign,questsById} from './campaign.js?v=20261222-1';
+import {campaign,questsById} from './campaign.js?v=20261222-2';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js';
-import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261222-1';
-import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects} from './actions.js?v=20261222-1';
-import {validatePlan} from './adjudication.js';
+import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261222-2';
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects} from './actions.js?v=20261222-2';
+import {validatePlan,resolvedWitnesses} from './adjudication.js';
 export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma'};
 export const classes={
  guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},
@@ -154,10 +154,10 @@ export function reduce(state,action,rng=Math.random){
   const blocked=instrument&&(instrument==='pickup'?item.holder!==null:item.holder!==h.id);
   let ok=false; s.lastRoll=null;
   if(!blocked){if(plan?.mode==='automatic')ok=true;else if(plan?.mode==='blocked')ok=false;else ok=check(s,h,plan?.skill||action.skill,plan?.dc||12,rng,0,plan?.incident==='assault');}
-  const resolved=applyInstrumentAction(s,h,instrument,ok);
+  const resolved=applyInstrumentAction(s,h,instrument,ok),observedPlan=resolvedWitnesses(plan,ok);
   const attempt=attemptText(h.name,intent),resultText=resolved?.text||(live?(plan?.mode==='blocked'?'A tentativa não é viável nas circunstâncias atuais.':ok?'A tentativa é bem-sucedida.':'A tentativa não produz o efeito pretendido.'):ordinaryOutcome(intent,ok));
-  addLog(s,'acao',attempt+' '+resultText,{actor:heroRef(h),body:attempt,intent:action.text.trim(),resultText,roll:s.lastRoll?{...s.lastRoll}:null,actionEffect:resolved?.effect||null,...(plan?{adjudication:{mode:plan.mode,success:ok,witnesses:plan.witnesses,incident:plan.incident}}:{})});
-  rememberScene(s,h,action,ok,plan);
+  addLog(s,'acao',attempt+' '+resultText,{actor:heroRef(h),body:attempt,intent:action.text.trim(),resultText,roll:s.lastRoll?{...s.lastRoll}:null,actionEffect:resolved?.effect||null,...(plan?{adjudication:{mode:plan.mode,success:ok,witnesses:observedPlan.witnesses,incident:plan.incident}}:{})});
+  rememberScene(s,h,action,ok,observedPlan);
   if(!live&&(resolved?.effect==='picked-up'||resolved?.effect==='returned')){
    const id='maira',name=npcPublicName(s,id),reply=resolved.effect==='picked-up'?'Você encontrou! Esse é meu instrumento de medir as marés. Posso recuperá-lo?':'Obrigada. É importante para mim.';
    const reaction=resolved.effect==='picked-up'?'Olha para o instrumento.':'Assente.';

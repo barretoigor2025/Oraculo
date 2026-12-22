@@ -102,3 +102,17 @@ test('erro da IA não grava tentativa nem consome recurso/turno',async()=>{
  await assert.rejects(resolveLiveTurn('key',s,speak('Oi'),{request:malformed.request}),/teste inválido/);
  assert.deepEqual(s,snapshot);
 });
+
+test('testemunhas dependem do resultado real de furtividade, não só da intenção',async()=>{
+ const s=game(),a={type:'free',text:'Tento examinar discretamente o cais sem chamar atenção',skill:'agilidade'};
+ const plan={...tested('agilidade',14,[]),witnessesOnFailure:['olmo']};
+ const yes=calls(plan,answer([],{},'As tábuas revelam marcas sem chamar atenção.'));
+ const success=await resolveLiveTurn('key',s,a,{request:yes.request,rng:()=>.99});
+ assert.deepEqual(success.sceneHistory.porto[0].witnesses,[]);
+ assert.equal(success.socialMemory.olmo,undefined);
+ const no=calls(plan,answer([line('olmo','O que procura aí?','Ergue uma sobrancelha.')],{olmo:{respect:-1}},'Uma tábua range alto; o barqueiro percebe o ruído.'));
+ const failure=await resolveLiveTurn('key',s,a,{request:no.request,rng:()=>0});
+ assert.equal(failure.lastRoll.success,false);assert.deepEqual(failure.sceneHistory.porto[0].witnesses,['olmo']);
+ assert.equal(failure.socialMemory.olmo.events.length,1);assert.equal(failure.socialMemory.maira,undefined);
+ assert.equal(failure.npcMemory.olmo.events.length,1);
+});
