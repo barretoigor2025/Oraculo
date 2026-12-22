@@ -1,8 +1,8 @@
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-3';
-import {shouldNarrate,appendNarration} from './ai.js?v=20261222-3';
-import {usesLiveDirector,rollNextStage} from './director.js?v=20261222-3';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-4';
+import {shouldNarrate,appendNarration,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261222-4';
+import {usesLiveDirector,rollNextStage} from './director.js?v=20261222-4';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -119,37 +119,53 @@ export async function roomSequenceAction(room,command,options={}){
  if(!data.started||!data.members.includes(room.player)||activeHero(game).id!==room.player)throw Error('Aguarde seu turno.');
  const seq=data.sequence;
  if(command.type==='begin'){
-  delete data.frame.narrationError;
   if(!everyoneSeen(data)||command.revision!==game.revision)throw Error('Leia a cena antes de agir.');
-  if(options.prepare){const r=await options.prepare(game,command.action);if(r.game){data.game=r.game;data.frame=turnFrame(r.game);}else data.sequence=r.sequence;}
-  else data.sequence={phase:'planning',hero:room.player,revision:game.revision,action:command.action};
+  delete data.frame.narrationError;
+  data.sequence={phase:'planning',hero:room.player,revision:game.revision,action:command.action,retryOwner:!!options.prepare};
+  // Persist the intention before calling Groq, including the host's own action.
+  await write(room,data,updateTime);
+  return options.prepare?roomSequenceAction(room,{type:'retry'},options):data;
  }else{
   if(!seq||seq.revision!==game.revision||seq.hero!==room.player)throw Error('Tentativa não encontrada.');
   if(command.type==='cancel'){
    if(!['ready','planning'].includes(seq.phase)||seq.results?.length)throw Error('Um resultado já lançado não pode ser desfeito.');
    delete data.sequence;
+  }else if(command.type==='retry'){
+   if(seq.phase!=='planning'||!seq.retryOwner||!options.prepare)throw Error('Aguarde o mestre.');
+   if(seq.retryAt>Date.now())return data;
+   try{applySequenceResult(data,await options.prepare(game,seq.action,seq.preparedPlan));}
+   catch(e){
+    if(isGroqUnavailable(e))Object.assign(seq,retryFields(e));
+    else{delete data.sequence;data.frame.narrationError={message:e.message,action:seq.action,actor:seq.hero};}
+   }
   }else if(command.type==='roll'){rollNextStage(game,seq,options.rng);}
   else if(command.type==='advance'){
    if(!['rolled','complete'].includes(seq.phase))throw Error('Aguarde o resultado do mestre.');
-   if(options.advance)applySequenceResult(data,await options.advance(game,seq));
-   else {seq.requestedPhase=seq.phase;seq.phase='narrating';delete seq.error;}
+   if(seq.retryAt>Date.now())return data;
+   if(options.advance){
+    try{applySequenceResult(data,await options.advance(game,seq));}
+    catch(e){if(isGroqUnavailable(e))Object.assign(seq,retryFields(e));else throw e;}
+   }
+   else {seq.requestedPhase=seq.phase;seq.phase='narrating';delete seq.error;delete seq.retryAt;delete seq.retryKind;}
   }else throw Error('Comando de teste inválido.');
  }
  await write(room,data,updateTime);return data;
 }
+function retryFields(e){return {error:groqRetryMessage(e),retryAt:e.retryAt,retryKind:e.kind,...(e.preparedPlan?{preparedPlan:e.preparedPlan}:{})};}
 function applySequenceResult(data,r){
  if(r.game){data.game=r.game;data.frame=turnFrame(r.game);delete data.sequence;}
- else {data.sequence=r.sequence;if(r.error)data.sequence.error=r.error;else delete data.sequence.error;}
+ else {data.sequence=r.sequence;if(r.error){data.sequence.error=r.retryAt?groqRetryMessage({kind:r.retryKind}):r.error;if(r.retryAt){data.sequence.retryAt=r.retryAt;data.sequence.retryKind=r.retryKind;}}else{delete data.sequence.error;delete data.sequence.retryAt;delete data.sequence.retryKind;}}
 }
 export async function serviceRoomSequence(room,{prepare,advance}={}){
  const {data,updateTime}=await openRoom(room),seq=data.sequence;
- if(data.host!==room.player||!seq||!['planning','narrating'].includes(seq.phase))return data;
+ if(data.host!==room.player||!seq||!['planning','narrating'].includes(seq.phase)||seq.retryAt>Date.now()||seq.phase==='planning'&&seq.retryOwner)return data;
  try{
-  if(seq.phase==='planning'&&prepare)applySequenceResult(data,await prepare(data.game,seq.action));
+  if(seq.phase==='planning'&&prepare)applySequenceResult(data,await prepare(data.game,seq.action,seq.preparedPlan));
   else if(seq.phase==='narrating'&&advance){const original={...seq,phase:seq.requestedPhase};delete original.requestedPhase;applySequenceResult(data,await advance(data.game,original));}
   else return data;
  }catch(e){
-  if(seq.phase==='planning'){delete data.sequence;data.frame.narrationError={message:e.message,action:seq.action,actor:seq.hero};}
+  if(isGroqUnavailable(e)){Object.assign(seq,retryFields(e));}
+  else if(seq.phase==='planning'){delete data.sequence;data.frame.narrationError={message:e.message,action:seq.action,actor:seq.hero};}
   else{seq.phase=seq.requestedPhase;delete seq.requestedPhase;seq.error=e.message;}
  }
  try{await write(room,data,updateTime);return data;}catch(e){if(e.message.includes('A sala mudou'))return (await openRoom(room)).data;throw e;}

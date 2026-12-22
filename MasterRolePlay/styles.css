@@ -520,3 +520,6 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .full-dice-focus{width:min(92vw,480px);text-align:center;color:#f0dbaf;display:grid;place-items:center}
 .full-dice-focus h2{font:700 1.2rem Georgia,serif}
 .full-dice-focus canvas{width:min(92vw,480px)!important;max-width:100%;height:auto}
+.groq-retry-status{padding:12px;border:1px solid #bc9959;border-radius:8px;background:#29281ecc;color:#f0dbaf;font-size:.9rem;text-align:left}
+.groq-retry-status b{display:block;color:#f2d18c;margin-bottom:5px}
+.groq-retry-status p{margin:0;line-height:1.5}

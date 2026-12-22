@@ -1,6 +1,6 @@
 // Stable identity for narrative events, independent of whose mechanical turn is next.
-import {campaign} from './campaign.js?v=20261222-3';
-import {playerIntent,attemptText} from './actions.js?v=20261222-3';
+import {campaign} from './campaign.js?v=20261222-4';
+import {playerIntent,attemptText} from './actions.js?v=20261222-4';
 export const participant=(kind,id)=>({kind,id});
 export function resolveParticipant(s,ref){
  if(!ref||typeof ref.id!=='string')return null;

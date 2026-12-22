@@ -1,9 +1,8 @@
-import {campaign} from './campaign.js?v=20261222-3';
-import {archetypes} from './rules.js?v=20261222-3';
-import {npcReply,replyBody,npcPublicName,learnNpcName,maskNpcNames,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-3';
-import {instrumentState} from './actions.js?v=20261222-3';
+import {campaign} from './campaign.js?v=20261222-4';
+import {archetypes} from './rules.js?v=20261222-4';
+import {npcReply,replyBody,npcPublicName,learnNpcName,maskNpcNames,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-4';
+import {instrumentState} from './actions.js?v=20261222-4';
 export const RULES_CONTRACT='Regras próprias de Véspera, inspiradas em RPG tático d20: seis atributos, modificadores, perícias treinadas, papéis táticos, poderes básicos à vontade, encontro uma vez por confronto e diário uma vez por descanso. O motor resolve d20 + modificador + metade inteira do nível + bônus registrados contra defesa ou dificuldade (em ataques, 1 natural erra e 20 natural acerta), alcance, dano, cura, custos, turno, XP, pistas e vitória. O resultado registrado é definitivo. Não role dados, recalcule, invente valores, conceda recompensas, mude estado, fale pelo jogador ou reverta um resultado.';
-const MODELS=['llama-3.3-70b-versatile','llama-3.1-8b-instant'];
 export function shouldNarrate(action){
  return ['free','quest','travel','talk','hunt','attack','guard','potion','rest','ending'].includes(action.type)||(action.type==='speak'&&(action.target?.startsWith('npc:')||!!action.npc));
 }
@@ -15,43 +14,137 @@ export function narrationContext(state,action,lines){
   events:lines.filter(l=>!(l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq')&&!legacyUntrustedNarration(l)).map(({kind,text,intent,resultText,actionEffect,roll,actor,recipient})=>({kind,text,intent,resultText,actionEffect,roll,actor,recipient})),
   history:recent.filter(l=>!(l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq'&&state.log.some(x=>x.revision===l.revision&&x.source==='groq'&&x.kind==='fala'))).slice(-100).map(({kind,text,actor,recipient,roll,revision,day,source,location})=>({kind,text,actor,recipient,roll,revision,day,source,location}))};
 }
-export async function completion(key,messages,maxTokens=220,jsonMode=false){
- if(!key?.trim())throw Error('Configure a chave Groq.');
- const base='https://api.groq.com/openai/v1';
- const headers={'Content-Type':'application/json',Authorization:'Bearer '+key.trim()};
- let models=[...MODELS],lastError='Nenhum modelo Groq disponível.';
- try{
-  const response=await fetch(base+'/models',{headers,signal:AbortSignal.timeout(8000)});
-  if(response.status===401)throw Error('Chave Groq inválida.');
-  if(response.ok){
-   const json=await response.json();
-   const available=(json.data||[]).filter(m=>m.active!==false).map(m=>m.id);
-   const preferred=['llama-3.3-70b-versatile','openai/gpt-oss-120b','moonshotai/kimi-k2-instruct-0905','qwen/qwen3-32b','openai/gpt-oss-20b','llama-3.1-8b-instant'];
-   const selected=preferred.filter(id=>available.includes(id));
-   if(selected.length)models=selected;
-  }
- }catch(error){if(error.message==='Chave Groq inválida.')throw error;}
- for(const model of models){
-  try{
-   const response=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_completion_tokens:model.startsWith('openai/gpt-oss-')?Math.max(2048,maxTokens):Math.max(512,maxTokens),temperature:jsonMode ? .65 : .55,...(jsonMode?{response_format:{type:'json_object'}}:{}),...(model.startsWith('openai/gpt-oss-')?{reasoning_effort:'low'}:{})}),signal:AbortSignal.timeout(15000)});
-   if(!response.ok){
-    if(response.status===401)throw Error('Chave Groq inválida.');
-    let detail='';try{const json=await response.json();detail=String(json.error?.message||'').slice(0,180);}catch{}
-    lastError='Groq ('+response.status+') — '+model+(detail?': '+detail:'');
-    if(response.status===429)lastError='Limite da Groq atingido — '+model;
-    continue;
-   }
-   const json=await response.json(),content=json.choices?.[0]?.message?.content?.trim();
-   if(content)return {text:content,model};
-   lastError='Groq retornou texto vazio — '+model+' ('+(json.choices?.[0]?.finish_reason||'sem motivo')+')';
-  }catch(error){
-   if(error.message==='Chave Groq inválida.')throw error;
-   lastError='Groq sem resposta — '+model;
-  }
- }
- throw Error(lastError);
+// Model availability and quotas belong to the connected Groq organization.
+// Only known text/chat models are selected; never route roleplay to a classifier,
+// audio model, or tool-enabled compound system. No credentials are persisted here.
+const MODELS=['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b','llama-3.3-70b-versatile','llama-3.1-8b-instant','meta-models/muse-spark-open','minimaxai/minimax-m2.7','moonshotai/kimi-k2-instruct-0905','qwen/qwen3-32b'];
+const ROUTES={
+ narrative:['llama-3.3-70b-versatile','openai/gpt-oss-120b','qwen/qwen3.8-27b','meta-models/muse-spark-open','moonshotai/kimi-k2-instruct-0905','minimaxai/minimax-m2.7','openai/gpt-oss-20b','qwen/qwen3-32b','llama-3.1-8b-instant'],
+ planning:['openai/gpt-oss-20b','qwen/qwen3.8-27b','llama-3.3-70b-versatile','openai/gpt-oss-120b','meta-models/muse-spark-open','moonshotai/kimi-k2-instruct-0905','minimaxai/minimax-m2.7','qwen/qwen3-32b','llama-3.1-8b-instant'],
+ stage:['qwen/qwen3.8-27b','openai/gpt-oss-20b','llama-3.3-70b-versatile','openai/gpt-oss-120b','meta-models/muse-spark-open','moonshotai/kimi-k2-instruct-0905','minimaxai/minimax-m2.7','qwen/qwen3-32b','llama-3.1-8b-instant']
+};
+const catalogTTL=5*60*1000, states=new Map();
+function orgState(key){if(!states.has(key))states.set(key,{catalog:null,until:0,blocked:new Map(),usage:new Map()});return states.get(key);}
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const parseDuration=value=>{
+ if(!value)return 0;
+ const t=String(value).trim(),n=Number(t);
+ if(Number.isFinite(n)&&n>=0)return Math.ceil(n*1000);
+ const units={d:86400000,h:3600000,m:60000,s:1000,ms:1};
+ const parts=[...t.matchAll(/(\d+(?:\.\d+)?)\s*(ms|d|h|m|s)(?=\s|\d|$|[.,;])/gi)];
+ return parts.reduce((sum,m)=>sum+Number(m[1])*units[m[2].toLowerCase()],0);
+};
+function quotaDelay(response,detail,now){
+ const retry=response.headers?.get('retry-after'),explicit=parseDuration(retry)||Math.max(0,Date.parse(retry||'')-now)||0;
+ if(explicit||retry==='0')return Math.max(1000,explicit+500);
+ // Safari/Chrome may not expose custom headers through CORS. The error body
+ // often gives an exact time-to-reset; otherwise defer instead of hammering.
+ const body=detail.match(/(?:try again in|retry after|try in)\s+((?:\d+(?:\.\d+)?\s*(?:ms|d|h|m|s)\s*)+)/i)?.[1];
+ if(body&&parseDuration(body))return Math.max(1000,parseDuration(body)+500);
+ const token=response.headers?.get('x-ratelimit-remaining-tokens'),requests=response.headers?.get('x-ratelimit-remaining-requests');
+ const reset= Math.max(token==='0'?parseDuration(response.headers?.get('x-ratelimit-reset-tokens')):0,requests==='0'?parseDuration(response.headers?.get('x-ratelimit-reset-requests')):0);
+ return Math.max(1000,reset||(/tokens per day|requests per day|\bTPD\b|\bRPD\b/i.test(detail)?60*60*1000:60000));
 }
-export async function testGroq(key){return (await completion(key,[{role:'user',content:'Responda apenas OK.'}],12)).model;}
+export class GroqUnavailableError extends Error{
+ constructor(message,{retryAt=0,kind='temporary'}={}){super(message);this.name='GroqUnavailableError';this.retryable=true;this.retryAt=retryAt;this.kind=kind;}
+}
+export const isGroqUnavailable=e=>e?.retryable===true&&Number.isFinite(e.retryAt);
+export function groqRetryMessage(error){return error?.kind==='quota'?'A Groq está aguardando a renovação da cota. Sua tentativa foi preservada.':'O mestre está temporariamente indisponível. Sua tentativa foi preservada.';}
+async function discover(base,headers,s,fetcher,now){
+ if(s.catalog&&now()<s.until)return s.catalog;
+ try{
+  const r=await fetcher(base+'/models',{headers,signal:AbortSignal.timeout(8000)});
+  if(r.status===401)throw Error('Chave Groq inválida.');
+  if(r.ok){
+   const json=await r.json(),active=new Set((json.data||[]).filter(m=>m.active!==false).map(m=>m.id));
+   const selected=MODELS.filter(id=>active.has(id));
+   if(selected.length){s.catalog=selected;s.until=now()+catalogTTL;return selected;}
+   // A successful discovery with no supported chat model is not a quota error.
+   throw Error('A chave Groq não possui um modelo de conversa compatível.');
+  }
+ }catch(e){if(['Chave Groq inválida.','A chave Groq não possui um modelo de conversa compatível.'].includes(e.message))throw e;}
+ return s.catalog||MODELS.slice(0,5);
+}
+function outputBudget(model,maxTokens){
+ // GPT-OSS counts reasoning in the completion budget. Reserve a small
+ // allowance proportional to the actual job, not 2048 tokens for every step.
+ if(model.startsWith('openai/gpt-oss-'))return Math.min(2500,Math.max(256,Math.ceil(maxTokens*1.18)+160));
+ return Math.max(24,maxTokens);
+}
+function noteUsage(s,model,response,now){
+ const head=name=>response.headers?.get(name);
+ const val=name=>{const v=head(name);return v==null?null:Number(v);};
+ const tokens=val('x-ratelimit-remaining-tokens'),requests=val('x-ratelimit-remaining-requests');
+ const tokenReset=parseDuration(head('x-ratelimit-reset-tokens')),requestReset=parseDuration(head('x-ratelimit-reset-requests'));
+ if(Number.isFinite(tokens)&&tokenReset||Number.isFinite(requests)&&requestReset)s.usage.set(model,{tokens,requests,tokenUntil:now+tokenReset,requestUntil:now+requestReset});
+}
+function avoidExhaustedBudget(s,model,messages,maxTokens,now){
+ const u=s.usage.get(model);
+ if(!u)return;
+ // Provider token counters are authoritative; the request-size estimate is
+ // used only to avoid sending a request likely to exhaust the current window.
+ const estimate=Math.ceil(messages.reduce((n,m)=>n+(m.content?.length||0)+16,0)/3.6)+outputBudget(model,maxTokens);
+ const until=Math.max(u.tokenUntil>now&&Number.isFinite(u.tokens)&&u.tokens<estimate?u.tokenUntil:0,u.requestUntil>now&&u.requests===0?u.requestUntil:0);
+ if(until>now&&until+500>(s.blocked.get(model)?.until||0))s.blocked.set(model,{until:until+500,kind:'quota'});
+}
+async function errorDetail(r){
+ try{const json=await r.json();return String(json.error?.message||'').slice(0,1500);}catch{return '';}
+}
+export async function completion(key,messages,maxTokens=220,jsonMode=false,{purpose='narrative',fetcher=globalThis.fetch,now=Date.now,sleep=delay,maxWaitMs=35000}={}){
+ if(!key?.trim())throw Error('Configure a chave Groq.');
+ const base='https://api.groq.com/openai/v1',headers={'Content-Type':'application/json',Authorization:'Bearer '+key.trim()};
+ const s=orgState(key.trim()),start=now(),available=await discover(base,headers,s,fetcher,now);
+ const order=(ROUTES[purpose]||ROUTES.narrative).filter(id=>available.includes(id));
+ // Never wait indefinitely inside a request. If every candidate is cooling
+ // down, return a recoverable timestamp for the persisted game transaction.
+ let lastError='Nenhum modelo Groq disponível.',sawTemporary=false;
+ const tried=new Map();
+ for(;;){
+  for(const model of order){
+   avoidExhaustedBudget(s,model,messages,maxTokens,now());
+   const blocked=s.blocked.get(model);
+   if(blocked&&blocked.until>now())continue;
+   if((tried.get(model)||0)>=2)continue;
+   tried.set(model,(tried.get(model)||0)+1);
+   try{
+    const response=await fetcher(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_completion_tokens:outputBudget(model,maxTokens),temperature:jsonMode?.65:.55,...(jsonMode?{response_format:{type:'json_object'}}:{}),...(model.startsWith('openai/gpt-oss-')?{reasoning_effort:'low'}:model==='qwen/qwen3.8-27b'?{reasoning_effort:purpose==='planning'?'low':'none'}:{})}),signal:AbortSignal.timeout(20000)});
+    if(!response.ok){
+     if(response.status===401)throw Error('Chave Groq inválida.');
+     const detail=await errorDetail(response);
+     lastError='Groq ('+response.status+') — '+model+(detail?': '+detail.slice(0,180):'');
+     if(response.status===429){s.blocked.set(model,{until:now()+quotaDelay(response,detail,now()),kind:'quota'});sawTemporary=true;}
+     else if(response.status===408||response.status>=500){s.blocked.set(model,{until:now()+5000,kind:'temporary'});sawTemporary=true;}
+     else if([400,403,404,413,422].includes(response.status)){
+      // Model access/deprecation/context/unsupported format: try a different
+      // compatible model, not the same invalid request in a tight loop.
+      s.blocked.set(model,{until:now()+catalogTTL,kind:'unavailable'});
+     }
+     continue;
+    }
+    const json=await response.json(),choice=json.choices?.[0],content=choice?.message?.content?.trim();
+    if(content&&choice.finish_reason!=='length'&&(!jsonMode||parseReplyObject(content))){
+     s.blocked.delete(model);noteUsage(s,model,response,now());return {text:content,model};
+    }
+    lastError='Groq retornou uma resposta incompleta — '+model;
+    // A different model may obey the same structured JSON request.
+    s.blocked.set(model,{until:now()+5000,kind:'temporary'});sawTemporary=true;
+   }catch(error){
+    if(error.message==='Chave Groq inválida.')throw error;
+    lastError='Groq sem resposta — '+model;
+    s.blocked.set(model,{until:now()+5000,kind:'temporary'});sawTemporary=true;
+   }
+  }
+  const retryableModels=order.map(id=>({id,...s.blocked.get(id)})).filter(x=>x.kind==='quota'||x.kind==='temporary');
+  if(!retryableModels.length&&!sawTemporary)throw Error(lastError);
+  const earliest=Math.min(...retryableModels.map(x=>x.until));
+  const retryAt=Math.max(now()+1000,Number.isFinite(earliest)?earliest:now()+5000);
+  const canRetry=retryableModels.some(x=>x.until<=retryAt&&(tried.get(x.id)||0)<2);
+  if(canRetry&&retryAt-start<=maxWaitMs){await sleep(Math.max(0,retryAt-now()));continue;}
+  const kind=retryableModels.length&&retryableModels.every(x=>x.kind==='quota')?'quota':'temporary';
+  throw new GroqUnavailableError(kind==='quota'?'Todos os modelos de conversa disponíveis estão temporariamente sem cota.':'Os modelos de conversa estão temporariamente indisponíveis.',{retryAt,kind});
+ }
+}
+export async function testGroq(key){return (await completion(key,[{role:'user',content:'Responda apenas OK.'}],24,false,{purpose:'stage',maxWaitMs:5000})).model;}
 // Groq chooses ONLY observable NPC actions from this vocabulary, and writes
 // their actual dialogue. Arbitrary prose is never executed or shown as hero
 // narration. Several gestures can be selected for the same NPC.

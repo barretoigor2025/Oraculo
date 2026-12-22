@@ -57,6 +57,23 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   await click('sequence-roll');await click('sequence-advance');assert.equal(stageCalls,4);
   assert.equal(JSON.parse(data.get('masterroleplay.sequence.v1')),null);
   const end=JSON.parse(data.get('masterroleplay.save.v1'));assert.equal(end.log.filter(l=>l.kind==='dado').length,2);
+  // Reproduce the screenshot: quota exhausted at the start of the next action.
+  for(let i=0;i<12;i++)await click('next-story');
+  let limitedCalls=0;
+  globalThis.fetch=async(url,opt)=>{if(url.endsWith('/models'))return new Response(JSON.stringify({data:[{id:'llama-3.3-70b-versatile'}]}));limitedCalls++;return new Response(JSON.stringify({error:{message:'Rate limit reached'}}),{status:429,headers:{'retry-after':'120'}});};
+  await click('mode',{mode:'action'});await submit('composer',{intent:'Observo o movimento no porto.'});
+  const queued=JSON.parse(data.get('masterroleplay.sequence.v1'));assert.equal(queued.phase,'planning');assert.equal(queued.action.text,'Observo o movimento no porto.');assert.equal(queued.retryKind,'quota');
+  assert.match(root.innerHTML,/Aguardando cota da Groq/);assert.match(root.innerHTML,/Sua tentativa/);assert.equal(limitedCalls,1);
+  await click('sequence-retry');assert.equal(limitedCalls,1);
+  const originalNow=Date.now;
+  try{
+   Date.now=()=>queued.retryAt+1000;
+   let resumedCalls=0;
+   globalThis.fetch=async(url,opt)=>{if(url.endsWith('/models'))return new Response(JSON.stringify({data:[{id:'llama-3.3-70b-versatile'}]}));const r=++resumedCalls===1?{mode:'automatic',steps:[],witnesses:[],incident:'none'}:{desfecho:'O movimento do porto torna-se visível.',lines:[],memory:{}};return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(r)}}]}));};
+   await click('sequence-retry');assert.equal(resumedCalls,2);assert.equal(JSON.parse(data.get('masterroleplay.sequence.v1')),null);
+   assert.equal(JSON.parse(data.get('masterroleplay.save.v1')).revision,end.revision+1);
+  }finally{Date.now=originalNow;}
+
 
  }finally{globalThis.fetch=originalFetch;globalThis.setInterval=interval;globalThis.FormData=nativeForm;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}
 });
