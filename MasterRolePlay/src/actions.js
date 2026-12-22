@@ -2,7 +2,7 @@
 // The expression is kept as data; neither Groq nor an NPC can add to it.
 const clean=v=>String(v??'').trim().replace(/\s+/gu,' ').replace(/[?!.]+$/u,'').trim();
 export const normalized=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const inflections={pego:'pegar',apanho:'apanhar',recolho:'recolher',recupero:'recuperar',seguro:'segurar',levanto:'levantar',examino:'examinar',observo:'observar',investigo:'investigar',procuro:'procurar',olho:'olhar',escuto:'escutar',ouço:'ouvir',corro:'correr',salto:'saltar',pulo:'pular',avanço:'avançar',aproximo:'aproximar-me',abro:'abrir',fecho:'fechar',movo:'mover',empurro:'empurrar',arrasto:'arrastar',ataco:'atacar',golpeio:'golpear',bato:'bater',dou:'dar',solto:'soltar',lanço:'lançar',conjuro:'conjurar',disparo:'disparar',jogo:'jogar',arremesso:'arremessar',entrego:'entregar',devolvo:'devolver',ofereço:'oferecer',guardo:'guardar',mostro:'mostrar',deixo:'deixar',largo:'largar',subo:'subir',desço:'descer',entro:'entrar',saio:'sair',atravesso:'atravessar',sigo:'seguir',leio:'ler',toco:'tocar',chuto:'chutar',agrido:'agredir',furto:'furtar',roubo:'roubar',escondo:'esconder',ajudo:'ajudar',convenço:'convencer',pergunto:'perguntar',uso:'usar',bebo:'beber'};
+const inflections={pego:'pegar',aceito:'aceitar',recebo:'receber',apanho:'apanhar',recolho:'recolher',recupero:'recuperar',seguro:'segurar',levanto:'levantar',examino:'examinar',observo:'observar',investigo:'investigar',procuro:'procurar',olho:'olhar',escuto:'escutar',ouço:'ouvir',corro:'correr',salto:'saltar',pulo:'pular',avanço:'avançar',aproximo:'aproximar-me',abro:'abrir',fecho:'fechar',movo:'mover',empurro:'empurrar',arrasto:'arrastar',ataco:'atacar',golpeio:'golpear',bato:'bater',dou:'dar',solto:'soltar',lanço:'lançar',conjuro:'conjurar',disparo:'disparar',jogo:'jogar',arremesso:'arremessar',entrego:'entregar',devolvo:'devolver',ofereço:'oferecer',guardo:'guardar',mostro:'mostrar',deixo:'deixar',largo:'largar',subo:'subir',desço:'descer',entro:'entrar',saio:'sair',atravesso:'atravessar',sigo:'seguir',leio:'ler',toco:'tocar',chuto:'chutar',agrido:'agredir',furto:'furtar',roubo:'roubar',escondo:'esconder',ajudo:'ajudar',convenço:'convencer',pergunto:'perguntar',uso:'usar',bebo:'beber'};
 export function playerIntent(text){
  let t=clean(text).replace(/^(?:eu\s+)?(?:gostaria\s+de\s+|queria\s+|quero\s+|consigo\s+|conseguiria\s+|posso\s+|poderia\s+|vou\s+|tentarei\s+|tento\s+|tentaria\s+|pretendo\s+|decido\s+|desejo\s+|tenho\s+como\s+|é possível\s+|dá para\s+)/iu,'').replace(/^eu\s+/iu,'').replace(/^tentar\s+/iu,'').trim();
  if(!t)return {phrase:'agir',natural:false};
@@ -29,7 +29,7 @@ export function instrumentAction(s,text){
  if(s.location!=='porto'||!/(?:instrumento|objeto|aparelho|artefato|coisa que caiu|o que caiu|isso que caiu)/.test(t))return null;
  // A compound command does not grant a second action automatically.
  if(/\b(?:e|depois|em seguida)\s+(?:entregar|entrego|devolver|devolvo|usar|uso|guardar|guardo|jogar|jogo|atacar|ataco|dar|dou|abrir|abro)\b/.test(t))return 'compound';
- if(/^(pegar|apanhar|recolher|recuperar|segurar)\b/.test(t))return 'pickup';
+ if(/^(pegar|apanhar|recolher|recuperar|segurar|aceitar|receber)\b/.test(t))return 'pickup';
  if(/^(entregar|devolver|dar|oferecer)\b/.test(t)&&/mulher|dona|cartografa|maira|a ela|para ela|pra ela/.test(t))return 'return';
  if(/^(soltar|deixar|largar)\b/.test(t))return 'drop';
  return null;
@@ -60,14 +60,129 @@ export function applyInstrumentAction(s,h,kind,success){
  if(!kind)return null;
  const item=instrumentState(s);s.sceneObjects??={};s.sceneObjects.instrumento=item;
  if(kind==='pickup'){
-  if(item.holder!==null)return {effect:'blocked',text:item.holder===h.id?'O instrumento já está nas mãos de '+h.name+'.':'O instrumento não está mais no chão.'};
-  if(!success)return {effect:'failed',text:'O instrumento permanece entre as tábuas.'};
-  item.holder=h.id;if(!h.inventory.includes(COPPER_ITEM))h.inventory.push(COPPER_ITEM);
-  return {effect:'picked-up',text:h.name+' recolhe o instrumento de cobre. Ele permanece em suas mãos.'};
+  if(!canHeroPickInstrument(s,h))return {effect:'blocked',text:item.holder===h.id?'O instrumento já está nas mãos de '+h.name+'.':'O instrumento não está mais no chão.'};
+  if(!success)return {effect:'failed',text:item.holder===null?'O instrumento permanece entre as tábuas.':'O instrumento continua nas mãos de quem o ofereceu.'};
+  const offered=item.holder!==null;item.holder=h.id;delete item.offeredTo;if(!h.inventory.includes(COPPER_ITEM))h.inventory.push(COPPER_ITEM);
+  return {effect:'picked-up',text:h.name+(offered?' aceita o instrumento de cobre oferecido.':' recolhe o instrumento de cobre.')+' Ele permanece em suas mãos.'};
  }
  if(item.holder!==h.id)return {effect:'blocked',text:h.name+' não está com o instrumento.'};
  if(!success)return {effect:'failed',text:'O instrumento permanece com '+h.name+'.'};
- h.inventory=h.inventory.filter(v=>v!==COPPER_ITEM);
+ h.inventory=h.inventory.filter(v=>v!==COPPER_ITEM);delete item.offeredTo;
  if(kind==='return'){item.holder='npc:maira';return {effect:'returned',text:'O instrumento é entregue à mulher dos mapas.'};}
  item.holder=null;return {effect:'dropped',text:'O instrumento fica no cais.'};
+}
+
+// World objects are distinct from hero inventory and from narrative prose.
+// A model may propose a physical interaction, but only these grounded effects
+// can change a tracked object's location/possession. The registry is extensible.
+const SCENE_OBJECTS={
+ instrumento:{label:'instrumento de cobre',location:'porto',owner:'maira',
+  description:'Pequeno instrumento de medir as marés, perdido pela cartógrafa quando o eixo da carroça se partiu.',
+  ownerGoal:'Recuperar o instrumento que perdeu e proteger seu conteúdo.',reachable:true}
+};
+export function sceneObjectContext(s,npcs=[]){
+ return Object.fromEntries(Object.entries(SCENE_OBJECTS).filter(([,def])=>def.location===s.location).map(([id,def])=>{
+  const item=instrumentState(s),holder=item.holder,ground=holder===null&&item.location===s.location,available=def.reachable&&!s.combat&&ground;
+  const allowed=Object.fromEntries(npcs.map(n=>{
+   const owns=holder==='npc:'+n;
+   return [n,[...(available?['pickup','inspect']:[]),...(owns&&!s.combat?['inspect','drop','give_npc','offer']:[])]];
+  }));
+  return [id,{...item,label:def.label,description:def.description,owner:'npc:'+def.owner,ownerGoal:holder==='npc:'+def.owner?'Objeto recuperado; não precisa procurar/delegar a busca.':def.ownerGoal,
+   state:ground?'no chão':holder==='world:cobrador'?'confiscado por um cobrador, fora do alcance':holder?'em posse':'fora de alcance',reachableOnGround:available,allowedNpcActions:allowed,
+   ...(available?{situacao:'O caminho no cais está livre; não há barreira física estabelecida para se abaixar e recolher o objeto.'}:{})}];
+ }));
+}
+function cautionText(text){
+ const t=normalized(text);
+ return /\b(?:nao|nem)\s+(?:ainda\s+)?(?:pegue|pega|recolha|apanhe|toque|tente pegar|va pegar|mexa)|\b(?:armadilha|amaldicoad[oa]|perigoso|perigosa|veneno|enfeiticad[oa])\b/.test(t);
+}
+export function clearOwnerNotice(s,action,witnesses){
+ if(action.type!=='speak'||s.location!=='porto'||s.combat)return null;
+ const object=SCENE_OBJECTS.instrumento,item=instrumentState(s),npc=object.owner;
+ if((action.target||'npc:'+action.npc)!=='npc:'+npc||!witnesses.includes(npc)||item.holder!==null||item.location!==s.location)return null;
+ const t=normalized(action.text);
+ const reference=/\b(?:isso|isto|aquilo|esse|este|aquele|objeto|instrumento|aparelho|coisa)\b/.test(t);
+ const loss=/\b(?:caiu|perdeu|derrubou|deixou cair|no chao|entre as tabuas)\b/.test(t);
+ const ownership=/\b(?:seu|sua|teu|tua|pertence a voce|da senhora|lhe pertence)\b/.test(t);
+ const pickup=/\b(?:pegue|recolha|apanhe|pegar|recolher|apanhar)\b/.test(t);
+ const directed=/\b(?:voce|senhora|mesm[oa]|pode|consegue|conseguiria|poderia|por que|porque)\b/.test(t);
+ if(cautionText(t))return reference||pickup?{object:'instrumento',npc,intent:'warning'}:null;
+ // Avoid a hypothetical inquiry or player volunteering to do the work.
+ if(/\b(?:eu (?:vou|posso|devo|quero|tento)|se (?:eu|voce)|sera que voce perdeu|quem (?:perdeu|derrubou))\b/.test(t))return null;
+ if(reference&&loss&&ownership)return {object:'instrumento',npc,intent:'notify'};
+ if(pickup&&(reference||loss||item.noticedBy?.includes(npc))&&directed)return {object:'instrumento',npc,intent:'request_pickup'};
+ return null;
+}
+export function validSceneAttention(s,action,attention,witnesses=[]){
+ if(!attention||!['notify','request_pickup','warning'].includes(attention.intent))return null;
+ const def=SCENE_OBJECTS[attention.object];
+ if(!def||def.location!==s.location||typeof attention.npc!=='string'||!witnesses.includes(attention.npc))return null;
+ const target=action.type==='speak'?(action.target||'npc:'+action.npc):null;
+ if(target&&target!=='npc:'+attention.npc)return null;
+ return {object:attention.object,npc:attention.npc,intent:cautionText(action.text)?'warning':attention.intent};
+}
+function noteObjectNotice(item,npc){item.noticedBy=[...new Set([...(item.noticedBy||[]),npc])];}
+export function noteSceneAttention(s,attention){
+ if(!attention||!SCENE_OBJECTS[attention.object]||s.location!==SCENE_OBJECTS[attention.object].location)return;
+ const item=instrumentState(s);s.sceneObjects??={};s.sceneObjects[attention.object]=item;
+ noteObjectNotice(item,attention.npc);
+ if(attention.intent==='warning')item.cautioned=[...new Set([...(item.cautioned||[]),attention.npc])];
+}
+// A direct, grounded notification lets an NPC pursue their own current goal.
+// This is not a quest assignment or dialogue template; the planner identifies
+// the communicated information and the world checks the owner's opportunity.
+export function automaticNpcObjectIntent(s,attention){
+ if(!attention||attention.intent==='warning')return null;
+ const def=SCENE_OBJECTS[attention.object],item=instrumentState(s);
+ if(!def||attention.npc!==def.owner||item.cautioned?.includes(def.owner)&&attention.intent!=='request_pickup'||def.location!==s.location||item.location!==s.location||
+    item.holder!==null||s.combat||!def.reachable||!def.ownerGoal)return null;
+ return {kind:'pickup',object:attention.object};
+}
+export function canHeroPickInstrument(s,h){
+ const item=instrumentState(s);
+ return item.location===s.location&&(item.holder===null||typeof item.holder==='string'&&item.holder.startsWith('npc:')&&item.offeredTo===h.id);
+}
+export function npcObjectAction(s,npc,proposal,{present=[],recipient=null}={}){
+ if(!proposal||typeof proposal!=='object'||Array.isArray(proposal))throw Error('Ação física do NPC inválida.');
+ const {kind,object}=proposal,def=SCENE_OBJECTS[object];
+ if(!def||def.location!==s.location||!present.includes(npc)||s.combat||!def.reachable)throw Error('O NPC não pode interagir com esse objeto nesta situação.');
+ const item=instrumentState(s),holder='npc:'+npc,previous=item.holder;
+ if(item.location!==s.location)throw Error('O objeto não está ao alcance do NPC.');
+ let text;
+ switch(kind){
+ case 'pickup':
+  if(item.holder!==null)throw Error('O NPC não pode recolher um objeto que já está com alguém.');
+  item.holder=holder;delete item.offeredTo;text='Recolhe o '+def.label+' do chão.';break;
+ case 'inspect':
+  if(item.holder!==null&&item.holder!==holder)throw Error('O NPC não pode manusear um objeto que está em posse alheia.');
+  text='Examina o '+def.label+'.';break;
+ case 'drop':
+  if(item.holder!==holder)throw Error('O NPC não possui o objeto que tentou deixar.');
+  item.holder=null;delete item.offeredTo;text='Deixa o '+def.label+' no chão.';break;
+ case 'give_npc':{
+  const to=proposal.to;
+  if(item.holder!==holder||typeof to!=='string'||!to.startsWith('npc:')||to===holder||!present.includes(to.slice(4))||recipient?.kind!=='npc'||recipient.id!==to.slice(4))throw Error('O NPC não pode entregar o objeto a esse destinatário.');
+  item.holder=to;delete item.offeredTo;noteObjectNotice(item,to.slice(4));text='Entrega o '+def.label+' ao interlocutor.';break;
+ }
+ case 'offer':{
+  const to=proposal.to;
+  if(item.holder!==holder||typeof to!=='string'||!to.startsWith('hero:')||!s.party.some(h=>h.id===to.slice(5)&&h.hp>0)||recipient?.kind!=='hero'||recipient.id!==to.slice(5))throw Error('O NPC não pode oferecer esse objeto ao destinatário.');
+  item.offeredTo=to.slice(5);text='Estende o '+def.label+', oferecendo-o sem soltá-lo.';break;
+ }
+ default:throw Error('Ação física de NPC não reconhecida.');
+ }
+ noteObjectNotice(item,npc);s.sceneObjects??={};s.sceneObjects[object]=item;
+ return {kind,object,actor:npc,from:previous,to:item.holder,offeredTo:item.offeredTo??null,text};
+}
+
+// Only the already-authored quest consequence can confiscate this object.
+// This is an engine outcome of a player's quest test, not a free AI invention.
+export function applyQuestObjectOutcome(s,questId,choice,success){
+ if(questId!=='q01'||choice!==0||success)return null;
+ const item=instrumentState(s);
+ const previous=item.holder;
+ const priorHero=s.party.find(h=>h.id===previous);
+ if(priorHero)priorHero.inventory=priorHero.inventory.filter(v=>v!==COPPER_ITEM);
+ item.holder='world:cobrador';delete item.offeredTo;s.sceneObjects??={};s.sceneObjects.instrumento=item;
+ return 'confiscated';
 }

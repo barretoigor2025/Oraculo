@@ -1,8 +1,8 @@
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-4';
-import {shouldNarrate,appendNarration,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261222-4';
-import {usesLiveDirector,rollNextStage} from './director.js?v=20261222-4';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-5';
+import {shouldNarrate,appendNarration,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261222-5';
+import {usesLiveDirector,rollNextStage} from './director.js?v=20261222-5';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
