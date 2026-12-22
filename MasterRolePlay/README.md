@@ -11,7 +11,7 @@ Projeto independente dentro do Oráculo. Um motor narrativo em português brasil
 - Cada jogador confirma a leitura de todos os eventos de uma revisão da cena. O Firestore usa uma precondição de atualização, e confirmações concorrentes são reaplicadas na revisão correta. Não há avanço forçado em caso de jogador ausente: ele precisa reconectar e confirmar. O convite é uma chave compartilhada, não autenticação individual.
 - O bestiário possui 12 adversários, dos quais sete participam de encontros opcionais de exploração. Os poderes originais são básicos (livres), por encontro ou por descanso; recursos e alcance são verificados pelo motor.
 - A fala permite dialogar com NPCs presentes, sem exigir rolagem. A ação livre exige uma perícia e usa d20; a dificuldade padrão é 12. Nas missões, os testes têm dificuldades próprias e consequências explícitas.
-- A configuração Groq é opcional, somente no modo local, para texto auxiliar; não controla a verdade, as rolagens ou os estados. O núcleo funciona sem IA. O modelo pode exigir atualização se for descontinuado.
+- A Groq é o mestre vivo em solo e cooperativo. Antes de uma ação livre ou fala, decide se existe risco, perícia, dificuldade e testemunhas. O d20 e os modificadores são calculados pelo motor. Sem conexão, a tentativa narrativa não é registrada como se fosse uma resposta real; configure a chave nas opções. A chave do Oráculo é reutilizada no mesmo navegador.
 - Exportar/importar JSON permite guardar o progresso solo. Não publique convites nem chaves de API.
 
 ## Arquitetura
@@ -24,7 +24,9 @@ Projeto independente dentro do Oráculo. Um motor narrativo em português brasil
 | src/sprites.js | Manifesto dos sprites e escala de alturas |
 | src/art.js e assets/ | Cartografia, cenários, heróis, NPCs e monstros ilustrados, em WebP |
 | src/rooms.js | Cooperação experimental com o Firebase legado, envelopes AES-GCM, precondição de atualização e convites de alta entropia |
-| src/ai.js | Narração textual opcional via Groq, sem autoridade sobre a campanha |
+| src/ai.js | Transporte Groq, testes de conexão e compatibilidade com respostas antigas |
+| src/director.js | Adjudicação dinâmica e narração viva, com memória social e testemunhas |
+| src/npc-personas.js | Dossiês individuais: voz, conhecimento, motivação, limites e gatilhos |
 | src/app.js | Interface, entradas, localStorage separado, integração |
 | tests/ | Testes de campanha, progressão, regras e convites |
 
@@ -61,3 +63,15 @@ Os sprites ainda são por classe e aparência, não por raça. A altura relativa
 - Depois da resolução, a IA pode enriquecer a cena ou a fala do NPC; recebe os resultados oficiais, contexto público e histórico recente, jamais a chave no Firebase ou segredos dos NPCs. Falhas de API preservam a ação oficial. No cooperativo, o anfitrião atende pedidos de narração e a barreira de leitura só libera depois que todos confirmarem a mesma cena finalizada.
 - O prólogo é paginado e digitado letra por letra; tocar em Continuar enquanto o texto está sendo escrito revela a página atual, sem pular.
 - Todas as seis classes têm cartas de combate nos dois visuais, com moldura dourada e tamanho uniforme. Atacante à direita, alvo à esquerda, olhar espelhado quando necessário, avanço da carta e impacto somente com dano confirmado. Texto e rolagem específica no centro. As artes normais não foram substituídas; o adversário usa temporariamente a ilustração já disponível. O renderizador suporta várias ações independentes em um evento conjunto, sem introduzir uma nova regra de ataque coordenado. A escala de criação usa o mesmo pixels por metro para todas as classes e raças.
+
+### Mestre vivo — fluxo social e resolução contextual
+
+O modelo social foi portado dos princípios de `public/narration.html` (Oráculo: persona, conhecimento, objetivos, voz, reações situacionais e investigação com dificuldade contextual) e `MindRolePlay/src/narratorEngine.js` (intervenções de NPCs presentes com memória cumulativa). O visual de Amber e os marcos canônicos existentes foram preservados.
+
+1. O mestre recebe a cena, fatos e posse, ficha, intenção literal e os dossiês individuais. Planeja antes de qualquer dado: automático, teste (ND 6–24) ou bloqueado; escolhe perícia, testemunhas e incidente.
+2. O redutor valida a proposta, calcula d20 + bônus de ficha, registra sucesso/falha e aplica somente efeitos que o motor conhece. Cumprimentos e conversas comuns não precisam de dados. A resistência social pode exigir teste. O d20 não controla a vontade de um NPC.
+3. O mestre recebe o resultado oficial, interpreta até quatro intervenções contextualizadas, inclusive gestos próprios em texto livre. O destinatário direto responde primeiro. Não há falas fixas na rota de IA e nenhum NPC ausente ou sem acesso ao evento pode responder a ele. A fala de um herói permanece literal e a sua intenção não vira ação adicional. Nomes só passam a ser conhecidos pela apresentação.
+4. `socialMemory` mantém resumo, objetivo, atitude, evidências recentes e relações por NPC e por herói (confiança, afinidade, respeito, medo); `sceneHistory` mantém fatos locais além do balão atual. Os dados são salvos junto ao progresso existente, sem redefinir a campanha. Notas privadas do personagem não são autoridade mecânica. O modelo deve limitar-se a segredos e conhecimentos próprios.
+5. Uma sessão cooperativa sem chave do convidado envia o pedido ainda não resolvido ao anfitrião. Nenhuma rolagem ou turno é comprometido até a resposta. Em erro, o estado oficial anterior é preservado e a tentativa pode ser repetida. Uma correção de JSON reaproveita o mesmo dado. Não há diálogo roteirizado silencioso na rota viva.
+
+O teste automatizado usa respostas Groq simuladas para conferir memória, vários NPCs, dificuldade variável, consequências, posse, agência e a sala compartilhada. A qualidade da interpretação real depende do modelo e da conectividade; não há garantia de que toda resposta generativa será perfeita.

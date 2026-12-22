@@ -63,6 +63,32 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   await assert.rejects(roomAction(b.room,{type:'speak',target:'npc:maira',text:'Olá'}),/confirmarem/);
  
  
+  // The live route queues the actual unresolved intent; host adjudicates once.
+  await Promise.all([roomAction(a.room,{type:'ack',revision:tested.game.revision}),roomAction(b.room,{type:'ack',revision:tested.game.revision})]);
+  const liveAction={type:'speak',target:'npc:maira',text:'Você se lembra de mim?'};
+  const queued=await roomAction(b.room,liveAction,{liveDirector:true});
+  assert.equal(queued.game.revision,tested.game.revision);
+  assert.equal(queued.frame.narrationPending.live,true);
+  let calls=0;
+  const hostDirector=async(game,action)=>{
+   calls++;assert.equal(game.revision,tested.game.revision);
+   const {resolveLiveTurn}=await import('../src/director.js');
+   const hero=game.party[game.turn];let n=0;
+   return resolveLiveTurn('key',game,action,{request:async()=>++n===1?{mode:'automatic',skill:null,dc:null,witnesses:['maira'],incident:'none'}:{desfecho:'',lines:[{npc:'maira',to:'hero:'+hero.id,reacao:'Ajeita o mapa.',fala:'Sim, eu lembro.'}],memory:{maira:{trust:1,summary:'Conversaram no cais.'}}}});
+  };
+  const notHost=await finalizeNarration(b.room,queued.game.revision,null,{director:hostDirector});
+  assert.ok(notHost.frame.narrationPending);assert.equal(calls,0);
+  const finalized=await finalizeNarration(a.room,queued.game.revision,null,{director:hostDirector});
+  assert.equal(finalized.game.revision,tested.game.revision+1);assert.equal(calls,1);
+  assert.equal(finalized.frame.narrationPending,undefined);
+  assert.equal(finalized.game.socialMemory.maira.relationships[b.room.player].trust,1);
+  assert.equal(finalized.frame.lines.filter(l=>l.source==='groq').length,1);
+  assert.deepEqual((await openRoom(b.room)).data.game.socialMemory,finalized.game.socialMemory);
+  await Promise.all([roomAction(a.room,{type:'ack',revision:finalized.game.revision}),roomAction(b.room,{type:'ack',revision:finalized.game.revision})]);
+  const pendingFailure=await roomAction(a.room,{type:'speak',target:'npc:maira',text:'Olá'},{liveDirector:true});
+  const failure=await finalizeNarration(a.room,pendingFailure.game.revision,null,{director:async()=>{throw Error('Groq indisponível');}});
+  assert.equal(failure.game.revision,finalized.game.revision);assert.deepEqual(failure.game,finalized.game);
+  assert.equal(failure.frame.narrationPending,undefined);assert.equal(failure.frame.narrationError.message,'Groq indisponível');
   await assert.rejects(openRoom({...b.room,secret:'0'.repeat(64)}));
  }finally{globalThis.fetch=original;}
 });

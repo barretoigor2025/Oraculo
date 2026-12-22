@@ -1,7 +1,8 @@
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261220-6';
-import {shouldNarrate,appendNarration} from './ai.js?v=20261220-6';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-1';
+import {shouldNarrate,appendNarration} from './ai.js?v=20261222-1';
+import {usesLiveDirector} from './director.js?v=20261222-1';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -45,15 +46,15 @@ export async function joinRoom(invite,name,classId,savedRoom=null,appearance='ma
 }
 export const everyoneSeen=data=>!data.started||!!data.frame&&!data.frame.narrationPending&&data.members.every(id=>data.frame.seen.includes(id));
 export const seenCount=data=>data.frame?.seen?.filter(id=>data.members.includes(id)).length||0;
-export async function roomAction(room,action,{narrator=null}={}){
+export async function roomAction(room,action,{narrator=null,director=null,liveDirector=false}={}){
  // The barrier uses Firestore update-time CAS; simultaneous confirmations retry
  // against the fresh same frame without overwriting other participants' receipts.
  for(let attempt=0;attempt<5;attempt++){
-  try{return await applyRoomAction(room,action,narrator);}
+  try{return await applyRoomAction(room,action,narrator,director,liveDirector);}
   catch(e){if(action.type!=='ack'||!e.message.includes('A sala mudou')||attempt===4)throw e;}
  }
 }
-async function applyRoomAction(room,action,narrator){
+async function applyRoomAction(room,action,narrator,director,liveDirector){
  const {data,updateTime}=await openRoom(room);if(!data.members.includes(room.player))throw Error('Participante não reconhecido.');
  if(action.type==='start'){if(data.host!==room.player||data.started)throw Error('Somente o anfitrião inicia.');data.started=true;data.frame={revision:data.game.revision,lines:data.game.log.some(l=>l.intro)?data.game.log.filter(l=>l.intro||l.openingIncident):data.game.log.filter(l=>l.kind==='narrador'||l.kind==='sistema'),roll:null,seen:[]};}
  else if(action.type==='ack'){
@@ -68,6 +69,11 @@ async function applyRoomAction(room,action,narrator){
   if(!everyoneSeen(data))throw Error('Aguarde todos os jogadores confirmarem a leitura.');
   if(action.revision!==undefined&&action.revision!==data.game.revision)throw Error('A cena mudou; releia antes de jogar.');
   if(action.type==='addHero')throw Error('Entre pela sala de espera.');
+  if(liveDirector&&usesLiveDirector(action)){
+   if(director){data.game=await director(data.game,action);data.frame=turnFrame(data.game);}
+   else {data.frame.narrationPending={action,live:true,until:Date.now()+150000};delete data.frame.narrationFallback;delete data.frame.narrationError;}
+   await write(room,data,updateTime);return data;
+  }
   const old=data.game.revision;data.game=reduce(data.game,action);
   const lines=data.game.log.filter(l=>l.revision===old+1);
   data.frame={revision:data.game.revision,lines:lines.length?lines:data.game.log.slice(-1),roll:['quest','free','attack'].includes(action.type)?data.game.lastRoll:null,seen:[]};
@@ -81,10 +87,22 @@ async function applyRoomAction(room,action,narrator){
 
 // A guest without a key can request one narration from the host. A CAS write
 // commits exactly one finalized frame; all readers are blocked until it is ready.
-export async function finalizeNarration(room,revision,narrator=null){
+function turnFrame(game){
+ const lines=game.log.filter(l=>l.revision===game.revision);
+ return {revision:game.revision,lines:lines.length?lines:game.log.slice(-1),roll:lines.find(l=>l.kind==='dado')?.roll||null,seen:[]};
+}
+export async function finalizeNarration(room,revision,narrator=null,{director=null}={}){
  const {data,updateTime}=await openRoom(room);
  const pending=data.frame?.narrationPending;
  if(!pending||data.frame.revision!==revision||!data.members.includes(room.player))return data;
+ if(pending.live){
+  if(Date.now()<pending.until&&!(data.host===room.player&&director))return data;
+  try{
+   if(Date.now()>=pending.until||!director)throw Error('O mestre não conseguiu responder a tempo.');
+   data.game=await director(data.game,pending.action);data.frame=turnFrame(data.game);
+  }catch(e){delete data.frame.narrationPending;data.frame.narrationError={message:String(e.message||'O mestre não respondeu.').slice(0,220),action:pending.action,actor:activeHero(data.game).id};}
+  try{await write(room,data,updateTime);return data;}catch(e){if(e.message.includes('A sala mudou'))return (await openRoom(room)).data;throw e;}
+ }
  if(Date.now()<pending.until&&!(data.host===room.player&&narrator))return data;
  if(Date.now()<pending.until&&narrator&&data.host===room.player){
   try{const text=await narrator(data.game,pending.action,data.frame.lines);const line=appendNarration(data.game,pending.action,data.frame.lines,text);if(line)data.frame.lines.push(line);else data.frame.narrationFallback=true;}catch{data.frame.narrationFallback=true;}

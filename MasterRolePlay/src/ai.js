@@ -1,7 +1,7 @@
-import {campaign} from './campaign.js?v=20261220-6';
+import {campaign} from './campaign.js?v=20261222-1';
 import {archetypes} from './rules.js';
-import {npcReply,replyBody,npcPublicName,learnNpcName,maskNpcNames,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261220-6';
-import {instrumentState} from './actions.js?v=20261220-6';
+import {npcReply,replyBody,npcPublicName,learnNpcName,maskNpcNames,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-1';
+import {instrumentState} from './actions.js?v=20261222-1';
 export const RULES_CONTRACT='Regras próprias de Véspera, inspiradas em RPG tático d20: seis atributos, modificadores, perícias treinadas, papéis táticos, poderes básicos à vontade, encontro uma vez por confronto e diário uma vez por descanso. O motor resolve d20 + modificador + metade inteira do nível + bônus registrados contra defesa ou dificuldade (em ataques, 1 natural erra e 20 natural acerta), alcance, dano, cura, custos, turno, XP, pistas e vitória. O resultado registrado é definitivo. Não role dados, recalcule, invente valores, conceda recompensas, mude estado, fale pelo jogador ou reverta um resultado.';
 const MODELS=['llama-3.3-70b-versatile','llama-3.1-8b-instant'];
 export function shouldNarrate(action){
@@ -15,7 +15,7 @@ export function narrationContext(state,action,lines){
   events:lines.filter(l=>!(l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq')&&!legacyUntrustedNarration(l)).map(({kind,text,intent,resultText,actionEffect,roll,actor,recipient})=>({kind,text,intent,resultText,actionEffect,roll,actor,recipient})),
   history:recent.filter(l=>!(l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq'&&state.log.some(x=>x.revision===l.revision&&x.source==='groq'&&x.kind==='fala'))).slice(-100).map(({kind,text,actor,recipient,roll,revision,day,source,location})=>({kind,text,actor,recipient,roll,revision,day,source,location}))};
 }
-async function completion(key,messages,maxTokens=220){
+export async function completion(key,messages,maxTokens=220,jsonMode=false){
  if(!key?.trim())throw Error('Configure a chave Groq.');
  const base='https://api.groq.com/openai/v1';
  const headers={'Content-Type':'application/json',Authorization:'Bearer '+key.trim()};
@@ -26,14 +26,14 @@ async function completion(key,messages,maxTokens=220){
   if(response.ok){
    const json=await response.json();
    const available=(json.data||[]).filter(m=>m.active!==false).map(m=>m.id);
-   const preferred=[...MODELS,'openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3-32b','moonshotai/kimi-k2-instruct-0905'];
+   const preferred=['llama-3.3-70b-versatile','openai/gpt-oss-120b','moonshotai/kimi-k2-instruct-0905','qwen/qwen3-32b','openai/gpt-oss-20b','llama-3.1-8b-instant'];
    const selected=preferred.filter(id=>available.includes(id));
    if(selected.length)models=selected;
   }
  }catch(error){if(error.message==='Chave Groq inválida.')throw error;}
  for(const model of models){
   try{
-   const response=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_completion_tokens:model.startsWith('openai/gpt-oss-')?Math.max(2048,maxTokens):Math.max(512,maxTokens),temperature:.55,...(model.startsWith('openai/gpt-oss-')?{reasoning_effort:'low'}:{})}),signal:AbortSignal.timeout(15000)});
+   const response=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_completion_tokens:model.startsWith('openai/gpt-oss-')?Math.max(2048,maxTokens):Math.max(512,maxTokens),temperature:jsonMode ? .65 : .55,...(jsonMode?{response_format:{type:'json_object'}}:{}),...(model.startsWith('openai/gpt-oss-')?{reasoning_effort:'low'}:{})}),signal:AbortSignal.timeout(15000)});
    if(!response.ok){
     if(response.status===401)throw Error('Chave Groq inválida.');
     let detail='';try{const json=await response.json();detail=String(json.error?.message||'').slice(0,180);}catch{}
