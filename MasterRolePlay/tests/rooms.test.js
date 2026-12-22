@@ -94,7 +94,15 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   const opts={prepare:(g,a)=>prepareStagedTurn('k',g,a,{request:async()=>({mode:'test',steps:[{label:'Observar',skill:'percepcao',dc:12,requires:[],witnesses:[]}]})}),advance:(g,seq)=>advanceStagedTurn('k',g,seq,{request:async(_,messages)=>JSON.parse(messages[1].content).current?{consequence:'Os detalhes passam despercebidos.'}:{desfecho:'Nenhuma pista nova.',lines:[],memory:{}}})};
   const waiting=await roomSequenceAction(a.room,{type:'begin',revision:failure.game.revision,action:{type:'free',text:'Observo o cais.'}});
   assert.equal(waiting.sequence.phase,'planning');assert.equal(everyoneSeen(waiting),false);
-  const ready=await serviceRoomSequence(a.room,opts);assert.equal(ready.sequence.phase,'ready');
+  const {GroqUnavailableError}=await import('../src/ai.js');
+  const retryAt=Date.now()+6000;
+  const limited=await serviceRoomSequence(a.room,{prepare:async()=>{throw new GroqUnavailableError('Limite',{kind:'quota',retryAt});}});
+  assert.equal(limited.sequence.phase,'planning');assert.equal(limited.sequence.retryAt,retryAt);
+  let early=0;await serviceRoomSequence(a.room,{prepare:async()=>{early++;}});assert.equal(early,0);
+  assert.equal((await openRoom(b.room)).data.sequence.action.text,'Observo o cais.');
+  const now=Date.now;let ready;
+  try{Date.now=()=>retryAt+1000;ready=await serviceRoomSequence(a.room,opts);}finally{Date.now=now;}
+  assert.equal(ready.sequence.phase,'ready');
   await assert.rejects(roomSequenceAction(b.room,{type:'roll'}),/turno/);
   await assert.rejects(roomAction(a.room,{type:'rest'}),/confirmarem/);
   const rolled=await roomSequenceAction(a.room,{type:'roll'},{rng:()=>0});assert.equal(rolled.sequence.results[0].roll.die,1);

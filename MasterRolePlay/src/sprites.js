@@ -1,4 +1,4 @@
-import {races} from './rules.js?v=20261222-3';
+import {races} from './rules.js?v=20261222-4';
 import {racialSpriteFiles,racialBattlePortraitFiles,racialMetrics} from './racial-art.js';
 export {racialSpriteFiles,racialBattlePortraitFiles};
 // One canonical full-body transparent sprite per identity; combat uses the same art.

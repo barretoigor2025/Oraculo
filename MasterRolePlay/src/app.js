@@ -1,17 +1,17 @@
-import {campaign,questsById} from './campaign.js?v=20261222-3';
-import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261222-3';
+import {campaign,questsById} from './campaign.js?v=20261222-4';
+import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261222-4';
 import {mapArt,tileStyle} from './art.js';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence} from './rooms.js?v=20261222-3';
-import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js?v=20261222-3';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence} from './rooms.js?v=20261222-4';
+import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js?v=20261222-4';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js';
-import {testGroq,narrate} from './ai.js?v=20261222-3';
-import {resolveLiveTurn,usesLiveDirector,prepareStagedTurn,advanceStagedTurn,rollNextStage,sequenceMatches} from './director.js?v=20261222-3';
-import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261222-3';
-import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames,legacyUntrustedNarration} from './dialogue.js?v=20261222-3';
+import {testGroq,narrate,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261222-4';
+import {resolveLiveTurn,usesLiveDirector,prepareStagedTurn,advanceStagedTurn,rollNextStage,sequenceMatches} from './director.js?v=20261222-4';
+import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261222-4';
+import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames,legacyUntrustedNarration} from './dialogue.js?v=20261222-4';
 
-import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState} from './actions.js?v=20261222-3';
-import {skillModifier,skillBonus} from './adjudication.js?v=20261222-3';
-import {animateD20,settledD20} from './dice-overlay.js?v=20261222-3';
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState} from './actions.js?v=20261222-4';
+import {skillModifier,skillBonus} from './adjudication.js?v=20261222-4';
+import {animateD20,settledD20} from './dice-overlay.js?v=20261222-4';
 const root=document.getElementById('app');
 const LOCAL='masterroleplay.save.v1',ROOM='masterroleplay.room.v1',KEY='masterroleplay.groqKey',PROFILES='masterroleplay.profiles.v1',SEQUENCE='masterroleplay.sequence.v1';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
@@ -29,7 +29,7 @@ const currentSequence=()=>room?remote?.sequence:state&&sequenceMatches(state,sol
 const mine=()=>myTurn()&&!currentSequence()&&(!room||everyoneSeen(remote));
 const groqKey=()=>{const own=read(KEY);if(typeof own==='string'&&own.trim())return own.trim();try{return (localStorage.getItem('oraculo.groqKey')||'').trim();}catch{return '';}};
 const master=()=>{const key=groqKey();return key?(s,a)=>resolveLiveTurn(key,s,a):null;};
-const stageOptions=()=>{const key=groqKey();return key?{prepare:(s,a)=>prepareStagedTurn(key,s,a),advance:(s,seq)=>advanceStagedTurn(key,s,seq)}:{};};
+const stageOptions=()=>{const key=groqKey();return key?{prepare:(s,a,preparedPlan)=>prepareStagedTurn(key,s,a,{preparedPlan}),advance:(s,seq)=>advanceStagedTurn(key,s,seq)}:{};};
 const legacyMaster=()=>{const key=groqKey();return key?(s,a,l)=>narrate(key,s,a,l):null;};
 const narratorPending=()=>!!(room&&remote?.frame?.narrationPending);
 const act=(label,kind,args='',disabled=false,style='')=>'<button type="button" class="'+style+'" data-action="'+kind+'" '+args+(disabled?' disabled':'')+'>'+label+'</button>';
@@ -239,7 +239,7 @@ function catalog(s){
  return '<h3>Pessoas encontradas</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',visibleNpcName(s,id))+'<b>'+esc(visibleNpcName(s,id))+'</b></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).filter(([id])=>id!=='corven'||!!s.quests.q10||s.combat?.enemy.id==='corven').map(([id,e])=>'<article>'+sprite('enemy',id,visibleText(s,e.name),null,'battle','catalog-standee')+'<b>'+esc(visibleText(s,e.name))+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(visibleText(s,e.desc))+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!mine()||!!s.combat||!!s.ending)+'</article>').join('');
 }
 function ending(s){const total=Object.values(s.rep).reduce((a,b)=>a+b,0);return s.ending?'<h3>'+campaign.endings.find(e=>e.id===s.ending).name+'</h3><p>'+campaign.endings.find(e=>e.id===s.ending).desc+'</p>':campaign.endings.map(e=>act('<b>'+e.name+'</b><small>'+e.desc+'</small>','end','data-id="'+e.id+'"',!mine()||total<e.need,'choice')).join('')}
-function settings(){return '<form id="keyform"><label>Chave Groq do mestre<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??groqKey())+'"></label><p class="hint">Mestre vivo: ações livres, testes contextuais e conversas com memória persistente. A chave do Oráculo é reutilizada neste navegador quando não há chave própria. No cooperativo, basta o anfitrião conectar a Groq. A chave nunca é salva na sala.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
+function settings(){return '<form id="keyform"><label>Chave Groq do mestre<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??groqKey())+'"></label><p class="hint">Mestre vivo: ações livres, testes contextuais e conversas com memória persistente. A chave do Oráculo é reutilizada neste navegador quando não há chave própria. No cooperativo, basta o anfitrião conectar a Groq. A chave nunca é salva na sala. Os modelos disponíveis são selecionados automaticamente; em caso de limite, o mestre alterna os modelos e aguarda a renovação da cota, preservando a tentativa.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
 function rollView(){
  if(!pending)return '<p>Nenhum teste pendente.</p>';
  const h=activeHero(current()),p=pending,r=p.result;
@@ -248,7 +248,7 @@ function rollView(){
  return '<div class="roll-box"><small>'+esc(h.name)+'</small><h3>'+esc(p.label)+'</h3><div class="roll-details"><span>'+esc(skills[p.skill])+' <b>'+signed(skillBonus(h,p.skill))+'</b></span><span>ND <b>'+p.dc+'</b></span></div>'+act('Rolar d20','confirm-roll','',rolling||busy||!mine(),'primary roll-button')+'</div>';
 }
 function modal(){
- if(screen==='game'&&currentSequence())return sequenceModal(currentSequence());
+ if(screen==='game'&&currentSequence()&&overlay?.kind!=='settings')return sequenceModal(currentSequence());
  if(!overlay)return '';
  const s=current(),kind=overlay.kind;let title='',body='',wide=false;
  if(kind==='map'){title='Mapa de Véspera';body=mapView(s);wide=true}
@@ -280,12 +280,18 @@ function render(){
 }
 function notify(text){notice=text;render()}
 function open(kind,id){overlay={kind,id};render()}
-function clearOverlay(){if(currentSequence()&&screen==='game')return;overlay=null;pending=null;render()}
+function clearOverlay(){if(currentSequence()&&screen==='game'&&overlay?.kind!=='settings')return;overlay=null;pending=null;render()}
 function toHome(){room=null;remote=null;screen='home';overlay=null;pending=null;busy=false;render()}
 function initGame(){castEntrance=null;typingKey='';readKeys.clear();cardKey='';motionUntil=0;screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:frameLines?.some(l=>l.kind==='dado')?state?.lastRoll||null:null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
+const waitSeconds=seq=>Math.max(0,Math.ceil(((seq?.retryAt||0)-Date.now())/1000));
+const waitLabel=seq=>{const secs=waitSeconds(seq);return secs>=3600?Math.ceil(secs/3600)+' h':secs>=60?Math.ceil(secs/60)+' min':secs+' s';};
+function retryStatus(seq){
+ if(!seq.retryAt)return seq.error?'<p role="alert">'+esc(seq.error)+'</p>':'';
+ return '<div class="groq-retry-status" role="status"><b>'+(seq.retryKind==='quota'?'Aguardando cota da Groq':'Restabelecendo o mestre')+'</b><p> Sua tentativa'+(seq.results?.some(x=>x.roll)?' e os dados já lançados':'')+' estão guardados. '+(waitSeconds(seq)>0?'Nova tentativa automática em '+waitLabel(seq)+'.':'Retomando assim que o mestre estiver disponível.')+'</p></div>';
+}
 function sequenceModal(seq){
- const h=activeHero(current()),owner=myTurn(),locked=busy||rolling||!owner;
- if(seq.phase==='planning')return '<div class="overlay"><section class="modal sequence-modal" role="dialog" aria-modal="true"><div class="modal-body"><h2>O mestre está avaliando a tentativa…</h2><p>'+esc(seq.action.text)+'</p>'+act('Cancelar tentativa','sequence-cancel','',locked,'secondary')+'</div></section></div>';
+ const h=activeHero(current()),owner=myTurn(),locked=busy||rolling||!owner||waitSeconds(seq)>0;
+ if(seq.phase==='planning')return '<div class="overlay"><section class="modal sequence-modal" role="dialog" aria-modal="true"><div class="modal-body"><h2>'+(seq.retryAt?'O mestre fará uma pausa':'O mestre está avaliando a tentativa…')+'</h2><p>'+esc(seq.action.text)+'</p>'+retryStatus(seq)+((!room||seq.retryOwner)&&!busy?act('Tentar novamente','sequence-retry','',locked,'primary'):'')+act('Cancelar tentativa','sequence-cancel','',busy||rolling||!owner,'secondary')+((!room||seq.retryOwner)&&!busy?act('Configurações','settings','',false,'quiet'):'')+'</div></section></div>';
  if(rolling)return '<div class="overlay sequence-overlay full-dice-overlay"><div class="full-dice-focus"><h2>Rolando d20…</h2><canvas id="amber-d20" width="380" height="340" aria-label="D20 vermelho rolando"></canvas></div></div>';
  const results=seq.results||[],steps=seq.plan.steps,idx=seq.phase==='ready'?results.length:Math.max(0,results.findLastIndex(x=>x.roll)),step=steps[idx],entry=results[idx],r=entry?.roll;
  const visual=(seq.phase==='rolled'||seq.phase==='narrating'||seq.phase==='complete')&&r;
@@ -294,38 +300,63 @@ function sequenceModal(seq){
  const bonus=skillBonus(h,step.skill),details='<div class="sequence-details"><span>'+esc(skills[step.skill])+' <b>'+signed(bonus)+'</b></span><span>ND <b>'+step.dc+'</b></span></div>';
  const planList=results.length===0&&steps.length>1?'<ol class="sequence-plan">'+steps.map((p,i)=>'<li>'+esc(p.label)+' <small>'+esc(skills[p.skill])+' '+signed(skillBonus(h,p.skill))+' · ND '+p.dc+'</small></li>').join('')+'</ol>':'';
  const center=visual?(rolling?'<canvas id="amber-d20" width="380" height="340" aria-label="D20 vermelho rolando"></canvas>':'<div class="sequence-result '+(r.success?'success':'failure')+'"><div class="ruby-d20"><canvas id="amber-d20-final" width="380" height="340" aria-hidden="true"></canvas><span>'+r.die+'</span></div><strong>'+ (r.success?'Sucesso':'Falha')+'</strong><div>'+r.die+' '+signed(r.bonus)+' = <b>'+r.total+'</b> · ND '+r.dc+'</div></div>'):'';
- return '<div class="overlay sequence-overlay"><section class="modal sequence-modal" role="dialog" aria-modal="true" aria-label="Teste de perícia"><div class="modal-head"><h2>'+esc(h.name)+' · Teste '+(idx+1)+'/'+steps.length+'</h2></div><div class="modal-body"><p class="sequence-intent">'+esc(seq.action.text)+'</p>'+ (previous&&(next||seq.phase==='complete')?'<div class="sequence-history">'+previous+'</div>':'')+planList+'<h3>'+esc(step.label)+'</h3>'+(next?'<p>'+esc(step.reason||'Há risco real nesta etapa.')+'</p>'+details+'<small>Modificador da ficha '+signed(skillModifier(h,step.skill))+' · nível '+signed(Math.floor(h.level/2))+'</small>':center)+(seq.error?'<p role="alert">'+esc(seq.error)+'</p>':'')+'<div class="sequence-buttons">'+(next?act('Rolar d20','sequence-roll','',locked,'primary')+(!results.length?act('Cancelar tentativa','sequence-cancel','',locked,'quiet'):''):act(narrating||busy?'Mestre narrando…':seq.phase==='complete'?'Concluir narração':'Continuar · narrar resultado','sequence-advance','',locked||narrating,'primary'))+(!owner?'<small>Aguardando '+esc(h.name)+'</small>':'')+'</div></div></section></div>';
+ return '<div class="overlay sequence-overlay"><section class="modal sequence-modal" role="dialog" aria-modal="true" aria-label="Teste de perícia"><div class="modal-head"><h2>'+esc(h.name)+' · Teste '+(idx+1)+'/'+steps.length+'</h2></div><div class="modal-body"><p class="sequence-intent">'+esc(seq.action.text)+'</p>'+ (previous&&(next||seq.phase==='complete')?'<div class="sequence-history">'+previous+'</div>':'')+planList+'<h3>'+esc(step.label)+'</h3>'+(next?'<p>'+esc(step.reason||'Há risco real nesta etapa.')+'</p>'+details+'<small>Modificador da ficha '+signed(skillModifier(h,step.skill))+' · nível '+signed(Math.floor(h.level/2))+'</small>':center)+retryStatus(seq)+'<div class="sequence-buttons">'+(next?act('Rolar d20','sequence-roll','',locked,'primary')+(!results.length?act('Cancelar tentativa','sequence-cancel','',locked,'quiet'):''):act(seq.retryAt&&waitSeconds(seq)>0?'Aguardando a cota…':narrating||busy?'Mestre narrando…':seq.phase==='complete'?'Concluir narração':'Continuar · narrar resultado','sequence-advance','',locked||narrating,'primary'))+(owner&&seq.error&&!busy?act('Configurações','settings','',false,'quiet'):'')+(!owner?'<small>Aguardando '+esc(h.name)+'</small>':'')+'</div></div></section></div>';
 }
 function acceptSoloResult(r){
  if(r.game){state=r.game;save(LOCAL,state);soloSequence=null;save(SEQUENCE,null);frameLines=state.log.filter(l=>l.revision===state.revision);frameRoll=frameLines.find(l=>l.kind==='dado')?.roll||null;storyIndex=0;storyOffset=0;dialogueCollapsed=false;composerOpen=false;overlay=null;draft='';}
- else {soloSequence=r.sequence;if(r.error)soloSequence.error=r.error;save(SEQUENCE,soloSequence);}
+ else {soloSequence=r.sequence;if(r.error){soloSequence.error=r.retryAt?groqRetryMessage({kind:r.retryKind}):r.error;if(r.retryAt){soloSequence.retryAt=r.retryAt;soloSequence.retryKind=r.retryKind;}}else{delete soloSequence.error;delete soloSequence.retryAt;delete soloSequence.retryKind;}save(SEQUENCE,soloSequence);}
 }
-function acceptRoomStage(result){const changed=result.game.revision!==remote.game.revision;remote=result;if(changed){storyIndex=0;storyOffset=0;dialogueCollapsed=false;composerOpen=false;overlay=null;draft='';}}
+function acceptRoomStage(result){const changed=result.game.revision!==remote.game.revision;remote=result;if(result.frame?.narrationError&&!result.sequence){notice=result.frame.narrationError.message;draft=result.frame.narrationError.action?.text||draft;composerOpen=true;}if(changed){storyIndex=0;storyOffset=0;dialogueCollapsed=false;composerOpen=false;overlay=null;draft='';}}
+function retainSoloError(e){
+ if(!soloSequence)return;
+ if(isGroqUnavailable(e)){Object.assign(soloSequence,{error:groqRetryMessage(e),retryAt:e.retryAt,retryKind:e.kind,...(e.preparedPlan?{preparedPlan:e.preparedPlan}:{})});notice='';}
+ else {soloSequence.error=e.message;delete soloSequence.retryAt;delete soloSequence.retryKind;}
+ save(SEQUENCE,soloSequence);
+}
 async function startStagedAction(action){
  if(busy||!mine()||storyIndex<storyPages(current()).length-1||!readPage(current()))return false;
  if(!room&&!groqKey()){notice='Conecte a Groq nas configurações para usar o mestre vivo. Nada foi executado.';overlay={kind:'settings'};keyDraft=groqKey();render();return false;}
- busy=true;render();
+ if(!room){soloSequence={phase:'planning',hero:activeHero(state).id,revision:state.revision,action:{...action},retryOwner:true};save(SEQUENCE,soloSequence);}
+ busy=true;notice='';render();
  try{
   if(room)acceptRoomStage(await roomSequenceAction(room,{type:'begin',revision:remote.game.revision,action},stageOptions()));
   else acceptSoloResult(await prepareStagedTurn(groqKey(),state,action));
   if(currentSequence())composerOpen=false;
-  draft='';return true;
- }catch(e){notice=e.message+' A tentativa não foi iniciada.';return false;}
- finally{busy=false;render();}
+  if(currentSequence()||!room||!remote.frame?.narrationError)draft='';
+  return true;
+ }catch(e){
+  if(!room&&isGroqUnavailable(e)){retainSoloError(e);composerOpen=false;return true;}
+  if(!room){soloSequence=null;save(SEQUENCE,null);}
+  notice=e.message+' A tentativa não foi iniciada.';return false;
+ }finally{busy=false;render();}
 }
 async function sequenceCommand(command){
- const seq=currentSequence();if(!seq||busy||rolling||!myTurn())return;
- if(command==='roll'&&seq.phase!=='ready'||command==='advance'&&!['rolled','complete'].includes(seq.phase)||command==='cancel'&&seq.results?.length)return;
- busy=true;render();
+ const seq=currentSequence();if(!seq||busy||rolling||!myTurn()||command!=='cancel'&&waitSeconds(seq)>0)return;
+ if(command==='retry'&&seq.phase!=='planning'||command==='roll'&&seq.phase!=='ready'||command==='advance'&&!['rolled','complete'].includes(seq.phase)||command==='cancel'&&seq.results?.length)return;
+ busy=true;notice='';render();
  try{
   if(room)acceptRoomStage(await roomSequenceAction(room,{type:command},stageOptions()));
+  else if(command==='retry'){if(!groqKey())throw Error('Configure a chave Groq para retomar.');acceptSoloResult(await prepareStagedTurn(groqKey(),state,seq.action,{preparedPlan:seq.preparedPlan}));}
   else if(command==='roll'){rollNextStage(state,soloSequence);save(SEQUENCE,soloSequence);}
   else if(command==='advance'){if(!groqKey())throw Error('Conecte a Groq para continuar a mesma jogada.');acceptSoloResult(await advanceStagedTurn(groqKey(),state,soloSequence));}
   else {draft=seq.action.text;soloSequence=null;save(SEQUENCE,null);composerOpen=true;}
+  if(command==='cancel'&&room){draft=seq.action.text;composerOpen=true;}
   if(command==='roll'){rolling=true;render();await animateD20(root.querySelector('#amber-d20'));rolling=false;}
- }catch(e){notice=e.message;}
+ }catch(e){
+  if(!room&&['retry','advance'].includes(command)){retainSoloError(e);}
+  else notice=e.message;
+ }
  finally{busy=false;rolling=false;render();}
 }
+// Resume persisted provider delays without asking the player to retype or reroll.
+// Timer only works while the game is open and never sends before retryAt.
+setInterval(()=>{
+ if(screen!=='game'||busy||rolling||polling||overlay?.kind==='settings'||!myTurn())return;
+ const seq=currentSequence();if(!seq)return;
+ if(seq.retryAt&&waitSeconds(seq)>0){render();return;}
+ if(seq.phase==='planning'&&(!room||seq.retryOwner)&&groqKey()&&(!seq.error||seq.retryAt))void sequenceCommand('retry');
+ else if(seq.retryAt&&['rolled','complete'].includes(seq.phase))void sequenceCommand('advance');
+},1000);
 async function dispatch(action,{close=true,renderAfter=true}={}){
  if(busy)return false;if(action.type!=='start'&&(!mine()||storyIndex<storyPages(current()).length-1||!readPage(current()))){notify('Leia a cena e aguarde todos os jogadores.');return false;}busy=true;
  try{
@@ -384,7 +415,7 @@ root.addEventListener('click',async e=>{
  if(a==='start-room'){if(await dispatch({type:'start'}))initGame();return}
  if(a==='leave'){toHome();return}
  if(a==='copy'){try{await navigator.clipboard.writeText(inviteFor(room));notify('Convite copiado.')}catch{notify('Copie o convite manualmente.')}return}
- if(a==='settings'){if(currentSequence())return;keyDraft=groqKey();open('settings');return}
+ if(a==='settings'){if(busy||rolling)return;keyDraft=groqKey();open('settings');return}
  if(a==='test-groq'){const key=root.querySelector('[name=key]')?.value?.trim()||keyDraft||groqKey();if(!key){notify('Informe a chave Groq.');return;}busy=true;try{const model=await testGroq(key);notice='Groq conectada · '+model;}catch(err){notice=err.message;}finally{busy=false;render()}return;}
  if(a==='close'){clearOverlay();return}
  if(a==='dismiss'){notice='';render();return}
@@ -433,7 +464,7 @@ setInterval(async()=>{if(!room||busy||rolling||polling)return;polling=true;const
  const job=result.frame?.narrationPending;
  if(job&&(Date.now()>=job.until||result.host===target.player&&master()))result=await finalizeNarration(target,result.frame.revision,legacyMaster(),{director:master()});
  if(room!==target||busy)return;
- if(result.host===target.player&&groqKey()&&['planning','narrating'].includes(result.sequence?.phase))result=await serviceRoomSequence(target,stageOptions());
+ if(result.host===target.player&&groqKey()&&['planning','narrating'].includes(result.sequence?.phase)&&!(result.sequence.phase==='planning'&&result.sequence.retryOwner)&&!(result.sequence.retryAt>Date.now()))result=await serviceRoomSequence(target,stageOptions());
  if(room!==target||busy)return;
  const sequenceChanged=JSON.stringify(result.sequence)!==JSON.stringify(remote.sequence);
  const moved=result.game.revision!==remote.game.revision,started=!remote.started&&result.started,receipts=JSON.stringify(result.frame?.seen)!==JSON.stringify(remote.frame?.seen),members=result.members.length!==remote.members.length,finalized=!!result.frame?.narrationPending!==!!remote.frame?.narrationPending;
