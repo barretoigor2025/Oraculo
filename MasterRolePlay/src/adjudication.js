@@ -1,6 +1,7 @@
 // AI proposes difficulty and witnesses BEFORE the random roll. The reducer
 // validates the proposal and remains the only authority over game mechanics.
 import {campaign} from './campaign.js';
+import {validSceneAttention,clearOwnerNotice} from './actions.js?v=20261222-5';
 const skillIds=['vigor','agilidade','investigar','influencia','forca','destreza','vitalidade','inteligencia','percepcao','carisma','atletismo','acrobacia','furtividade'];
 export function validatePlan(state,action,raw){
  if(!raw||!['automatic','test','blocked'].includes(raw.mode))throw Error('O mestre não definiu como resolver a tentativa.');
@@ -13,7 +14,8 @@ export function validatePlan(state,action,raw){
  if(target?.startsWith('npc:')&&present.includes(target.slice(4))){witnesses.add(target.slice(4));onFailure.add(target.slice(4));}
  const incident=action.type==='free'&&['none','threat','assault'].includes(raw.incident)?raw.incident:'none';
  if(incident==='assault'&&raw.mode==='automatic')throw Error('Uma agressão exige um teste.');
- return {mode:raw.mode,skill:raw.mode==='test'?raw.skill:null,dc:raw.mode==='test'?raw.dc:null,witnesses:[...witnesses],witnessesOnFailure:[...onFailure],incident};
+ const attention=raw.mode==='automatic'&&incident==='none'?(validSceneAttention(state,action,raw.attention,[...witnesses])||clearOwnerNotice(state,action,[...witnesses])):null;
+ return {mode:raw.mode,skill:raw.mode==='test'?raw.skill:null,dc:raw.mode==='test'?raw.dc:null,witnesses:[...witnesses],witnessesOnFailure:[...onFailure],incident,...(attention?{attention}:{})};
 }
 
 export const resolvedWitnesses=(plan,success)=>plan?{...plan,witnesses:success?plan.witnesses:plan.witnessesOnFailure}:null;

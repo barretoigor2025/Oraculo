@@ -1,8 +1,8 @@
-import {campaign,questsById} from './campaign.js?v=20261222-4';
-import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js?v=20261222-4';
-import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261222-4';
-import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects} from './actions.js?v=20261222-4';
-import {validatePlan,resolvedWitnesses,skillModifier,skillBase,officialRoll,sequenceVerdict} from './adjudication.js?v=20261222-4';
+import {campaign,questsById} from './campaign.js?v=20261222-5';
+import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js?v=20261222-5';
+import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261222-5';
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects,canHeroPickInstrument,applyQuestObjectOutcome} from './actions.js?v=20261222-5';
+import {validatePlan,resolvedWitnesses,skillModifier,skillBase,officialRoll,sequenceVerdict} from './adjudication.js?v=20261222-5';
 export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma',atletismo:'Atletismo',acrobacia:'Acrobacia',furtividade:'Furtividade'};
 export const classes={
  guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},
@@ -147,14 +147,14 @@ export function reduce(state,action,rng=Math.random){
  else if(action.type==='pass'){assert(!s.combat&&!s.ending&&s.party.length>1,'Não há outro jogador para passar a vez.');addLog(s,'sistema',h.name+' passou a vez.',{actor:heroRef(h),body:'Passou a vez.'});advance(s);}
  else if(action.type==='travel'){assert(!s.combat&&!s.ending,'Viagem indisponível.');assert(campaign.locations[s.location].routes.includes(action.to)&&accessible(s,action.to),'Rota ainda indisponível.');s.location=action.to;if(!s.visited.includes(action.to))s.visited.push(action.to);s.day++;addLog(s,'narrador','O grupo chegou a '+campaign.locations[s.location].name+'. '+campaign.locations[s.location].desc);}
  else if(action.type==='hunt'){const hunt=campaign.hunts[action.id];assert(!s.combat&&!s.ending&&hunt&&hunt.loc===s.location&&!s.hunts?.[action.id]&&h.hp>0,'Encontro indisponível.');const e=campaign.enemies[hunt.enemy];s.combat={quest:null,hunt:action.id,enemy:{id:hunt.enemy,hp:e.hp+4*(s.party.length-1),maxHp:e.hp+4*(s.party.length-1),x:5,y:1},positions:Object.fromEntries(s.party.map((p,i)=>[p.id,{x:0,y:i}])),moved:false,round:1,used:{}};addLog(s,'combate',hunt.intro);}
- else if(action.type==='quest'){const q=questsById[action.id];assert(!s.combat&&!s.ending&&q&&q.loc===s.location&&status(s,q)==='available','Missão indisponível.');const choice=q.choices[action.choice];assert(choice,'Opção inválida.');assert(h.hp>0,'Herói incapacitado. Descanse.');if(choice.dc>20)s.lastRoll=null;const ok=choice.dc<=20&&check(s,h,choice.skill,choice.dc,rng);addLog(s,'narrador',ok?choice.success:choice.failure,{roll:s.lastRoll?{...s.lastRoll}:null});if(!ok&&choice.enemy)startBattle(s,q,choice);else grant(s,q,choice,ok);}
+ else if(action.type==='quest'){const q=questsById[action.id];assert(!s.combat&&!s.ending&&q&&q.loc===s.location&&status(s,q)==='available','Missão indisponível.');const choice=q.choices[action.choice];assert(choice,'Opção inválida.');assert(h.hp>0,'Herói incapacitado. Descanse.');if(choice.dc>20)s.lastRoll=null;const ok=choice.dc<=20&&check(s,h,choice.skill,choice.dc,rng);const actionEffect=applyQuestObjectOutcome(s,q.id,action.choice,ok);addLog(s,'narrador',ok?choice.success:choice.failure,{roll:s.lastRoll?{...s.lastRoll}:null,...(actionEffect?{actionEffect}:{})});if(!ok&&choice.enemy)startBattle(s,q,choice);else grant(s,q,choice,ok);}
  else if(action.type==='free'){
   assert(!s.combat&&!s.ending,'Ação indisponível.');
   assert(h.hp>0&&skills[action.skill]&&typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Intenção inválida.');
   const intent=playerIntent(action.text),instrument=instrumentAction(s,action.text),item=instrumentState(s);
   assert(instrument!=='compound','Faça uma tentativa por vez: primeiro pegar o objeto; depois decida o que fazer com ele.');
   // Already resolved or absent objects cannot be obtained again by rolling.
-  const blocked=instrument&&(instrument==='pickup'?item.holder!==null:item.holder!==h.id);
+  const blocked=instrument&&(instrument==='pickup'?!canHeroPickInstrument(s,h):item.holder!==h.id);
   let ok=false; s.lastRoll=null;
   if(!blocked){if(sequence){logSequence(s,sequence);ok=sequence.success;}else if(plan?.mode==='automatic')ok=true;else if(plan?.mode==='blocked')ok=false;else ok=check(s,h,plan?.skill||action.skill,plan?.dc||12,rng,0,plan?.incident==='assault');}
   const resolved=applyInstrumentAction(s,h,instrument,ok),observedPlan=sequence||resolvedWitnesses(plan,ok);
