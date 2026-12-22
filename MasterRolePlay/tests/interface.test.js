@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 test('interface inicia, cria ficha, joga e abre composição sob demanda',async()=>{
- const data=new Map(),listeners={};const root={innerHTML:'',querySelector:()=>null,addEventListener:(event,fn)=>listeners[event]=fn};
- const nativeForm=globalThis.FormData,interval=globalThis.setInterval;
+ const data=new Map([['oraculo.groqKey','sample-key']]),listeners={};const root={innerHTML:'',querySelector:()=>null,addEventListener:(event,fn)=>listeners[event]=fn};
+ const nativeForm=globalThis.FormData,interval=globalThis.setInterval,originalFetch=globalThis.fetch;let completions=0;
+ globalThis.fetch=async(url,opt)=>{assert.equal(opt.headers.Authorization,'Bearer sample-key');if(url.endsWith('/models'))return new Response(JSON.stringify({data:[{id:'llama-3.3-70b-versatile'}]}));const messages=JSON.parse(opt.body).messages,ctx=JSON.parse(messages[1].content);const reply=(++completions===1)?{mode:'automatic',skill:null,dc:null,witnesses:['maira'],incident:'none'}:{desfecho:'',lines:[{npc:'maira',to:'hero:'+ctx.actingHero,reacao:'Ajeita as cartas junto ao peito.',fala:'O eixo se partiu. Perdi meu instrumento no cais.'}],memory:{maira:{summary:'Um aventureiro quis saber o que aconteceu.'}}};return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(reply)}}]}));};
  globalThis.localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
  globalThis.document={getElementById:()=>root,activeElement:null,documentElement:{style:{setProperty(){}},classList:{toggle(){}}},addEventListener(){}};
  globalThis.window={innerHeight:740,addEventListener(){},visualViewport:{height:740,offsetTop:0,addEventListener(){}}};
@@ -32,8 +33,10 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   assert.match(root.innerHTML,/story-identity speaker[^]*?mini-speaker[^]*?Brutus[^]*?dialogue-listeners[^]*?Mulher dos mapas/);
   assert.match(root.innerHTML,/class="story-speech"[^>]*>“O que houve\?”/);
   await click('next-story');assert.match(root.innerHTML,/story-identity speaker[^]*?Mulher dos mapas[^]*?dialogue-listeners[^]*?Brutus/);assert.match(root.innerHTML,/player-side[^]*?Brutus[^]*?npc-side[^]*?Mulher dos mapas/);
+  assert.equal(completions,2);
+  const saved=JSON.parse(data.get('masterroleplay.save.v1'));assert.ok(saved.socialMemory.maira);assert.equal(saved.lastRoll,null);assert.equal(saved.log.at(-1).source,'groq');
   await click('open-map');assert.match(root.innerHTML,/Mapa ilustrado de Véspera/);await click('close');
   await click('open-hunts');assert.match(root.innerHTML,/Caranguejo de bronze/);
- }finally{globalThis.setInterval=interval;globalThis.FormData=nativeForm;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}
+ }finally{globalThis.fetch=originalFetch;globalThis.setInterval=interval;globalThis.FormData=nativeForm;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}
 });
 

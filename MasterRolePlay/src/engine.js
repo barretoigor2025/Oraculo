@@ -1,7 +1,8 @@
-import {campaign,questsById} from './campaign.js?v=20261220-6';
+import {campaign,questsById} from './campaign.js?v=20261222-1';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js';
-import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261220-6';
-import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects} from './actions.js?v=20261220-6';
+import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261222-1';
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects} from './actions.js?v=20261222-1';
+import {validatePlan} from './adjudication.js';
 export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma'};
 export const classes={
  guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},
@@ -39,15 +40,15 @@ export const stage=s=>s.quests.q08?.status==='done'?3:s.quests.q04?.status==='do
 export const status=(s,q)=>s.quests[q.id]?.status||(q.requires.every(id=>s.quests[id]?.status==='done')?'available':'locked');
 export const accessible=(s,loc)=>!!campaign.locations[loc]&&(s.visited.includes(loc)||campaign.quests.some(q=>q.loc===loc&&status(s,q)!=='locked'));
 function addLog(s,kind,text,meta={}){if(!(['fala','acao'].includes(kind)&&meta.actor?.kind==='hero')){text=maskNpcNames(s,text);if(typeof meta.body==='string')meta={...meta,body:maskNpcNames(s,meta.body)};}s.log.push({day:s.day,location:s.location,kind,text,revision:s.revision+1,...meta}); if(s.log.length>160)s.log.shift();}
-function rememberScene(s,h,action,ok){
+function rememberScene(s,h,action,ok,plan=null){
  const body=action.text.trim(),normalized=body.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- const aggressive=/\b(ataco|atacar|agredir|agrido|golpeio|golpear|soco|chuto|espanco|apunhalo|esfaqueio|matar|mato|bater|acertar|dou|solto|lanco|disparo|conjuro)\b/.test(normalized)&&/\b(cajado|cabeca|pessoa|homem|mulher|cara|magia|feitico|fogo|espada|machado|soco|npc|guarda|maira|olmo)\b/.test(normalized);
- const witnesses=campaign.locations[s.location].npcs;
+ const aggressive=plan?plan.incident==='assault':/\b(ataco|atacar|agredir|agrido|golpeio|golpear|soco|chuto|espanco|apunhalo|esfaqueio|matar|mato|bater|acertar|dou|solto|lanco|disparo|conjuro)\b/.test(normalized)&&/\b(cajado|cabeca|pessoa|homem|mulher|cara|magia|feitico|fogo|espada|machado|soco|npc|guarda|maira|olmo)\b/.test(normalized);
+ const witnesses=plan?.witnesses??campaign.locations[s.location].npcs;
  s.npcMemory??={};s.incidents??=[];
  const event={day:s.day,location:s.location,revision:s.revision+1,hero:h.id,text:body,success:ok,aggressive,witnesses:[...witnesses]};
- for(const id of witnesses){const m=s.npcMemory[id]??={attitude:0,events:[]};m.events.push(event);if(aggressive)m.attitude=clamp(m.attitude-2,-20,20);}
- if(!aggressive)return;
- s.incidents.push(event);s.rep.vigilia=clamp(s.rep.vigilia-1,0,20);
+ for(const id of witnesses){const m=s.npcMemory[id]??={attitude:0,events:[]};m.events.push(event);m.events=m.events.slice(-30);if(aggressive)m.attitude=clamp(m.attitude-2,-20,20);}
+ if(!aggressive||!witnesses.length)return;
+ s.incidents.push(event);s.incidents=s.incidents.slice(-40);s.rep.vigilia=clamp(s.rep.vigilia-1,0,20);
  addLog(s,'narrador','A tentativa de agressão chama atenção. Testemunhas alertam a guarda local.',{actor:heroRef(h),body:'Agressão pública registrada.'});
  const e=campaign.enemies.guarda_local;s.combat={quest:null,incident:true,enemy:{id:'guarda_local',hp:e.hp,maxHp:e.hp,x:2,y:1},positions:Object.fromEntries(s.party.map((p,i)=>[p.id,{x:0,y:i}])),moved:false,round:1,used:{}};
  addLog(s,'combate','A guarda local intervém. Um confronto começou.');
@@ -115,15 +116,18 @@ export function validSave(s){
 export function reduce(state,action,rng=Math.random){
  assert(validSave(state),'Estado inválido.');const s=structuredClone(state);restoreSceneObjects(s);const h=activeHero(s);
  assert(action&&typeof action.type==='string','Ação inválida.');
+ const plan=action.directorPlan?validatePlan(s,action,action.directorPlan):null,live=action.live===true;
  if(action.type==='addHero'){assert(!s.combat&&!s.ending&&s.party.length<4,'Grupo indisponível.');assert(!s.party.some(p=>p.id===action.hero?.id),'Herói já existe.');const newcomer=createCharacter(action.hero.name,action.hero.classId,action.hero.id,action.hero.appearance,action.hero.build||null);s.party.push(newcomer);addLog(s,'sistema',newcomer.name+' juntou-se ao grupo.');}
  else if(action.type==='learnTalent'){assert(!s.combat&&!s.ending&&h.hp>0&&canLearn(h,action.id),'Talento indisponível. Confira nível, pré-requisito e pontos.');const old=talentEffects(h.classId,h.talents);h.talents=[...(h.talents||[]),action.id];const fx=talentEffects(h.classId,h.talents);h.maxHp+=fx.hp-old.hp;h.hp+=fx.hp-old.hp;h.maxEnergy+=fx.energy-old.energy;h.energy+=fx.energy-old.energy;addLog(s,'sistema',h.name+' aprendeu um novo talento.');}
- else if(action.type==='talk'){assert(!s.combat&&!s.ending,'Encontro em andamento.');const npc=campaign.npcs[action.npc];assert(npc&&campaign.locations[s.location].npcs.includes(action.npc),'NPC ausente.');speech(s,npcRef(action.npc),heroRef(h),npc.name,'“'+npc.line+'”');}
+ else if(action.type==='talk'){assert(!s.combat&&!s.ending,'Encontro em andamento.');const npc=campaign.npcs[action.npc];assert(npc&&campaign.locations[s.location].npcs.includes(action.npc),'NPC ausente.');if(!live)speech(s,npcRef(action.npc),heroRef(h),npc.name,'“'+npc.line+'”');else addLog(s,'acao',h.name+' dirige a atenção para '+npcPublicName(s,action.npc)+'.',{actor:heroRef(h),recipient:npcRef(action.npc),body:h.name+' inicia uma conversa.'});}
  else if(action.type==='speak'){
   assert(!s.combat&&!s.ending,'Diálogo indisponível.');
   const target=readTarget(s,h.id,action.target??'npc:'+action.npc);
   assert(target,'Destinatário ausente ou inválido.');
   assert(h.hp>0&&typeof action.text==='string'&&action.text.trim()&&action.text.length<=500,'Fala inválida.');
   speech(s,heroRef(h),target,h.name,'“'+action.text.trim()+'”');
+  if(live){s.lastRoll=null;if(plan?.mode==='test'){check(s,h,plan.skill,plan.dc,rng);const l=s.log.findLast(l=>l.kind==='fala'&&l.actor?.id===h.id);l.roll={...s.lastRoll};}if(target.kind==='npc')advance(s);else s.turn=s.party.findIndex(p=>p.id===target.id);}
+  else
   if(target.kind==='npc'){
    const n=campaign.npcs[target.id];
    const request=action.text.trim().toLocaleLowerCase('pt-BR');
@@ -149,12 +153,12 @@ export function reduce(state,action,rng=Math.random){
   // Already resolved or absent objects cannot be obtained again by rolling.
   const blocked=instrument&&(instrument==='pickup'?item.holder!==null:item.holder!==h.id);
   let ok=false; s.lastRoll=null;
-  if(!blocked)ok=check(s,h,action.skill,12,rng);
+  if(!blocked){if(plan?.mode==='automatic')ok=true;else if(plan?.mode==='blocked')ok=false;else ok=check(s,h,plan?.skill||action.skill,plan?.dc||12,rng,0,plan?.incident==='assault');}
   const resolved=applyInstrumentAction(s,h,instrument,ok);
-  const attempt=attemptText(h.name,intent),resultText=resolved?.text||ordinaryOutcome(intent,ok);
-  addLog(s,'acao',attempt+' '+resultText,{actor:heroRef(h),body:attempt,intent:action.text.trim(),resultText,roll:s.lastRoll?{...s.lastRoll}:null,actionEffect:resolved?.effect||null});
-  rememberScene(s,h,action,ok);
-  if(resolved?.effect==='picked-up'||resolved?.effect==='returned'){
+  const attempt=attemptText(h.name,intent),resultText=resolved?.text||(live?(plan?.mode==='blocked'?'A tentativa não é viável nas circunstâncias atuais.':ok?'A tentativa é bem-sucedida.':'A tentativa não produz o efeito pretendido.'):ordinaryOutcome(intent,ok));
+  addLog(s,'acao',attempt+' '+resultText,{actor:heroRef(h),body:attempt,intent:action.text.trim(),resultText,roll:s.lastRoll?{...s.lastRoll}:null,actionEffect:resolved?.effect||null,...(plan?{adjudication:{mode:plan.mode,success:ok,witnesses:plan.witnesses,incident:plan.incident}}:{})});
+  rememberScene(s,h,action,ok,plan);
+  if(!live&&(resolved?.effect==='picked-up'||resolved?.effect==='returned')){
    const id='maira',name=npcPublicName(s,id),reply=resolved.effect==='picked-up'?'Você encontrou! Esse é meu instrumento de medir as marés. Posso recuperá-lo?':'Obrigada. É importante para mim.';
    const reaction=resolved.effect==='picked-up'?'Olha para o instrumento.':'Assente.';
    addLog(s,'fala',reaction+' “'+reply+'”',{actor:npcRef(id),recipient:heroRef(h),actorName:name,recipientName:h.name,body:reaction+' “'+reply+'”',dialogue:{reaction,speech:reply},actionReaction:true});

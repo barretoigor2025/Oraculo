@@ -1,14 +1,15 @@
-import {campaign,questsById} from './campaign.js?v=20261220-6';
-import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261220-6';
+import {campaign,questsById} from './campaign.js?v=20261222-1';
+import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261222-1';
 import {mapArt,tileStyle} from './art.js';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration} from './rooms.js?v=20261220-6';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration} from './rooms.js?v=20261222-1';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js';
-import {narrate,shouldNarrate,appendNarration,testGroq} from './ai.js?v=20261220-6';
-import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261220-6';
-import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames,legacyUntrustedNarration} from './dialogue.js?v=20261220-6';
+import {testGroq,narrate} from './ai.js?v=20261222-1';
+import {resolveLiveTurn,usesLiveDirector} from './director.js?v=20261222-1';
+import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261222-1';
+import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames,legacyUntrustedNarration} from './dialogue.js?v=20261222-1';
 
-import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState} from './actions.js?v=20261220-6';
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState} from './actions.js?v=20261222-1';
 const root=document.getElementById('app');
 const LOCAL='masterroleplay.save.v1',ROOM='masterroleplay.room.v1',KEY='masterroleplay.groqKey',PROFILES='masterroleplay.profiles.v1';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
@@ -22,7 +23,9 @@ let keyDraft=null,typingTimer=null,typingKey='',typingChars=[],typingCount=0,typ
 const current=()=>room?remote?.game:state;
 const myTurn=()=>!room||remote?.started&&activeHero(remote.game).id===room.player;
 const mine=()=>myTurn()&&(!room||everyoneSeen(remote));
-const master=()=>{const key=read(KEY);return key?(s,a,l)=>narrate(key,s,a,l):null;};
+const groqKey=()=>{const own=read(KEY);if(typeof own==='string'&&own.trim())return own.trim();try{return (localStorage.getItem('oraculo.groqKey')||'').trim();}catch{return '';}};
+const master=()=>{const key=groqKey();return key?(s,a)=>resolveLiveTurn(key,s,a):null;};
+const legacyMaster=()=>{const key=groqKey();return key?(s,a,l)=>narrate(key,s,a,l):null;};
 const narratorPending=()=>!!(room&&remote?.frame?.narrationPending);
 const act=(label,kind,args='',disabled=false,style='')=>'<button type="button" class="'+style+'" data-action="'+kind+'" '+args+(disabled?' disabled':'')+'>'+label+'</button>';
 const img=(kind,id,extra='',label='',appearance,race='humano')=>{const src=['hero','enemy','npc'].includes(kind)?avatarSrc(kind,id,appearance,race):null;return src?'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+' sprite-avatar '+(kind==='enemy'?'enemy-avatar':'')+'"><img src="'+src+'" alt="" draggable="false"></span>':'<span role="img" aria-label="'+esc(label||id)+'" class="art '+extra+'" style=\''+tileStyle(kind,id,appearance)+'\'></span>';};
@@ -231,7 +234,7 @@ function catalog(s){
  return '<h3>Pessoas encontradas</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',visibleNpcName(s,id))+'<b>'+esc(visibleNpcName(s,id))+'</b></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).filter(([id])=>id!=='corven'||!!s.quests.q10||s.combat?.enemy.id==='corven').map(([id,e])=>'<article>'+sprite('enemy',id,visibleText(s,e.name),null,'battle','catalog-standee')+'<b>'+esc(visibleText(s,e.name))+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(visibleText(s,e.desc))+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!mine()||!!s.combat||!!s.ending)+'</article>').join('');
 }
 function ending(s){const total=Object.values(s.rep).reduce((a,b)=>a+b,0);return s.ending?'<h3>'+campaign.endings.find(e=>e.id===s.ending).name+'</h3><p>'+campaign.endings.find(e=>e.id===s.ending).desc+'</p>':campaign.endings.map(e=>act('<b>'+e.name+'</b><small>'+e.desc+'</small>','end','data-id="'+e.id+'"',!mine()||total<e.need,'choice')).join('')}
-function settings(){return '<form id="keyform"><label>Chave Groq (opcional)<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??read(KEY)??'')+'"></label><p class="hint">Mestre narrador para solo e cooperativo. Configure a chave no navegador do anfitrião antes de criar a sala. Nada da chave é enviado ao Firebase ou ao repositório. A Groq recebe somente contexto de jogo.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
+function settings(){return '<form id="keyform"><label>Chave Groq do mestre<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??groqKey())+'"></label><p class="hint">Mestre vivo: ações livres, testes contextuais e conversas com memória persistente. A chave do Oráculo é reutilizada neste navegador quando não há chave própria. No cooperativo, basta o anfitrião conectar a Groq. A chave nunca é salva na sala.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
 function rollView(){
  if(!pending)return '<p>Nenhum teste pendente.</p>';
  const s=current(),h=activeHero(s),p=pending;
@@ -286,14 +289,15 @@ async function dispatch(action,{close=true,renderAfter=true}={}){
  if(busy)return false;if(action.type!=='start'&&(!mine()||storyIndex<storyPages(current()).length-1||!readPage(current()))){notify('Leia a cena e aguarde todos os jogadores.');return false;}busy=true;
  try{
   if(renderAfter)render();
-  if(room){remote=await roomAction(room,{...action,revision:action.revision??remote.game.revision},{narrator:master()});if(remote.frame?.narrationFallback)notice='Mestre Groq indisponível. Resultado oficial preservado.';}
-  else{const revision=state.revision,next=reduce(state,action);frameLines=next.log.filter(l=>l.revision===revision+1);
-   if(shouldNarrate(action)&&master()){try{const line=appendNarration(next,action,frameLines,await master()(next,action,frameLines));if(line)frameLines.push(line);}catch(e){notice=e.message+' A jogada foi registrada.';}}
-   state=next;frameRoll=['quest','free','attack'].includes(action.type)?state.lastRoll:null;if(!save(LOCAL,state))notice='O navegador não conseguiu salvar; exporte o progresso.';}
+  if(room){remote=await roomAction(room,{...action,revision:action.revision??remote.game.revision},{director:master(),liveDirector:true});}
+  else{const revision=state.revision;
+   if(usesLiveDirector(action)&&!master()){notice='Conecte a Groq nas configurações para usar o mestre vivo. Nada foi executado.';overlay={kind:'settings'};keyDraft=groqKey();return false;}
+   const next=usesLiveDirector(action)?await master()(state,action):reduce(state,action);frameLines=next.log.filter(l=>l.revision===revision+1);
+   state=next;frameRoll=frameLines.find(l=>l.kind==='dado')?.roll||null;if(!save(LOCAL,state))notice='O navegador não conseguiu salvar; exporte o progresso.';}
   storyOffset=0;storyIndex=0;dialogueCollapsed=false;composerOpen=false;rollResult=['quest','free','attack'].includes(action.type);
   if(close){overlay=null;pending=null;}
   return true;
- }catch(e){notice=e.message;return false;}finally{busy=false;if(renderAfter)render();}
+ }catch(e){notice=e.message+' A tentativa não foi registrada.';return false;}finally{busy=false;if(renderAfter)render();}
 }
 async function beginRoom(join=false,invite=''){
  if(!profile()||busy)return;busy=true;render();try{
@@ -339,8 +343,8 @@ root.addEventListener('click',async e=>{
  if(a==='start-room'){if(await dispatch({type:'start'}))initGame();return}
  if(a==='leave'){toHome();return}
  if(a==='copy'){try{await navigator.clipboard.writeText(inviteFor(room));notify('Convite copiado.')}catch{notify('Copie o convite manualmente.')}return}
- if(a==='settings'){keyDraft=read(KEY)||'';open('settings');return}
- if(a==='test-groq'){const key=root.querySelector('[name=key]')?.value?.trim()||keyDraft||read(KEY);if(!key){notify('Informe a chave Groq.');return;}busy=true;try{const model=await testGroq(key);notice='Groq conectada · '+model;}catch(err){notice=err.message;}finally{busy=false;render()}return;}
+ if(a==='settings'){keyDraft=groqKey();open('settings');return}
+ if(a==='test-groq'){const key=root.querySelector('[name=key]')?.value?.trim()||keyDraft||groqKey();if(!key){notify('Informe a chave Groq.');return;}busy=true;try{const model=await testGroq(key);notice='Groq conectada · '+model;}catch(err){notice=err.message;}finally{busy=false;render()}return;}
  if(a==='close'){clearOverlay();return}
  if(a==='dismiss'){notice='';render();return}
  if(a==='open-map'||a==='open-diary'||a==='open-catalog'||a==='open-quests'||a==='open-ending'||a==='open-hunts'||a==='open-arena'||a==='open-powers'){open(a.slice(5));return}
@@ -375,12 +379,13 @@ root.addEventListener('submit',async e=>{
   const text=String(d.get('intent')).trim();if(!text||!mine())return;draft=text;
   if(mode==='speech'){const raw=String(d.get('target')),target=raw.includes(':')?raw:'npc:'+raw;const ok=await dispatch({type:'speak',text,target});if(ok){draft='';render();}}
   else{
-   selectedSkill=String(d.get('skill'));const skill=chosenSkill(text),action={type:'free',text,skill},s=current(),object=instrumentState(s),kind=instrumentAction(s,text);
+   selectedSkill=String(d.get('skill'));const skill=chosenSkill(text),action={type:'free',text,skill,skillHint:selectedSkill},s=current(),object=instrumentState(s),kind=instrumentAction(s,text);
    if(kind==='compound'){notify('Uma tentativa por vez: primeiro pegue o instrumento; depois decida o que fazer.');return;}
    if(kind&&(kind==='pickup'?object.holder!==null:object.holder!==activeHero(s).id)){
     if(await dispatch(action)){draft='';render();}return;
    }
-   pending={action,label:attemptText(activeHero(s).name,playerIntent(text)),skill,dc:12};composerOpen=false;open('roll');
+   // O mestre decide perícia e dificuldade antes do dado; não exibir ND fixa.
+   if(await dispatch(action)){draft='';render();}
   }
  }
 });
@@ -388,10 +393,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay&&!rolling)c
 setInterval(async()=>{if(!room||busy||rolling||polling)return;polling=true;const target=room;try{
  let result=(await openRoom(target)).data;if(room!==target||busy)return;
  const job=result.frame?.narrationPending;
- if(job&&(Date.now()>=job.until||result.host===target.player&&master()))result=await finalizeNarration(target,result.frame.revision,master());
+ if(job&&(Date.now()>=job.until||result.host===target.player&&master()))result=await finalizeNarration(target,result.frame.revision,legacyMaster(),{director:master()});
  if(room!==target||busy)return;
  const moved=result.game.revision!==remote.game.revision,started=!remote.started&&result.started,receipts=JSON.stringify(result.frame?.seen)!==JSON.stringify(remote.frame?.seen),members=result.members.length!==remote.members.length,finalized=!!result.frame?.narrationPending!==!!remote.frame?.narrationPending;
- if(moved||started||receipts||members||finalized){remote=result;if(moved||finalized){storyIndex=0;dialogueCollapsed=false;composerOpen=false;overlay=null;}if(result.frame?.narrationFallback&&(moved||finalized))notice='Mestre Groq indisponível. Resultado oficial preservado.';if(started)initGame();else if(moved||finalized||!overlay&&!document.activeElement?.matches('input,textarea,select'))render();}
+ if(moved||started||receipts||members||finalized){remote=result;if(moved||finalized){storyIndex=0;dialogueCollapsed=false;composerOpen=false;overlay=null;}if(result.frame?.narrationFallback&&(moved||finalized))notice='Mestre Groq indisponível. Resultado oficial preservado.';if(result.frame?.narrationError&&finalized){notice=result.frame.narrationError.message+' A tentativa não foi registrada.';if(result.frame.narrationError.actor===room.player)draft=result.frame.narrationError.action?.text||draft;storyIndex=Math.max(0,storyPages(result.game).length-1);}if(started)initGame();else if(moved||finalized||!overlay&&!document.activeElement?.matches('input,textarea,select'))render();}
  }catch(e){notice='Conexão interrompida. Tentando reconectar…';}finally{polling=false;}},1800);
 // visualViewport follows the mobile keyboard; safe-area CSS preserves navigation gestures.
 // No DOM repaint on keyboard resize, which would steal focus or close the keyboard.
