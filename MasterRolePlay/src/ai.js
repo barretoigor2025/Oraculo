@@ -1,7 +1,7 @@
-import {campaign} from './campaign.js?v=20261222-2';
-import {archetypes} from './rules.js';
-import {npcReply,replyBody,npcPublicName,learnNpcName,maskNpcNames,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-2';
-import {instrumentState} from './actions.js?v=20261222-2';
+import {campaign} from './campaign.js?v=20261222-3';
+import {archetypes} from './rules.js?v=20261222-3';
+import {npcReply,replyBody,npcPublicName,learnNpcName,maskNpcNames,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-3';
+import {instrumentState} from './actions.js?v=20261222-3';
 export const RULES_CONTRACT='Regras próprias de Véspera, inspiradas em RPG tático d20: seis atributos, modificadores, perícias treinadas, papéis táticos, poderes básicos à vontade, encontro uma vez por confronto e diário uma vez por descanso. O motor resolve d20 + modificador + metade inteira do nível + bônus registrados contra defesa ou dificuldade (em ataques, 1 natural erra e 20 natural acerta), alcance, dano, cura, custos, turno, XP, pistas e vitória. O resultado registrado é definitivo. Não role dados, recalcule, invente valores, conceda recompensas, mude estado, fale pelo jogador ou reverta um resultado.';
 const MODELS=['llama-3.3-70b-versatile','llama-3.1-8b-instant'];
 export function shouldNarrate(action){

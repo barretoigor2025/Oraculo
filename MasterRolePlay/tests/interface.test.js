@@ -37,6 +37,27 @@ test('interface inicia, cria ficha, joga e abre composição sob demanda',async(
   const saved=JSON.parse(data.get('masterroleplay.save.v1'));assert.ok(saved.socialMemory.maira);assert.equal(saved.lastRoll,null);assert.equal(saved.log.at(-1).source,'groq');
   await click('open-map');assert.match(root.innerHTML,/Mapa ilustrado de Véspera/);await click('close');
   await click('open-hunts');assert.match(root.innerHTML,/Caranguejo de bronze/);
+  await click('close');
+  await click('next-story');await click('next-story');
+  // Inject a live plan, then check the real compositor/confirmation sequence.
+  let stageCalls=0;
+  globalThis.fetch=async(url,opt)=>{
+   if(url.endsWith('/models'))return new Response(JSON.stringify({data:[{id:'llama-3.3-70b-versatile'}]}));
+   const messages=JSON.parse(opt.body).messages,ctx=JSON.parse(messages[1].content);
+   const reply=++stageCalls===1?{mode:'test',steps:[{label:'Correr',skill:'atletismo',dc:10,reason:'Piso irregular.',requires:[],witnesses:[]},{label:'Pousar silenciosamente',skill:'furtividade',dc:12,reason:'Cascalho.',requires:[],witnesses:[]}]}:ctx.current?{consequence:'O chão irregular marca o resultado.'}:{desfecho:'O terreno revela a consequência.',lines:[],memory:{}};
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(reply)}}]}));
+  };
+  await click('mode',{mode:'action'});assert.doesNotMatch(root.innerHTML,/name="skill"|Perícia automática/);
+  await submit('composer',{intent:'Corro e tento pousar em silêncio.'});
+  assert.equal(stageCalls,1);assert.match(root.innerHTML,/Rolar d20/);assert.match(root.innerHTML,/Piso irregular/);
+  const plan=JSON.parse(data.get('masterroleplay.sequence.v1'));assert.equal(plan.results.length,0);
+  await click('sequence-roll');assert.equal(stageCalls,1);
+  const rolled=JSON.parse(data.get('masterroleplay.sequence.v1'));assert.equal(rolled.phase,'rolled');assert.match(root.innerHTML,/ruby-d20/);assert.match(root.innerHTML,/Continuar · narrar resultado/);
+  await click('sequence-advance');assert.equal(stageCalls,2);assert.match(root.innerHTML,/O chão irregular marca o resultado/);assert.match(root.innerHTML,/Pousar silenciosamente/);
+  await click('sequence-roll');await click('sequence-advance');assert.equal(stageCalls,4);
+  assert.equal(JSON.parse(data.get('masterroleplay.sequence.v1')),null);
+  const end=JSON.parse(data.get('masterroleplay.save.v1'));assert.equal(end.log.filter(l=>l.kind==='dado').length,2);
+
  }finally{globalThis.fetch=originalFetch;globalThis.setInterval=interval;globalThis.FormData=nativeForm;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}
 });
 

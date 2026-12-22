@@ -22,7 +22,7 @@ export const races={
  anao:{name:'Anão',bonus:[1,2,0,0,0,0],heightScale:.76},
  meioorc:{name:'Meio-orc',bonus:[2,1,0,0,0,0],heightScale:1.09}
 };
-export const trainableSkills=['vigor','agilidade','investigar','influencia','forca','destreza','vitalidade','inteligencia','percepcao','carisma'];
+export const trainableSkills=['vigor','agilidade','investigar','influencia','forca','destreza','vitalidade','inteligencia','percepcao','carisma','atletismo','acrobacia','furtividade'];
 const presets={guerreiro:[16,14,12,8,12,10],barbaro:[16,14,12,8,12,10],mago:[8,12,12,16,14,10],ladrao:[10,12,16,12,8,14],arqueiro:[10,12,16,8,14,12],novico:[8,12,12,10,16,14]};
 const trainingPresets={guerreiro:['vigor','vitalidade'],barbaro:['vigor','forca'],mago:['investigar','inteligencia'],ladrao:['destreza','agilidade'],arqueiro:['destreza','percepcao'],novico:['percepcao','influencia']};
 const branch=(name,entries,index)=>({name,nodes:entries.map(([name,description,effect],i)=>({id:`${index}-${i}`,name,description,effect,level:1+i*2,requires:i?`${index}-${i-1}`:null}))});
