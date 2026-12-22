@@ -1,8 +1,8 @@
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-2';
-import {shouldNarrate,appendNarration} from './ai.js?v=20261222-2';
-import {usesLiveDirector} from './director.js?v=20261222-2';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-3';
+import {shouldNarrate,appendNarration} from './ai.js?v=20261222-3';
+import {usesLiveDirector,rollNextStage} from './director.js?v=20261222-3';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -44,7 +44,7 @@ export async function joinRoom(invite,name,classId,savedRoom=null,appearance='ma
  if(data.game.party.some(p=>p.name.toLowerCase()===name.trim().toLowerCase()))throw Error('Nome de personagem já usado nesta sala.');
  data.game=reduce(data.game,{type:'addHero',hero:createCharacter(name,classId,room.player,appearance,build)});data.members.push(room.player);await write(room,data,updateTime);return {room,data};
 }
-export const everyoneSeen=data=>!data.started||!!data.frame&&!data.frame.narrationPending&&data.members.every(id=>data.frame.seen.includes(id));
+export const everyoneSeen=data=>!data.started||!!data.frame&&!data.sequence&&!data.frame.narrationPending&&data.members.every(id=>data.frame.seen.includes(id));
 export const seenCount=data=>data.frame?.seen?.filter(id=>data.members.includes(id)).length||0;
 export async function roomAction(room,action,{narrator=null,director=null,liveDirector=false}={}){
  // The barrier uses Firestore update-time CAS; simultaneous confirmations retry
@@ -111,3 +111,46 @@ export async function finalizeNarration(room,revision,narrator=null,{director=nu
  try{await write(room,data,updateTime);return data;}catch(e){if(e.message.includes('A sala mudou'))return (await openRoom(room)).data;throw e;}
 }
 
+
+// Shared staged turn. The active player alone confirms dice, and every result
+// is persisted with update-time CAS before being revealed; host can supply Groq.
+export async function roomSequenceAction(room,command,options={}){
+ const {data,updateTime}=await openRoom(room),game=data.game;
+ if(!data.started||!data.members.includes(room.player)||activeHero(game).id!==room.player)throw Error('Aguarde seu turno.');
+ const seq=data.sequence;
+ if(command.type==='begin'){
+  delete data.frame.narrationError;
+  if(!everyoneSeen(data)||command.revision!==game.revision)throw Error('Leia a cena antes de agir.');
+  if(options.prepare){const r=await options.prepare(game,command.action);if(r.game){data.game=r.game;data.frame=turnFrame(r.game);}else data.sequence=r.sequence;}
+  else data.sequence={phase:'planning',hero:room.player,revision:game.revision,action:command.action};
+ }else{
+  if(!seq||seq.revision!==game.revision||seq.hero!==room.player)throw Error('Tentativa não encontrada.');
+  if(command.type==='cancel'){
+   if(!['ready','planning'].includes(seq.phase)||seq.results?.length)throw Error('Um resultado já lançado não pode ser desfeito.');
+   delete data.sequence;
+  }else if(command.type==='roll'){rollNextStage(game,seq,options.rng);}
+  else if(command.type==='advance'){
+   if(!['rolled','complete'].includes(seq.phase))throw Error('Aguarde o resultado do mestre.');
+   if(options.advance)applySequenceResult(data,await options.advance(game,seq));
+   else {seq.requestedPhase=seq.phase;seq.phase='narrating';delete seq.error;}
+  }else throw Error('Comando de teste inválido.');
+ }
+ await write(room,data,updateTime);return data;
+}
+function applySequenceResult(data,r){
+ if(r.game){data.game=r.game;data.frame=turnFrame(r.game);delete data.sequence;}
+ else {data.sequence=r.sequence;if(r.error)data.sequence.error=r.error;else delete data.sequence.error;}
+}
+export async function serviceRoomSequence(room,{prepare,advance}={}){
+ const {data,updateTime}=await openRoom(room),seq=data.sequence;
+ if(data.host!==room.player||!seq||!['planning','narrating'].includes(seq.phase))return data;
+ try{
+  if(seq.phase==='planning'&&prepare)applySequenceResult(data,await prepare(data.game,seq.action));
+  else if(seq.phase==='narrating'&&advance){const original={...seq,phase:seq.requestedPhase};delete original.requestedPhase;applySequenceResult(data,await advance(data.game,original));}
+  else return data;
+ }catch(e){
+  if(seq.phase==='planning'){delete data.sequence;data.frame.narrationError={message:e.message,action:seq.action,actor:seq.hero};}
+  else{seq.phase=seq.requestedPhase;delete seq.requestedPhase;seq.error=e.message;}
+ }
+ try{await write(room,data,updateTime);return data;}catch(e){if(e.message.includes('A sala mudou'))return (await openRoom(room)).data;throw e;}
+}

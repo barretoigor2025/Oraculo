@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor,finalizeNarration,everyoneSeen} from '../src/rooms.js';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,finalizeNarration,everyoneSeen,roomSequenceAction,serviceRoomSequence} from '../src/rooms.js';
 import {recommendedBuild} from '../src/rules.js';
 // Simula a API Firestore: não grava uma sala real nem depende de rede.
 test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',async()=>{
@@ -89,6 +89,20 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   const failure=await finalizeNarration(a.room,pendingFailure.game.revision,null,{director:async()=>{throw Error('Groq indisponível');}});
   assert.equal(failure.game.revision,finalized.game.revision);assert.deepEqual(failure.game,finalized.game);
   assert.equal(failure.frame.narrationPending,undefined);assert.equal(failure.frame.narrationError.message,'Groq indisponível');
+  // A guest/host share the staged roll transaction, including a reload.
+  const {prepareStagedTurn,advanceStagedTurn}=await import('../src/director.js');
+  const opts={prepare:(g,a)=>prepareStagedTurn('k',g,a,{request:async()=>({mode:'test',steps:[{label:'Observar',skill:'percepcao',dc:12,requires:[],witnesses:[]}]})}),advance:(g,seq)=>advanceStagedTurn('k',g,seq,{request:async(_,messages)=>JSON.parse(messages[1].content).current?{consequence:'Os detalhes passam despercebidos.'}:{desfecho:'Nenhuma pista nova.',lines:[],memory:{}}})};
+  const waiting=await roomSequenceAction(a.room,{type:'begin',revision:failure.game.revision,action:{type:'free',text:'Observo o cais.'}});
+  assert.equal(waiting.sequence.phase,'planning');assert.equal(everyoneSeen(waiting),false);
+  const ready=await serviceRoomSequence(a.room,opts);assert.equal(ready.sequence.phase,'ready');
+  await assert.rejects(roomSequenceAction(b.room,{type:'roll'}),/turno/);
+  await assert.rejects(roomAction(a.room,{type:'rest'}),/confirmarem/);
+  const rolled=await roomSequenceAction(a.room,{type:'roll'},{rng:()=>0});assert.equal(rolled.sequence.results[0].roll.die,1);
+  assert.equal((await openRoom(b.room)).data.sequence.results[0].roll.die,1);
+  await assert.rejects(roomSequenceAction(a.room,{type:'roll'},{rng:()=>.99}),/pronto/);
+  await assert.rejects(roomSequenceAction(a.room,{type:'cancel'}),/desfeito/);
+  const requestNarration=await roomSequenceAction(a.room,{type:'advance'});assert.equal(requestNarration.sequence.phase,'narrating');
+  const settled=await serviceRoomSequence(a.room,opts);assert.equal(settled.sequence,undefined);assert.equal(settled.game.revision,failure.game.revision+1);assert.equal(settled.game.lastRoll.die,1);
   await assert.rejects(openRoom({...b.room,secret:'0'.repeat(64)}));
  }finally{globalThis.fetch=original;}
 });
