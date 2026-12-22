@@ -1,10 +1,10 @@
-import {campaign} from './campaign.js?v=20261222-1';
-import {activeHero,reduce,validSave} from './engine.js?v=20261222-1';
-import {instrumentState,instrumentAction} from './actions.js?v=20261222-1';
-import {readTarget,npcPublicName,learnNpcName,maskNpcNames,replyBody,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-1';
-import {validatePlan} from './adjudication.js';
+import {campaign} from './campaign.js?v=20261222-2';
+import {activeHero,reduce,validSave} from './engine.js?v=20261222-2';
+import {instrumentState,instrumentAction} from './actions.js?v=20261222-2';
+import {readTarget,npcPublicName,learnNpcName,maskNpcNames,replyBody,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-2';
+import {validatePlan,resolvedWitnesses} from './adjudication.js';
 import {personas} from './npc-personas.js';
-import {completion,shouldNarrate} from './ai.js?v=20261222-1';
+import {completion,shouldNarrate} from './ai.js?v=20261222-2';
 
 const POLICY='live-director-v2';
 const socialTypes=['free','speak','talk'];
@@ -13,12 +13,12 @@ const bounded=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const fields=['trust','affinity','respect','fear'];
 const privateProfile=(s,id)=>{
- const n=campaign.npcs[id];
+ const n=campaign.npcs[id],m=s.socialMemory?.[id];
  return {id,identity:n.name,publicName:npcPublicName(s,id),role:n.role,faction:n.faction,voice:n.voice,
-  motivation:n.motivation,privateKnowledge:n.secret,...personas[id],memory:s.socialMemory?.[id]||null,
-  legacyObservations:(s.npcMemory?.[id]?.events||[]).slice(-8)};
+  motivation:n.motivation,privateKnowledge:n.secret,...personas[id],memory:m?{summary:m.summary,attitude:m.attitude,goal:m.goal,relationships:m.relationships,events:(m.events||[]).slice(-3).map(e=>({revision:e.revision,hero:e.hero,text:e.text,consequence:e.consequence,dialogue:e.dialogue?.filter(d=>d.npc===id||d.to?.id===id)}))}:null,
+  legacyObservations:(s.npcMemory?.[id]?.events||[]).slice(-3)};
 };
-const recent=s=>s.log.filter(l=>!legacyUntrustedNarration(l)&&(!l.location||l.location===s.location)&&!l.intro).slice(-36).map(l=>({
+const recent=s=>s.log.filter(l=>!legacyUntrustedNarration(l)&&(!l.location||l.location===s.location)&&!l.intro).slice(-18).map(l=>({
  revision:l.revision,day:l.day,kind:l.kind,text:l.body||l.text,consequence:l.resultText||null,actor:l.actor||null,
  recipient:l.recipient||null,roll:l.roll||null,witnesses:l.witnesses??l.adjudication?.witnesses??null,source:l.source||'engine'
 }));
@@ -26,7 +26,7 @@ export function directorContext(s,action,actor=activeHero(s)){
  const loc=campaign.locations[s.location];
  return {campaign:campaign.premise,scene:{id:s.location,name:loc.name,description:loc.desc,day:s.day,
     openingIncident:s.location===campaign.start&&s.revision===0?campaign.openingIncident:null,
-    establishedFacts:s.sceneHistory?.[s.location]||[],objects:{instrumento:instrumentState(s)}},
+    establishedFacts:(s.sceneHistory?.[s.location]||[]).slice(-5).map(({dialogue,...fact})=>fact),objects:{instrumento:instrumentState(s)}},
    hero:{id:actor.id,name:actor.name,classId:actor.classId,race:actor.race,level:actor.level,attributes:actor.attributes,modifiers:actor.modifiers,hp:actor.hp,energy:actor.energy,inventory:actor.inventory},
    party:s.party.map(h=>({id:h.id,name:h.name,classId:h.classId,hp:h.hp})),
    present:present(s).map(id=>({id,label:npcPublicName(s,id),role:campaign.npcs[id].role})),
@@ -42,9 +42,9 @@ const agency='O jogador é soberano: nunca invente pensamentos, sentimentos, fal
 export function planningMessages(s,a){
  return [{role:'system',content:`Você é o mestre de regras e de situação de Os Sinos de Âmbar, RPG original em português.
 Interprete o que o jogador realmente pretende, no contexto da cena e de sua ficha. Julgue ANTES de qualquer dado. Conversas comuns, cumprimentos, perguntas, gestos simples e ações sem risco são automáticas; automáticas NÃO obrigam um NPC a concordar. Se há risco ou oposição real (convencer contra interesse, enganar, intimidar, agir furtivamente, atacar ou conjurar contra alguém), determine a perícia e a dificuldade. Se impossível com os meios e fatos existentes, marque blocked; não invente itens ou conceda milagres. Considere conhecimento, relações, abordagens anteriores, dificuldade física e urgência. Não transforme toda fala numa rolagem de carisma. Não use um resultado ainda inexistente. Habilidades disponíveis: vigor, agilidade, investigar, influencia, forca, destreza, vitalidade, inteligencia, percepcao, carisma. Dificuldade 6–8 fácil, 9–12 comum, 13–16 difícil, 17–20 muito difícil, 21–24 excepcional; selecione uma dificuldade justa, sem favorecer ou punir arbitrariamente. Sugestão de perícia do jogador é apenas uma pista.
-Determine quais NPCs presentes realmente poderiam perceber a ação ou ouvir a fala: baixo volume, segredo e distância importam; testemunhas não são sinônimo de todos presentes. Uma fala endereçada será ouvida pelo destinatário. Classifique incidente none, threat (ameaça sem agressão) ou assault (tentativa física/mágica hostil contra pessoa); assault exige teste mesmo se direto. Não confunda magia inofensiva com agressão.
+Determine quais NPCs presentes realmente poderiam perceber a ação ou ouvir a fala: baixo volume, segredo e distância importam; testemunhas não são sinônimo de todos presentes. Separe quem perceberia no sucesso (witnesses) e quem perceberia na falha (witnessesOnFailure). Se furtividade falhar, quem estava ao alcance pode perceber o ruído ou gesto; não presume que todos percebam. Uma fala endereçada será ouvida pelo destinatário. Classifique incidente none, threat (ameaça sem agressão) ou assault (tentativa física/mágica hostil contra pessoa); assault exige teste mesmo se direto. Não confunda magia inofensiva com agressão.
 ${agency}
-Retorne SOMENTE JSON: {"mode":"automatic|test|blocked","skill":"pericia ou null","dc":12,"witnesses":["id"],"incident":"none|threat|assault"}. Para automatic/blocked use dc e skill null. Não escreva narração nem role dados.
+Retorne SOMENTE JSON: {"mode":"automatic|test|blocked","skill":"pericia ou null","dc":12,"witnesses":["id"],"witnessesOnFailure":["id"],"incident":"none|threat|assault"}. Para automatic/blocked use dc e skill null. Não escreva narração nem role dados.
 DOSSIÊ PRIVADO DO MESTRE POR NPC (não revelar): ${profiles(s)}`},
  {role:'user',content:JSON.stringify(directorContext(s,a))}];
 }
@@ -58,7 +58,7 @@ export function responseMessages(before,next,a,plan,lines){
 Responda diretamente ao que foi dito/feito e ao que ocorreu antes, inclusive promessa, dívida, agressão, magia, posse, silêncio, falhas e retornos à cena. Uma conversa é uma sequência de interações, não um roteiro de slides. NPC que recebeu pergunta deve ser a primeira intervenção, podendo gesticular, silenciar ou recusar. Outros que testemunharam podem intervir por motivo próprio, fazer pergunta, discordar ou reagir uns aos outros; não faça todos falarem sem motivo. Se nada é percebido pelos NPCs, não invente testemunhas. Conhecimento de um NPC NÃO é coletivo: não use segredos de outro, eventos não testemunhados, notas do mestre ou pistas privadas como se fossem conhecidos. Preserve fatos estabelecidos; não reinicie a cena.
 O motor já calculou todo dado, modificador, dificuldade, sucesso/falha, posse, combate e consequência oficial. Não altere nada; sucesso social significa vantagem plausível dentro do alcance da tentativa, não controle mental. Uma fala sem teste é conversa, não vitória mecânica. Se ação foi bloqueada, explique a razão no mundo; se falhou, não finja que conseguiu. Em uma ação livre sem efeito mecânico específico, descreva brevemente a consequência observável e concreta, consistente com a intenção e o veredito; não repita a descrição da tentativa, não invente um ato subsequente do herói. Se houve agressão ou magia em público, os testemunhos e as reações devem tratar disso, mesmo se NPC inicialmente tinha outro assunto.
 ${agency}
-Apresente 0 a 4 intervenções, em português natural, cada fala de 1 a 3 frases (mais quando a pergunta exigir). "reacao" é descrição livre de gesto/postura visível SOMENTE do NPC que fala, sem nome, em terceira pessoa e com sujeito implícito (ex: "Aperta a alça da bolsa e desvia os olhos."); nunca atribua ação ao herói, não use tags, colchetes, aspas ou asteriscos de encenação. "fala" é fala direta em primeira pessoa, sem rótulo. O destinatário é uma referência "hero:ID" ou "npc:ID". Primeiro destinatário da resposta direta é o herói que agiu. Se resposta direta existir, ela pode ter gesto sem fala. "desfecho" é a consequência observável do teste de ação livre quando NÃO existe actionEffect oficial, ou vazio; descreva apenas efeitos no mundo, sem sujeito herói (nem você), sem ações adicionais. "memory" descreve somente o que o NPC observou nesta rodada, e pode atualizar seu objetivo imediato e postura. Não registre evento de quem não testemunhou. Deltas opcionais trust, affinity, respect, fear: inteiros de -2 a 2, 0 por padrão; só se justificado pela interação; nunca declare sentimento do jogador, nunca fabrique testemunhos. "summary" é resumo cumulativo, conciso, dos fatos lembrados por esse NPC, conservando fatos anteriores importantes. Diferencie o que ele ouviu de fatos provados.
+Apresente 0 a 4 intervenções, em português natural, cada fala de 1 a 3 frases (mais quando a pergunta exigir). "reacao" é descrição livre de gesto/postura visível SOMENTE do NPC que fala, sem nome, em terceira pessoa e com sujeito implícito (ex: "Aperta a alça da bolsa e desvia os olhos."); nunca atribua ação ao herói, não use tags, colchetes, aspas ou asteriscos de encenação. "fala" é fala direta em primeira pessoa, sem rótulo. O destinatário é uma referência "hero:ID" ou "npc:ID". Primeiro destinatário da resposta direta é o herói que agiu. Se resposta direta existir, ela pode ter gesto sem fala. "desfecho" é a consequência observável do teste de ação livre quando NÃO existe actionEffect oficial, ou vazio; descreva apenas efeitos no mundo, sem sujeito herói (nem você), sem ações adicionais. "memory" descreve somente o que o NPC observou nesta rodada, e pode atualizar seu objetivo imediato e postura. Não registre evento de quem não testemunhou. Deltas opcionais trust, affinity, respect, fear: inteiros de -2 a 2, 0 por padrão; só se justificado pela interação; nunca declare sentimento do jogador, nunca fabrique testemunhos. "summary" é resumo cumulativo, até 650 caracteres, dos fatos lembrados por esse NPC, conservando fatos anteriores importantes. Diferencie o que ele ouviu de fatos provados.
 JSON, sem markdown: {"desfecho":"","lines":[{"npc":"id","to":"hero:id","reacao":"","fala":""}],"memory":{"id":{"summary":"","attitude":"","goal":"","trust":0,"affinity":0,"respect":0,"fear":0}}}.
 DOSSIÊ PRIVADO INDIVIDUAL: ${profiles(next)}`},
  {role:'user',content:JSON.stringify({...ctx,actingHero:actor.id,directNpc:direct,witnesses:observations,adjudication:plan,officialEvents:mechanical})}];
@@ -138,7 +138,8 @@ export function applyLiveResponse(before,next,a,plan,lines,data){
   if(!present(next).includes(id))continue;
   const m=next.socialMemory[id]??={relationships:{},events:[]};
   m.relationships??={};m.events??=[];
-  const relationship=m.relationships[actor.id]??={trust:0,affinity:0,respect:0,fear:0};
+  if(!Object.hasOwn(m.relationships,actor.id))Object.defineProperty(m.relationships,actor.id,{value:{trust:0,affinity:0,respect:0,fear:0},enumerable:true,writable:true,configurable:true});
+  const relationship=m.relationships[actor.id];
   const update=data.memory?.[id];
   if(update&&typeof update==='object'){
    for(const f of fields){const delta=update[f];if(Number.isInteger(delta)&&delta>=-2&&delta<=2)relationship[f]=clamp((relationship[f]||0)+delta,-20,20);}
@@ -165,6 +166,7 @@ export async function resolveLiveTurn(key,state,action,{rng=Math.random,request=
  }
  const next=reduce(state,{...a,live:true,...(plan?{directorPlan:plan}:{})},rng);
  const lines=next.log.filter(l=>l.revision===next.revision);
+ if(plan){const verdict=lines.find(l=>l.adjudication)?.adjudication.success??lines.find(l=>l.roll)?.roll?.success??(plan.mode!=='blocked');plan=resolvedWitnesses(plan,verdict);}
  const messages=responseMessages(state,next,a,plan,lines);
  let response=await request(key,messages,1700);
  try{applyLiveResponse(state,next,a,plan,lines,response);return next;}
