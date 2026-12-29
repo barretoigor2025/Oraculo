@@ -1,7 +1,7 @@
 // AI proposes difficulty and witnesses BEFORE the random roll. The reducer
 // validates the proposal and remains the only authority over game mechanics.
-import {campaign} from './campaign.js?v=20261229-6';
-import {validSceneAttention,clearOwnerNotice} from './actions.js?v=20261222-5';
+import {campaign} from './campaign.js?v=20261229-7';
+import {validSceneAttention,clearOwnerNotice} from './actions.js?v=20261229-7';
 const skillIds=['vigor','agilidade','investigar','influencia','forca','destreza','vitalidade','inteligencia','percepcao','carisma','atletismo','acrobacia','furtividade'];
 export function validatePlan(state,action,raw){
  if(!raw||!['automatic','test','blocked'].includes(raw.mode))throw Error('O mestre não definiu como resolver a tentativa.');

@@ -1,6 +1,6 @@
 // A quest can be mechanically available without the party knowing it exists.
 // A lead is recorded only with a narrative event the party can actually read.
-import {campaign} from './campaign.js?v=20261229-6';
+import {campaign} from './campaign.js?v=20261229-7';
 
 export const huntKey=id=>'hunt:'+id;
 export const leadKnown=(s,key)=>!!(s.storyHooks?.[key]?.offered||(key.startsWith('hunt:')?(s.hunts?.[key.slice(5)]||s.combat?.hunt===key.slice(5)):s.quests?.[key]));

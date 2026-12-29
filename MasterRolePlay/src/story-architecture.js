@@ -1,11 +1,11 @@
-import {leadKnown,revealLead,huntKey,openQuests,arrivalLeads,undiscoveredHunts} from './leads.js?v=20261229-6';
+import {leadKnown,revealLead,huntKey,openQuests,arrivalLeads,undiscoveredHunts} from './leads.js?v=20261229-7';
 // Three responsibilities, one canon. The architect's facts are derived from
 // the persistent save; the writer offers possible continuations rather than
 // forcing choices; the narrator describes only the resolved scene.
-import {campaign} from './campaign.js?v=20261229-6';
-import {instrumentState} from './actions.js?v=20261222-5';
-import {stage} from './engine.js?v=20261229-6';
-import {npcPublicName} from './dialogue.js?v=20261229-6';
+import {campaign} from './campaign.js?v=20261229-7';
+import {instrumentState} from './actions.js?v=20261229-7';
+import {stage} from './engine.js?v=20261229-7';
+import {npcPublicName} from './dialogue.js?v=20261229-7';
 export function storyArchitecture(s){
  const available=campaign.quests.filter(q=>q.loc===s.location&&q.requires.every(id=>s.quests[id]?.status==='done'));
  return {

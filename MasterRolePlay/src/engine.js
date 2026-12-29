@@ -1,9 +1,9 @@
-import {openQuests,arrivalLeads,revealLead} from './leads.js?v=20261229-6';
-import {campaign,questsById} from './campaign.js?v=20261229-6';
+import {openQuests,arrivalLeads,revealLead} from './leads.js?v=20261229-7';
+import {campaign,questsById} from './campaign.js?v=20261229-7';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js?v=20261222-5';
-import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261229-6';
-import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects,canHeroPickInstrument,applyQuestObjectOutcome} from './actions.js?v=20261222-5';
-import {validatePlan,resolvedWitnesses,skillModifier,skillBase,officialRoll,sequenceVerdict} from './adjudication.js?v=20261229-6';
+import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261229-7';
+import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects,canHeroPickInstrument,applyQuestObjectOutcome} from './actions.js?v=20261229-7';
+import {validatePlan,resolvedWitnesses,skillModifier,skillBase,officialRoll,sequenceVerdict} from './adjudication.js?v=20261229-7';
 export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma',atletismo:'Atletismo',acrobacia:'Acrobacia',furtividade:'Furtividade'};
 export const classes={
  guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},

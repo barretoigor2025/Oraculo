@@ -178,3 +178,8 @@ Conversar com o barqueiro e observar os arredores são alternativas. Os
 próximos locais apresentam circunstâncias canônicas quando o grupo chega;
 pré-requisitos satisfeitos por si sós não revelam títulos de missões.
 A qualidade da fala livre continua sujeita ao modelo Groq.
+
+### Continuidade da posse (rev. 20261229-7)
+- O estado do objeto e o inventário são reconciliados pelo motor; propriedade legal não equivale a posse física. A mão do portador não pode ser substituída por um gesto inventado pela IA.
+- O narrador recebe uma descrição explícita do portador atual. Gestos/falas incoerentes são rejeitados, e a versão corrigida preserva a resolução oficial sem novo dado. O mecanismo de recuperação pode conservar uma fala válida sem o gesto incorreto.
+- O instrumento acompanha o portador em viagens; aliases naturais como pendente, pendante e pingente também são reconhecidos.

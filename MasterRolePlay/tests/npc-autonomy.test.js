@@ -141,3 +141,37 @@ test('próximos fios não são conhecidos só por pré-requisito; chegada narra 
  assert.equal(leadKnown(arrival,'q02'),true);assert.equal(leadKnown(arrival,'q03'),false);
  assert.ok(frame(arrival).some(l=>l.storyLeads?.includes('q02')&&/cobradores/.test(l.text)));
 });
+
+test('regressão do print: nenhuma cartógrafa segura ou aperta o objeto que Gong recolheu',async()=>{
+ const s=reduce(newGame(createCharacter('Gong','mago','gong')),{type:'free',text:'Me abaixo e pego o pendante',skill:'destreza'},()=>.99);
+ assert.equal(s.sceneObjects.instrumento.holder,'gong');
+ const a=speak('O que é esse objeto?');
+ const context=directorContext(s,a);
+ assert.equal(context.scene.objects.instrumento.holderName,'Gong');
+ assert.match(context.scene.objects.instrumento.custody,/exclusivamente em posse de Gong/);
+ for(const reaction of [
+  'Ombros tensos, ela segura o objeto com mais força na própria mão, os olhos fixos no herói, sem ceder.',
+  'Agarra o pendente entre os dedos.',
+  'Aperta o instrumento de cobre contra o peito.',
+  'Segura-o firmemente.',
+  'Ergue o medidor para mostrar as marcas.'
+ ]){
+  await assert.rejects(resolveLiveTurn('k',s,a,{request:async(_,m)=>JSON.parse(m[1].content).officialEvents?reply([line('maira','É um instrumento de medida das marés.',reaction,null,'hero:gong')]):auto(['maira'])}),/posse|manuseio|mudança/);
+ }
+ const next=await resolveLiveTurn('k',s,a,{request:async(_,m)=>JSON.parse(m[1].content).officialEvents?reply([line('maira','É um instrumento de medida das marés. Posso recuperá-lo?','Olha atentamente para o instrumento.',null,'hero:gong')]):auto(['maira'])});
+ assert.equal(next.sceneObjects.instrumento.holder,'gong');
+ assert.equal(next.party[0].inventory.filter(i=>i==='Instrumento de cobre').length,1);
+ const returned=await resolveLiveTurn('k',next,{type:'free',text:'Devolvo o pendante para a moça',skill:'destreza'},{request:async(_,m)=>JSON.parse(m[1].content).officialEvents?reply([line('maira','Obrigada!','Segura o objeto na mão.',null,'hero:gong')]):auto(['maira'])});
+ assert.equal(returned.sceneObjects.instrumento.holder,'npc:maira');
+ assert.ok(!returned.party[0].inventory.includes('Instrumento de cobre'));
+});
+test('posse persistente segue o herói para outro local e impede uma segunda cópia',()=>{
+ let s=reduce(game(),take,()=>.99);
+ s=reduce(s,{type:'quest',id:'q01',choice:0},()=>.99);
+ s=reduce(s,{type:'travel',to:'mercado'});
+ const object=directorContext(s,{type:'free',text:'Examino o objeto'}).scene.objects.instrumento;
+ assert.equal(object.holder,'mag');assert.equal(object.location,'mercado');
+ s=reduce(s,{type:'free',text:'Largo o instrumento',skill:'destreza'},()=>.99);
+ assert.equal(s.sceneObjects.instrumento.holder,null);assert.equal(s.sceneObjects.instrumento.location,'mercado');
+ assert.ok(!s.party[0].inventory.includes('Instrumento de cobre'));
+});

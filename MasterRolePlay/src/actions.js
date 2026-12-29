@@ -24,18 +24,29 @@ export function ordinaryOutcome(intent,success){
  return success?'O teste da intenção foi bem-sucedido.':'O teste da intenção falhou.';
 }
 export const COPPER_ITEM='Instrumento de cobre';
+const copperAliases=/\b(?:instrumento|objeto|aparelho|artefato|pendente|pendante|pingente|amuleto|medidor|coisa que caiu|o que caiu|isso que caiu)\b/;
+
 export function instrumentAction(s,text){
- const t=normalized(playerIntent(text).phrase);
- if(s.location!=='porto'||!/(?:instrumento|objeto|aparelho|artefato|coisa que caiu|o que caiu|isso que caiu)/.test(t))return null;
+ let t=normalized(playerIntent(text).phrase);
+ // Natural names for the visible item, including the pendant in the artwork.
+ t=t.replace(/^(?:me abaixo|abaixo-me|me agacho|agacho-me|abaixar-me|agachar-me)\s+(?:e|para)\s+/,'');
+ t=normalized(playerIntent(t).phrase);
+ if(s.location!==instrumentStateLocation(s)||!copperAliases.test(t))return null;
+
  // A compound command does not grant a second action automatically.
  if(/\b(?:e|depois|em seguida)\s+(?:entregar|entrego|devolver|devolvo|usar|uso|guardar|guardo|jogar|jogo|atacar|ataco|dar|dou|abrir|abro)\b/.test(t))return 'compound';
- if(/^(pegar|apanhar|recolher|recuperar|segurar|aceitar|receber)\b/.test(t))return 'pickup';
- if(/^(entregar|devolver|dar|oferecer)\b/.test(t)&&/mulher|dona|cartografa|maira|a ela|para ela|pra ela/.test(t))return 'return';
+ if(/^(pegar|apanhar|recolher|recuperar|segurar|aceitar|receber|levantar|retirar)\b/.test(t))return 'pickup';
+ if(s.location==='porto'&&(/^(devolver)\b/.test(t)&&!/(?:ao|para o|pra o)\s+(?:barqueiro|outro|companheiro)/.test(t)||/^(entregar|dar)\b/.test(t)&&/mulher|moca|dona|cartografa|maira|a ela|para ela|pra ela/.test(t)))return 'return';
  if(/^(soltar|deixar|largar)\b/.test(t))return 'drop';
  return null;
 }
+const instrumentStateLocation=s=>s.party?.some(h=>h.id===s.sceneObjects?.instrumento?.holder)?s.location:s.sceneObjects?.instrumento?.location||'porto';
 export function instrumentState(s){
- if(s.sceneObjects?.instrumento)return s.sceneObjects.instrumento;
+ if(s.sceneObjects?.instrumento){
+  const item=s.sceneObjects.instrumento;
+  if(s.party?.some(h=>h.id===item.holder))return {...item,location:s.location};
+  return item;
+ }
  // Legacy saves: reconstruct only explicitly attempted, successful actions;
  // never infer ownership from a previous AI-generated description.
  const item={holder:null,location:'porto'};
@@ -51,10 +62,12 @@ export function instrumentState(s){
  return item;
 }
 export function restoreSceneObjects(s){
- if(s.sceneObjects?.instrumento)return;
  const item=instrumentState(s);s.sceneObjects??={};s.sceneObjects.instrumento=item;
- const h=s.party.find(p=>p.id===item.holder);
- if(h&&!h.inventory.includes(COPPER_ITEM))h.inventory.push(COPPER_ITEM);
+ // A tracked object has exactly one custodian; inventory is a projection.
+ for(const h of s.party){
+  h.inventory=h.inventory.filter(v=>v!==COPPER_ITEM);
+  if(h.id===item.holder)h.inventory.push(COPPER_ITEM);
+ }
 }
 export function applyInstrumentAction(s,h,kind,success){
  if(!kind)return null;
@@ -69,7 +82,7 @@ export function applyInstrumentAction(s,h,kind,success){
  if(!success)return {effect:'failed',text:'O instrumento permanece com '+h.name+'.'};
  h.inventory=h.inventory.filter(v=>v!==COPPER_ITEM);delete item.offeredTo;
  if(kind==='return'){item.holder='npc:maira';return {effect:'returned',text:'O instrumento é entregue à mulher dos mapas.'};}
- item.holder=null;return {effect:'dropped',text:'O instrumento fica no cais.'};
+ item.holder=null;item.location=s.location;return {effect:'dropped',text:'O instrumento fica no chão, neste local.'};
 }
 
 // World objects are distinct from hero inventory and from narrative prose.
@@ -77,17 +90,19 @@ export function applyInstrumentAction(s,h,kind,success){
 // can change a tracked object's location/possession. The registry is extensible.
 const SCENE_OBJECTS={
  instrumento:{label:'instrumento de cobre',location:'porto',owner:'maira',
-  description:'Pequeno instrumento de medir as marés, perdido pela cartógrafa quando o eixo da carroça se partiu.',
+  description:'Pequeno instrumento de cobre, usado para medir as marés, distinto das cartas náuticas. Caiu quando o eixo da carroça se partiu.',
   ownerGoal:'Recuperar o instrumento que perdeu e proteger seu conteúdo.',reachable:true}
 };
 export function sceneObjectContext(s,npcs=[]){
- return Object.fromEntries(Object.entries(SCENE_OBJECTS).filter(([,def])=>def.location===s.location).map(([id,def])=>{
+ return Object.fromEntries(Object.entries(SCENE_OBJECTS).filter(()=>instrumentStateLocation(s)===s.location).map(([id,def])=>{
   const item=instrumentState(s),holder=item.holder,ground=holder===null&&item.location===s.location,available=def.reachable&&!s.combat&&ground;
   const allowed=Object.fromEntries(npcs.map(n=>{
    const owns=holder==='npc:'+n;
    return [n,[...(available?['pickup','inspect']:[]),...(owns&&!s.combat?['inspect','drop','give_npc','offer']:[])]];
   }));
-  return [id,{...item,label:def.label,description:def.description,owner:'npc:'+def.owner,ownerGoal:holder==='npc:'+def.owner?'Objeto recuperado; não precisa procurar/delegar a busca.':def.ownerGoal,
+  const holderName=holder===null?'ninguém':s.party.find(h=>h.id===holder)?.name||(holder?.startsWith('npc:')?'NPC '+holder.slice(4):'cobrador');
+  const custody=ground?'Está no chão, não nas mãos de ninguém.':holder?'Está exclusivamente em posse de '+holderName+'. Não está no chão. Nenhuma outra pessoa o segura, aperta, manuseia, guarda ou entrega.':'Está fora de alcance.';
+  return [id,{...item,custody,holderName,label:def.label,description:def.description,owner:'npc:'+def.owner,ownerGoal:holder==='npc:'+def.owner?'Objeto recuperado; não precisa procurar/delegar a busca.':holder?'Objeto em posse alheia: se perceber quem está com ele, negociar ou pedir a devolução, sem presumir entrega.':def.ownerGoal,
    state:ground?'no chão':holder==='world:cobrador'?'confiscado por um cobrador, fora do alcance':holder?'em posse':'fora de alcance',reachableOnGround:available,allowedNpcActions:allowed,
    ...(available?{situacao:'O caminho no cais está livre; não há barreira física estabelecida para se abaixar e recolher o objeto.'}:{})}];
  }));
@@ -145,7 +160,7 @@ export function canHeroPickInstrument(s,h){
 export function npcObjectAction(s,npc,proposal,{present=[],recipient=null}={}){
  if(!proposal||typeof proposal!=='object'||Array.isArray(proposal))throw Error('Ação física do NPC inválida.');
  const {kind,object}=proposal,def=SCENE_OBJECTS[object];
- if(!def||def.location!==s.location||!present.includes(npc)||s.combat||!def.reachable)throw Error('O NPC não pode interagir com esse objeto nesta situação.');
+ if(!def||!present.includes(npc)||s.combat||!def.reachable)throw Error('O NPC não pode interagir com esse objeto nesta situação.');
  const item=instrumentState(s),holder='npc:'+npc,previous=item.holder;
  if(item.location!==s.location)throw Error('O objeto não está ao alcance do NPC.');
  let text;
@@ -185,4 +200,29 @@ export function applyQuestObjectOutcome(s,questId,choice,success){
  if(priorHero)priorHero.inventory=priorHero.inventory.filter(v=>v!==COPPER_ITEM);
  item.holder='world:cobrador';delete item.offeredTo;s.sceneObjects??={};s.sceneObjects.instrumento=item;
  return 'confiscated';
+}
+
+
+// The following checks apply to displayed prose, not just JSON actions.
+// The current registry is authoritative even if previous dialogue was wrong.
+export function assertObjectContinuity(s,npc,text,{speech=false,environment=false}={}){
+ if(!text||instrumentStateLocation(s)!==s.location)return;
+ const t=normalized(text),item=instrumentState(s);
+ const referenced=copperAliases.test(t)||/\b(?:o|lhe)\s+(?:segura|aperta|agarra|recolhe|pega|guarda|entrega|manuseia)\b|\b(?:segura|aperta|agarra|pega|recolhe|guarda|entrega|manuseia)-[oa]\b/.test(t);
+ const hasPhysical=/\b(?:segur\w*|agarr\w*|apert\w*|empunh\w*|manuse\w*|recolh\w*|apanh\w*|peg\w*|recuper\w*|ergu\w*|levant\w*|guard\w*|entreg\w*|devolv\w*|passa|larga|solta|retira|toma|exibe|mostra|estende|examina|vira|gira|acaricia|envolve|puxa|fecha|prende|deposit\w*)\b/.test(t);
+ const holdingPhrase=/\b(?:na propria mao|nas proprias maos|na sua mao|nas suas maos|nas maos dela|na mao dela|na palma|entre os dedos|contra o peito|em seu poder|em sua posse|em minha posse|comigo)\b/.test(t);
+ const transfer=/\b(?:recolhe|apanha|pega|recupera|entrega|devolve|passa|larga|solta|retira|toma|deixa|guarda|deposita)\b/.test(t);
+ const hypothetical=/\b(?:tenta|tentando|quer|pretende|vai|pode|poderia|nao|sem|precisa|preciso|posso)\s+(?:de\s+)?(?:segurar|agarrar|apertar|empunhar|manusear|recolher|apanhar|pegar|recuperar|erguer|levantar|guardar|entregar|devolver|largar|soltar|retirar|tomar|examinar|segura|agarra|aperta|pega|recolhe)\b/.test(t);
+ const owns=item.holder==='npc:'+npc;
+ if(speech){
+  // Dialogue can request a transfer or describe another person's custody.
+  const selfClaim=/\b(?:ja\s+)?(?:estou|fiquei|estava|continuo) com (?:o|meu|esse|este)\s+(?:instrumento|objeto|aparelho|artefato|pendente|pendante|pingente|amuleto|medidor)\b|\b(?:tenho|seguro|agarro|aperto|guardo|carrego|peguei|recuperei|recolhi|apanhei)\s+(?:o|meu|esse|este|ele)\b|\b(?:esta|ficou|continua) comigo\b|\b(?:nas? minhas maos?|na minha mao)\b/.test(t);
+  if(!owns&&selfClaim&&(referenced||holdingPhrase||/\b(?:na minha mao|nas minhas maos)\b/.test(t)))throw Error('A fala contradiz a posse atual do objeto.');
+  return;
+ }
+ // A narrator outcome cannot grant new physical possession by prose. NPCs
+ // may look at an object but may only physically handle it if they own it.
+ if(environment&&referenced&&hasPhysical)throw Error('O desfecho precisa respeitar a posse oficial do objeto.');
+ if(!owns&&referenced&&(hasPhysical||holdingPhrase)&&!hypothetical)throw Error('O NPC descreveu posse ou manuseio de um objeto que não está com ele.');
+ if(referenced&&transfer&&!hypothetical)throw Error('A mudança de posse exige uma ação física validada pelo motor.');
 }
