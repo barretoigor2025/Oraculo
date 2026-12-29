@@ -28,3 +28,9 @@ test('a faixa diminui gradualmente ao entrar no cais e reinicia ao voltar à cap
  time=1000;callback();assert.equal(audio.paused,true);assert.equal(audio.currentTime,0);
  music.sync(true);assert.equal(audio.paused,false);assert.equal(audio.volume,.35);
 });
+test('música permanece ativada e baixa durante voz, voltando ao volume normal depois',()=>{
+ const audio={paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}};
+ const music=createOpeningMusic({makeAudio:()=>audio,fadeMs:0});music.sync(true);
+ music.duck(true);assert.equal(music.enabled,true);assert.equal(audio.volume,.08);
+ music.retry();assert.equal(audio.volume,.08);music.duck(false);assert.equal(audio.volume,.35);
+});

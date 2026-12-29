@@ -297,3 +297,44 @@ export async function serviceCooperativeRound(room,{prepareRound,resolveRound}={
  }else return data;
  try{await write(room,data,updateTime);return data;}catch(e){if(e.message.includes('A sala mudou'))return (await openRoom(room)).data;throw e;}
 }
+
+// Separate live voice queue: never updates game revision, private intentions,
+// or the mestre's action documents. The invitation key encrypts the payload.
+export const VOICE_MAX_BYTES=40000, VOICE_MAX_MS=5000, VOICE_MAX_CLIPS=8, VOICE_TTL_MS=120000;
+export const voiceAddress=room=>base+'masterroleplay_voice_'+room.id;
+const voiceMime=m=>typeof m==='string'&&/^audio\/(?:webm|ogg|mp4|aac|mpeg|wav)(?:;\s*codecs=[a-zA-Z0-9.,_-]+)?$/i.test(m);
+export function validateVoiceClip(clip){
+ if(!clip||!voiceMime(clip.mime)||!Number.isFinite(clip.duration)||clip.duration<100||clip.duration>VOICE_MAX_MS+250||typeof clip.data!=='string'||clip.data.length>Math.ceil(VOICE_MAX_BYTES/3)*4||!/^[a-zA-Z0-9+/]+={0,2}$/.test(clip.data))throw Error('Áudio inválido. Grave uma mensagem de até 5 segundos.');
+ try{if(atob(clip.data).length>VOICE_MAX_BYTES)throw Error('too large');}catch{throw Error('Áudio inválido ou muito grande.');}
+ return {mime:clip.mime,duration:Math.min(VOICE_MAX_MS,Math.round(clip.duration)),data:clip.data};
+}
+export async function readRoomVoice(room){
+ let doc;
+ try{doc=await req(voiceAddress(room));}catch(e){if(e.message==='Sala não encontrada.')return {data:{schema:1,next:1,clips:[]},updateTime:null};throw e;}
+ const payload=doc.fields?.masterRolePlay?.stringValue;
+ if(!payload)throw Error('Fila de voz inválida.');
+ const data=await decrypt(payload,room.secret);
+ if(data.schema!==1||!Number.isSafeInteger(data.next)||data.next<1||!Array.isArray(data.clips)||data.clips.length>VOICE_MAX_CLIPS)throw Error('Fila de voz inválida.');
+ return {data,updateTime:doc.updateTime};
+}
+export async function sendRoomVoice(room,clip,{id=randomHex(16),now=()=>Date.now()}={}){
+ const audio=validateVoiceClip(clip);
+ if(!/^[a-f0-9]{32}$/i.test(id))throw Error('Identificador de áudio inválido.');
+ for(let attempt=0;attempt<6;attempt++){
+  const {data,updateTime}=await readRoomVoice(room);
+  const duplicate=data.clips.find(c=>c.id===id);if(duplicate)return duplicate;
+  const time=now(),message={...audio,id,author:room.player,seq:data.next,at:time};
+  const next={schema:1,next:data.next+1,clips:[...data.clips.filter(c=>Number.isFinite(c.at)&&c.at>=time-VOICE_TTL_MS),message].slice(-VOICE_MAX_CLIPS)};
+  try{
+   const suffix=updateTime?'?currentDocument.updateTime='+encodeURIComponent(updateTime):'?currentDocument.exists=false';
+   await req(voiceAddress(room)+suffix,'PATCH',await sealRoom(next,room.secret));return message;
+  }catch(e){if(!e.message.includes('A sala mudou')||attempt===5)throw e;}
+ }
+ throw Error('Não foi possível enviar o áudio.');
+}
+export function newVoiceMessages(data,after,player,members,now=Date.now()){
+ if(!Number.isSafeInteger(after)||!Array.isArray(data?.clips))return [];
+ return data.clips.filter(c=>Number.isSafeInteger(c.seq)&&c.seq>after&&c.author!==player&&members.includes(c.author)&&Number.isFinite(c.at)&&c.at>=now-VOICE_TTL_MS).sort((a,b)=>a.seq-b.seq).flatMap(c=>{
+  try{return [{...validateVoiceClip(c),id:c.id,author:c.author,seq:c.seq,at:c.at}];}catch{return [];}
+ });
+}

@@ -1,7 +1,7 @@
 import {campaign,questsById} from './campaign.js?v=20261222-5';
 import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261222-5';
 import {mapArt,tileStyle} from './art.js';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence,cooperativeMode,roundEntry,roundStatus,canDeclare,roomRoundAction,serviceCooperativeRound,allSubmitted,visibleRoundLines} from './rooms.js?v=20261229-3';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence,cooperativeMode,roundEntry,roundStatus,canDeclare,roomRoundAction,serviceCooperativeRound,allSubmitted,visibleRoundLines,readRoomVoice,sendRoomVoice,newVoiceMessages} from './rooms.js?v=20261229-4';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js?v=20261222-5';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js';
 import {testGroq,narrate,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261222-5';
@@ -12,17 +12,20 @@ import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,
 import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState} from './actions.js?v=20261222-5';
 import {skillModifier,skillBonus} from './adjudication.js?v=20261222-5';
 import {animateD20,settledD20} from './dice-overlay.js?v=20261222-5';
-import {createOpeningMusic} from './opening-music.js?v=20261229-3';
+import {createOpeningMusic} from './opening-music.js?v=20261229-4';
+import {createVoiceRecorder,createVoicePlayback,microphoneAvailable} from './voice.js?v=20261229-4';
 const root=document.getElementById('app');
 const LOCAL='masterroleplay.save.v1',ROOM='masterroleplay.room.v1',KEY='masterroleplay.groqKey',PROFILES='masterroleplay.profiles.v1',SEQUENCE='masterroleplay.sequence.v1';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
-const openingMusic=createOpeningMusic({enabled:read('masterroleplay.openingMusic')!==false,onPreference:v=>save('masterroleplay.openingMusic',v)});
+// The new default is music ON; subsequent deliberate mute changes are saved.
+const MUSIC='masterroleplay.openingMusic.v2';
+const openingMusic=createOpeningMusic({enabled:read(MUSIC)!==false,onPreference:v=>save(MUSIC,v)});
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state=read(LOCAL);if(!validSave(state))state=null;
 else if(state.revision===0&&!state.log.some(l=>l.intro)){const fresh=newGame(state.party[0]);state.log=fresh.log;state.npcNames??={};save(LOCAL,state);}
 let profiles=Array.from({length:4},(_,i)=>{const p=read(PROFILES)?.[i];return p&&typeof p.name==='string'&&classes[p.classId]?p:null});
-let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedNPC='',selectedTarget='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null,composerOpen=false,frameLines=null,frameRoll=null,storyIndex=0,dialogueCollapsed=false;
+let room=null,remote=null,screen='home',overlay=null,selectedSlot=0,editingSlot=0,selectedClass='guerreiro',selectedAppearance='masculine',profileName='',joinCode='',mode='action',draft='',selectedNPC='',selectedTarget='',pending=null,busy=false,rolling=false,notice='',aiText='',storyOffset=0,polling=false,rollResult=null,frameLines=null,frameRoll=null,storyIndex=0,dialogueCollapsed=false;
 let keyDraft=null,typingTimer=null,typingKey='',typingChars=[],typingCount=0,typingNode=null,cardKey='',motionUntil=0,readKeys=new Set(),castEntrance=null;
 const current=()=>room?remote?.game:state;
 const inRound=()=>!!(room&&cooperativeMode(remote));
@@ -48,7 +51,77 @@ const profile=()=>profiles[selectedSlot];
 let buildDraft=recommendedBuild(selectedClass);
 const profileBuild=p=>validBuild(p.classId,p.build)?p.build:recommendedBuild(p.classId);
 const raceName=h=>races[h.race||h.build?.race]?.name||'Humano';
-const nav=()=>'<header class="top"><button type="button" class="brand" data-action="home" aria-label="Menu inicial"><span class="brand-mark">M</span><strong>Master<span>Role</span>Play</strong></button><div class="top-side">'+(screen==='game'?'<span class="mode-indicator"><i></i>'+(room?'Cooperativo':'Solo')+'</span>':'')+((screen!=='game')?act(openingMusic.enabled?'♪':'♩','opening-music','aria-label="Alternar música da abertura" aria-pressed="'+openingMusic.enabled+'"',false,'icon-button'):'')+act('⚙','settings','',false,'icon-button')+'</div></header>';
+// Voice state is separate from the game and never re-renders the action
+// composer while the player is typing or holding the microphone.
+let voiceRoom=null,voiceSession=0,voiceCursor=null,voicePollingSession=null,voiceCaptureRoom=null,voicePointer=null,voicePhase='idle',voiceFeedback='',voiceFeedbackTimer=null,voiceDeferredRender=false;
+const micIcon='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>';
+const speakerIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
+function voiceLabel(){
+ const p=voicePlayback.state;
+ if(voicePhase==='permission')return 'Permitir mic';
+ if(voicePhase==='recording')return 'Gravando…';
+ if(voicePhase==='finishing')return 'Enviando…';
+ if(p.blocked)return 'Ouvir áudio';
+ if(p.current){const name=remote?.game?.party?.find(h=>h.id===p.current.author)?.name||'Jogador';return name+(p.waiting?' +'+p.waiting:'');}
+ return '';
+}
+function voiceControls(){
+ if(!room)return '';
+ return '<div class="voice-controls"><span class="voice-status" role="status" aria-live="polite">'+esc(voiceLabel())+'</span>'+act(speakerIcon,'voice-play','aria-label="Ouvir mensagens da sala" title="Ouvir mensagens da sala" '+(voicePlayback.state.blocked?'':'hidden'),false,'icon-button voice-play')+act(micIcon,'voice-hold','aria-label="Segure para falar na sala, até 5 segundos" title="'+(microphoneAvailable()?'Segure para falar · até 5 segundos':'Microfone indisponível neste navegador')+'" aria-pressed="'+(voicePhase==='recording')+'"',!microphoneAvailable(),'icon-button voice-hold '+(voicePhase==='recording'?'recording':''))+'</div><div class="voice-feedback" role="status" '+(voiceFeedback?'':'hidden')+'>'+esc(voiceFeedback)+'</div>';
+}
+function updateVoiceUI(){
+ const label=root.querySelector('.voice-status'),button=root.querySelector('.voice-hold'),play=root.querySelector('.voice-play'),feedback=root.querySelector('.voice-feedback');
+ if(label){label.textContent=voiceLabel();label.title=label.textContent;}
+ if(button){button.classList.toggle('recording',voicePhase==='recording');button.setAttribute('aria-pressed',String(voicePhase==='recording'));}
+ if(play)play.hidden=!voicePlayback.state.blocked;
+ if(feedback){feedback.textContent=voiceFeedback;feedback.hidden=!voiceFeedback;}
+}
+function voiceNote(message){
+ voiceFeedback=message;updateVoiceUI();clearTimeout(voiceFeedbackTimer);
+ voiceFeedbackTimer=setTimeout(()=>{voiceFeedback='';updateVoiceUI()},4500);
+}
+const voicePlayback=createVoicePlayback({onState:p=>{openingMusic.duck(p.playing||voicePhase!=='idle');updateVoiceUI();},onError:voiceNote});
+const voiceRecorder=createVoiceRecorder({
+ onState:phase=>{voicePhase=phase;voicePlayback.suspend(phase!=='idle');openingMusic.duck(phase!=='idle'||voicePlayback.state.playing);updateVoiceUI();if(voiceDeferredRender&&phase!=='permission'&&phase!=='recording'){voiceDeferredRender=false;render();}},
+ onError:voiceNote,
+ onClip:async clip=>{
+  const target=voiceCaptureRoom;
+  if(!target||target!==room)return;
+  await sendRoomVoice(target,clip);
+  if(target===room)voiceNote('Áudio enviado.');
+ }
+});
+function syncVoiceRoom(){
+ if(room===voiceRoom)return;
+ voiceSession++;voiceRoom=room;voiceCursor=null;voiceCaptureRoom=null;voicePointer=null;voiceDeferredRender=false;voicePlayback.reset();voiceRecorder.cancel();
+ clearTimeout(voiceFeedbackTimer);voiceFeedback='';
+ if(room)void pollVoice();
+}
+async function pollVoice(){
+ const target=voiceRoom,token=voiceSession;
+ if(!target||target!==room||voicePollingSession===token)return;
+ voicePollingSession=token;
+ try{
+  const {data}=await readRoomVoice(target);
+  if(token!==voiceSession||room!==target)return;
+  if(voiceCursor!==null)voicePlayback.enqueue(newVoiceMessages(data,voiceCursor,target.player,remote?.members||[]));
+  voiceCursor=Math.max(voiceCursor??0,data.next-1);
+ }catch{/* Voice failures cannot interrupt the game. Keep the cursor for retry. */}
+ finally{if(voicePollingSession===token)voicePollingSession=null;}
+}
+function voicePress(pointer){
+ if(!room||voicePhase!=='idle'||!microphoneAvailable())return;
+ voiceCaptureRoom=room;voicePointer=pointer;void voiceRecorder.press();
+}
+function voiceRelease(pointer,discard=false){
+ if(voicePointer!==pointer)return;
+ voicePointer=null;voiceRecorder.release(discard);
+}
+function musicButton(style='icon-button'){
+ const label=openingMusic.enabled?'Desligar música':'Ligar música';
+ return act(openingMusic.enabled?'♪':'♩','opening-music','aria-label="'+label+'" title="'+label+'" aria-pressed="'+openingMusic.enabled+'"',false,style+(openingMusic.enabled?' music-on':''));
+}
+const nav=()=>'<header class="top"><button type="button" class="brand" data-action="home" aria-label="Menu inicial"><span class="brand-mark">M</span><strong>Master<span>Role</span>Play</strong></button><div class="top-side">'+(screen==='game'?'<span class="mode-indicator"><i></i>'+(room?'Cooperativo':'Solo')+'</span>':'')+((screen!=='game')?musicButton():'')+voiceControls()+act('⚙','settings','',false,'icon-button')+'</div></header>';
 function locationArt(id,extra=''){return '<div class="scene-visual '+extra+'"><div class="scene-paint" style=\''+tileStyle('scene',id)+'\'></div></div>'}
 function home(){
  return '<main class="home-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="home-content"><div class="home-kicker">MASTERROLEPLAY</div><h1>Os Sinos<br><em>de Âmbar</em></h1><p>'+esc(campaign.premise)+'</p><div class="home-buttons">'+(state?act('Continuar aventura','resume-solo','',false,'primary'):'')+act(state?'Nova aventura':'Jogar','roster','',false,state?'secondary':'primary')+act('Criar personagem','new-profile','',false,'secondary')+act('Meus personagens','roster','',false,'quiet')+(read(ROOM)?act('Retomar sala online','resume-room','',busy,'secondary'):'')+'</div><span class="home-foot">Uma campanha de fantasia · 1–4 aventureiros</span></section><div class="home-cast">'+['guerreiro','mago','barbaro'].map(id=>img('hero',id,'home-hero',classes[id].name)).join('')+'</div></main>';
@@ -205,16 +278,16 @@ function stageCast(s){
 function composer(s){
  const h=myHero(s),c=classes[h.classId],b=s.combat,loc=campaign.locations[s.location],last=storyIndex>=storyPages(s).length-1,ready=mine()&&!busy&&!s.ending&&last&&!narratorPending()&&readPage(s),waiting=room&&!everyoneSeen(remote);
  if(!loc.npcs.includes(selectedNPC))selectedNPC=loc.npcs[0]||'';
- const availableTargets=speechTargets(s,h.id).map(t=>({...t,name:t.ref.kind==='npc'?visibleNpcName(s,t.ref.id):t.name}));if(!availableTargets.some(t=>t.value===selectedTarget))selectedTarget=availableTargets[0]?.value||'';
+ const availableTargets=speechTargets(s,h.id).map(t=>({...t,name:t.ref.kind==='npc'?visibleNpcName(s,t.ref.id):t.name}));if(!availableTargets.some(t=>t.value===selectedTarget))selectedTarget=availableTargets[0]?.value||'';if(mode==='speech'&&!availableTargets.length)mode='action';
  const message=narratorPending()||busy?'Mestre preparando a cena…':!last?'Leia a cena':inRound()&&remote.round?(allSubmitted(remote)?'Mestre resolvendo a rodada…':roundStatus(remote,room.player)==='submitted'?'Ação registrada · aguardando os demais':roundStatus(remote,room.player)==='declared'?'Sua ação foi declarada':'Declare sua ação em segredo'):room&&waiting?'Leitura '+seenCount(remote)+'/'+remote.members.length:inRound()?'Declare sua ação em segredo':room&&!myTurn()?'Turno de '+h.name:'Vez de '+h.name;
  if(b){
   const p=b.positions[h.id],distance=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y),canHit=distance<=c.range,a=archetypes[h.classId].abilities;
   return '<div class="scene-controls battle-controls"><div class="control-status"><span>'+esc(message)+'</span><span>Distância '+distance+' · alcance '+c.range+'</span></div><div class="battle-commands">'+act('Posição','open-arena','',!ready||b.moved,'secondary')+act(a[0].name,'attack','',!ready||!canHit,'primary')+act('Poderes','open-powers','',!ready,'secondary')+act('Defender','guard','',!ready,'secondary')+'</div></div>';
  }
- if(inRound()&&roundStatus(remote,room.player)==='submitted')return '<div class="scene-controls"><div class="control-status"><span>'+esc(message)+'</span><span>'+esc(h.name)+'</span></div><div class="action-bar">'+act('Minha ação','my-round','',false,'secondary')+'</div></div>';
- if(!composerOpen)return '<div class="scene-controls"><div class="control-status"><span>'+esc(message)+'</span><span>'+esc(h.name)+' · '+h.hp+' PV</span></div><div class="action-bar">'+act('✦ Ação','mode','data-mode="action"',!ready,'primary')+act('▱ Fala','mode','data-mode="speech"',!ready||!availableTargets.length,'secondary')+(s.party.length>1?act('Passar vez','pass','',!ready,'quiet pass-turn'):'')+'</div></div>';
+ const submitted=inRound()&&roundStatus(remote,room.player)==='submitted';
  const targets=availableTargets.map(t=>'<option value="'+esc(t.value)+'" '+(t.value===selectedTarget?'selected':'')+'>'+esc(t.name)+'</option>').join('');
- return '<div class="scene-controls writing"><form id="composer"><div class="composer-options"><div class="mode-switch">'+act('Ação','mode','data-mode="action"',false,mode==='action'?'selected':'')+act('Fala','mode','data-mode="speech"',!availableTargets.length,mode==='speech'?'selected':'')+'</div>'+(mode==='speech'?'<label class="inline-label">Para <select name="target" '+(!ready?'disabled':'')+'>'+targets+'</select></label>':'')+act('×','hide-composer','aria-label="Fechar entrada"',false,'close-mini')+'</div><div class="compose-row"><textarea name="intent" rows="1" maxlength="500" placeholder="'+(mode==='speech'?'O que você diz?':'O que seu personagem faz?')+'" '+(!ready?'disabled':'')+' required>'+esc(draft)+'</textarea><button class="send primary" type="submit" aria-label="Enviar ação ou fala" '+(!ready?'disabled':'')+'>↑</button></div></form></div>';
+ return '<div class="scene-controls writing permanent-composer"><form id="composer"><div class="control-status"><span>'+esc(message)+'</span>'+(submitted?act('Minha ação','my-round','',false,'quiet private-action'): '<span>'+esc(h.name)+' · '+h.hp+' PV</span>')+'</div><div class="composer-options"><div class="mode-switch">'+act('Ação','mode','data-mode="action" aria-pressed="'+(mode==='action')+'"',false,mode==='action'?'selected':'')+act('Fala','mode','data-mode="speech" aria-pressed="'+(mode==='speech')+'"',!availableTargets.length,mode==='speech'?'selected':'')+'</div>'+(mode==='speech'?'<label class="inline-label">Para <select name="target" '+(!ready?'disabled':'')+'>'+targets+'</select></label>':'')+(s.party.length>1?act('Passar','pass','aria-label="Passar vez"',!ready,'quiet compact-pass'):'')+'</div><div class="compose-row"><textarea name="intent" rows="1" maxlength="500" placeholder="'+(mode==='speech'?'O que você diz?':'O que seu personagem faz?')+'" '+(!ready?'disabled':'')+' required>'+esc(draft)+'</textarea><button class="send primary" type="submit" aria-label="Enviar ação ou fala" '+(!ready?'disabled':'')+'>↑</button></div></form></div>';
+
 }
 function arena(s){
  const b=s.combat,h=activeHero(s),e=campaign.enemies[b.enemy.id],p=b.positions[h.id];
@@ -228,10 +301,10 @@ function campaignOpening(s,p){
  return '<main class="campaign-opening"><section class="opening-panel">'+
   '<div class="opening-illustration">'+locationArt(scene)+'<div class="opening-art-shade"></div><small class="opening-chapter">Os Sinos de Âmbar · Prólogo</small></div>'+
   '<div class="opening-copy"><div class="opening-heading"><h1>'+esc(title)+'</h1><small>'+ (index+1)+'/'+total+'</small></div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div>'+
-  '<div class="opening-footer">'+(index>0?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+act(openingMusic.enabled?'♪':'♩','opening-music','aria-label="'+(openingMusic.enabled?'Alternar música da abertura':'Ativar música da abertura')+'" title="Música da abertura" aria-pressed="'+openingMusic.enabled+'"',false,'opening-back')+'</div></section></main>';
+  '<div class="opening-footer">'+(index>0?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+musicButton('opening-back')+'</div></section></main>';
 }
 function game(){
- const s=current(),page=pageCurrent(s);if(page.intro){castEntrance=null;motionUntil=0;return campaignOpening(s,page);}const pair=battlePair(s,page);if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(composerOpen?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
+ const s=current(),page=pageCurrent(s);if(page.intro){castEntrance=null;motionUntil=0;return campaignOpening(s,page);}const pair=battlePair(s,page);if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(!s.combat?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
 }
 function mapView(s){
  const l=campaign.locations[s.location];return '<div class="map-art"><img src="'+mapArt+'" alt="Mapa ilustrado de Véspera">'+Object.entries(campaign.locations).map(([id,v])=>{const known=accessible(s,id),can=l.routes.includes(id)&&known&&canStructured()&&!s.combat&&!s.ending;return act(known?v.icon:'?','travel','data-id="'+id+'" style="left:'+v.x+'%;top:'+v.y+'%" title="'+esc(known?v.name:'Local não descoberto')+'"',!can,'map-pin '+(id===s.location?'here':known?'known':'unknown'))}).join('')+'</div><div class="map-legend"><b>'+esc(l.name)+'</b><span>Escolha uma rota</span></div><div class="route-list">'+l.routes.filter(id=>accessible(s,id)).map(id=>act(esc(campaign.locations[id].name),'travel','data-id="'+id+'"',!canStructured()||!!s.combat||!!s.ending,'route')).join('')+(!l.routes.some(id=>accessible(s,id))?'<p>Complete a missão local para desbloquear caminhos.</p>':'')+'</div>';
@@ -245,7 +318,7 @@ function catalog(s){
  return '<h3>Pessoas encontradas</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',visibleNpcName(s,id))+'<b>'+esc(visibleNpcName(s,id))+'</b></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).filter(([id])=>id!=='corven'||!!s.quests.q10||s.combat?.enemy.id==='corven').map(([id,e])=>'<article>'+sprite('enemy',id,visibleText(s,e.name),null,'battle','catalog-standee')+'<b>'+esc(visibleText(s,e.name))+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(visibleText(s,e.desc))+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!canStructured()||!!s.combat||!!s.ending)+'</article>').join('');
 }
 function ending(s){const total=Object.values(s.rep).reduce((a,b)=>a+b,0);return s.ending?'<h3>'+campaign.endings.find(e=>e.id===s.ending).name+'</h3><p>'+campaign.endings.find(e=>e.id===s.ending).desc+'</p>':campaign.endings.map(e=>act('<b>'+e.name+'</b><small>'+e.desc+'</small>','end','data-id="'+e.id+'"',!canStructured()||total<e.need,'choice')).join('')}
-function settings(){return '<form id="keyform"><label>Chave Groq do mestre<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??groqKey())+'"></label><p class="hint">Mestre vivo: ações livres, testes contextuais e conversas com memória persistente. A chave do Oráculo é reutilizada neste navegador quando não há chave própria. No cooperativo, o anfitrião deve conectar a Groq e manter a sala aberta. Cada jogador vê somente sua intenção e seus dados durante a rodada. Novas salas cifram a tentativa para o autor e o mestre; o anfitrião é o mestre confiável. A chave nunca é salva na sala. Os modelos disponíveis são selecionados automaticamente; em caso de limite, o mestre alterna os modelos e aguarda a renovação da cota, preservando a tentativa.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+((screen!=='game'||!!current()&&!!pageCurrent(current()).intro)?act(openingMusic.enabled?'Silenciar música':'Ativar música','opening-music'):'')+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
+function settings(){return '<form id="keyform"><label>Chave Groq do mestre<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??groqKey())+'"></label><p class="hint">Mestre vivo: ações livres, testes contextuais e conversas com memória persistente. A chave do Oráculo é reutilizada neste navegador quando não há chave própria. No cooperativo, o anfitrião deve conectar a Groq e manter a sala aberta. Cada jogador vê somente sua intenção e seus dados durante a rodada. Novas salas cifram a tentativa para o autor e o mestre; o anfitrião é o mestre confiável. A chave nunca é salva na sala. Os modelos disponíveis são selecionados automaticamente; em caso de limite, o mestre alterna os modelos e aguarda a renovação da cota, preservando a tentativa.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+((screen!=='game'||!!current()&&!!pageCurrent(current()).intro)?act(openingMusic.enabled?'Desligar música':'Ligar música','opening-music'):'')+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
 function rollView(){
  if(!pending)return '<p>Nenhum teste pendente.</p>';
  const h=activeHero(current()),p=pending,r=p.result;
@@ -286,6 +359,8 @@ function modal(){
  return '<div class="overlay"><section class="modal '+(wide?'wide-modal':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="modal-head"><h2>'+title+'</h2>'+act('×','close','aria-label="Fechar"',rolling,'close')+'</div><div class="modal-body">'+body+'</div></section></div>';
 }
 function render(){
+ syncVoiceRoom();
+ if(room&&['permission','recording'].includes(voicePhase)&&root.querySelector('.voice-hold')){voiceDeferredRender=true;return;}
  const was=document.activeElement?.getAttribute('name'),oldScroll=root.querySelector('.modal-body')?.scrollTop||0;
  root.innerHTML=nav()+(screen==='home'?home():screen==='roster'?roster():screen==='edit'?edit():screen==='world'?world():screen==='lobby'?lobby():game())+modal()+(notice?'<div role="status" class="toast">'+esc(notice)+act('×','dismiss','',false,'close')+'</div>':'');
  openingMusic.sync(screen!=='game'||!!current()&&!!pageCurrent(current()).intro);
@@ -298,7 +373,7 @@ function notify(text){notice=text;render()}
 function open(kind,id){overlay={kind,id};render()}
 function clearOverlay(){if(currentSequence()&&screen==='game'&&overlay?.kind!=='settings')return;overlay=null;pending=null;render()}
 function toHome(){room=null;remote=null;screen='home';overlay=null;pending=null;busy=false;render()}
-function initGame(){castEntrance=null;typingKey='';readKeys.clear();cardKey='';motionUntil=0;screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';composerOpen=false;rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:frameLines?.some(l=>l.kind==='dado')?state?.lastRoll||null:null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
+function initGame(){castEntrance=null;typingKey='';readKeys.clear();cardKey='';motionUntil=0;screen='game';dialogueCollapsed=false;draft='';mode='action';selectedNPC='';selectedTarget='';rollResult=null;frameLines=room?null:state?.log.filter(l=>l.revision===state.revision);if(!frameLines?.length)frameLines=null;frameRoll=room?null:frameLines?.some(l=>l.kind==='dado')?state?.lastRoll||null:null;storyIndex=room&&remote.frame?.seen?.includes(room.player)?Math.max(0,storyPages(remote.game).length-1):0;overlay=null;aiText='';render()}
 const waitSeconds=seq=>Math.max(0,Math.ceil(((seq?.retryAt||0)-Date.now())/1000));
 const waitLabel=seq=>{const secs=waitSeconds(seq);return secs>=3600?Math.ceil(secs/3600)+' h':secs>=60?Math.ceil(secs/60)+' min':secs+' s';};
 function retryStatus(seq){
@@ -319,10 +394,10 @@ function sequenceModal(seq){
  return '<div class="overlay sequence-overlay"><section class="modal sequence-modal" role="dialog" aria-modal="true" aria-label="Teste de perícia"><div class="modal-head"><h2>'+esc(h.name)+' · Teste '+(idx+1)+'/'+steps.length+'</h2></div><div class="modal-body"><p class="sequence-intent">'+esc(seq.action.text)+'</p>'+ (previous&&(next||seq.phase==='complete')?'<div class="sequence-history">'+previous+'</div>':'')+planList+'<h3>'+esc(step.label)+'</h3>'+(next?'<p>'+esc(step.reason||'Há risco real nesta etapa.')+'</p>'+details+'<small>Modificador da ficha '+signed(skillModifier(h,step.skill))+' · nível '+signed(Math.floor(h.level/2))+'</small>':center)+retryStatus(seq)+'<div class="sequence-buttons">'+(next?act('Rolar d20','sequence-roll','',locked,'primary')+(!results.length?act('Cancelar tentativa','sequence-cancel','',locked,'quiet'):''):act(seq.retryAt&&waitSeconds(seq)>0?'Aguardando a cota…':narrating||busy?'Mestre narrando…':seq.phase==='complete'?'Retomar narração':inRound()?'Confirmar resultado':'Continuar · narrar resultado','sequence-advance','',locked||narrating,'primary'))+(owner&&seq.error&&!busy?act('Configurações','settings','',false,'quiet'):'')+(!owner?'<small>Aguardando '+esc(h.name)+'</small>':'')+'</div></div></section></div>';
 }
 function acceptSoloResult(r){
- if(r.game){state=r.game;save(LOCAL,state);soloSequence=null;save(SEQUENCE,null);frameLines=state.log.filter(l=>l.revision===state.revision);frameRoll=frameLines.find(l=>l.kind==='dado')?.roll||null;storyIndex=0;storyOffset=0;dialogueCollapsed=false;composerOpen=false;overlay=null;draft='';}
+ if(r.game){state=r.game;save(LOCAL,state);soloSequence=null;save(SEQUENCE,null);frameLines=state.log.filter(l=>l.revision===state.revision);frameRoll=frameLines.find(l=>l.kind==='dado')?.roll||null;storyIndex=0;storyOffset=0;dialogueCollapsed=false;overlay=null;draft='';}
  else {soloSequence=r.sequence;if(r.error){soloSequence.error=r.retryAt?groqRetryMessage({kind:r.retryKind}):r.error;if(r.retryAt){soloSequence.retryAt=r.retryAt;soloSequence.retryKind=r.retryKind;}}else{delete soloSequence.error;delete soloSequence.retryAt;delete soloSequence.retryKind;}save(SEQUENCE,soloSequence);}
 }
-function acceptRoomStage(result){const changed=result.game.revision!==remote.game.revision;remote=result;if(result.frame?.narrationError?.actor===room.player&&!result.sequence){notice=result.frame.narrationError.message;draft=result.frame.narrationError.action?.text||draft;composerOpen=true;}if(changed){storyIndex=0;storyOffset=0;dialogueCollapsed=false;composerOpen=false;overlay=null;draft='';}}
+function acceptRoomStage(result){const changed=result.game.revision!==remote.game.revision;remote=result;if(result.frame?.narrationError?.actor===room.player&&!result.sequence){notice=result.frame.narrationError.message;draft=result.frame.narrationError.action?.text||draft;}if(changed){storyIndex=0;storyOffset=0;dialogueCollapsed=false;overlay=null;draft='';}}
 function retainSoloError(e){
  if(!soloSequence)return;
  if(isGroqUnavailable(e)){Object.assign(soloSequence,{error:groqRetryMessage(e),retryAt:e.retryAt,retryKind:e.kind,...(e.preparedPlan?{preparedPlan:e.preparedPlan}:{})});notice='';}
@@ -338,11 +413,11 @@ async function startStagedAction(action){
   if(inRound())acceptRoomStage(await roomRoundAction(room,{type:'begin',revision:remote.game.revision,action}));
   else if(room)acceptRoomStage(await roomSequenceAction(room,{type:'begin',revision:remote.game.revision,action},stageOptions()));
   else acceptSoloResult(await prepareStagedTurn(groqKey(),state,action));
-  if(currentSequence())composerOpen=false;
+  
   if(currentSequence()||!room||!remote.frame?.narrationError)draft='';
   return true;
  }catch(e){
-  if(!room&&isGroqUnavailable(e)){retainSoloError(e);composerOpen=false;return true;}
+  if(!room&&isGroqUnavailable(e)){retainSoloError(e);return true;}
   if(!room){soloSequence=null;save(SEQUENCE,null);}
   notice=e.message+' A tentativa não foi iniciada.';return false;
  }finally{busy=false;render();}
@@ -357,9 +432,9 @@ async function sequenceCommand(command){
   else if(command==='retry'){if(!groqKey())throw Error('Configure a chave Groq para retomar.');acceptSoloResult(await prepareStagedTurn(groqKey(),state,seq.action,{preparedPlan:seq.preparedPlan}));}
   else if(command==='roll'){rollNextStage(state,soloSequence);save(SEQUENCE,soloSequence);}
   else if(command==='advance'){if(!groqKey())throw Error('Conecte a Groq para continuar a mesma jogada.');acceptSoloResult(await advanceStagedTurn(groqKey(),state,soloSequence));}
-  else {draft=seq.action.text;soloSequence=null;save(SEQUENCE,null);composerOpen=true;}
-  if(command==='advance'&&inRound()&&!currentSequence())composerOpen=false;
-  if(command==='cancel'&&room){draft=seq.action.text;composerOpen=true;}
+  else {draft=seq.action.text;soloSequence=null;save(SEQUENCE,null);}
+  
+  if(command==='cancel'&&room){draft=seq.action.text;}
   if(command==='roll'){rolling=true;render();await animateD20(root.querySelector('#amber-d20'));rolling=false;}
  }catch(e){
   if(!room&&['retry','advance'].includes(command)){retainSoloError(e);}
@@ -385,7 +460,7 @@ async function dispatch(action,{close=true,renderAfter=true}={}){
    if(usesLiveDirector(action)&&!master()){notice='Conecte a Groq nas configurações para usar o mestre vivo. Nada foi executado.';overlay={kind:'settings'};keyDraft=groqKey();return false;}
    const next=usesLiveDirector(action)?await master()(state,action):reduce(state,action);frameLines=next.log.filter(l=>l.revision===revision+1);
    state=next;frameRoll=frameLines.find(l=>l.kind==='dado')?.roll||null;if(!save(LOCAL,state))notice='O navegador não conseguiu salvar; exporte o progresso.';}
-  storyOffset=0;storyIndex=0;dialogueCollapsed=false;composerOpen=false;rollResult=['quest','free','attack'].includes(action.type);
+  storyOffset=0;storyIndex=0;dialogueCollapsed=false;rollResult=['quest','free','attack'].includes(action.type);
   if(close){overlay=null;pending=null;}
   return true;
  }catch(e){notice=e.message+' A tentativa não foi registrada.';return false;}finally{busy=false;if(renderAfter)render();}
@@ -409,6 +484,8 @@ root.addEventListener('change',async e=>{
 });
 root.addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,id=b.dataset.id;
+ if(a==='voice-hold')return;
+ if(a==='voice-play'){voicePlayback.resume();return}
  if(a==='opening-music'){openingMusic.toggle();render();return}
  if(screen==='game'&&current()&&pageCurrent(current()).intro&&(a==='next-story'||a==='prev-story'))openingMusic.retry();
  if(a==='home'){if(!busy&&!rolling)toHome();return}
@@ -446,7 +523,7 @@ root.addEventListener('click',async e=>{
  if(a==='resume-solo'){if(state){room=null;remote=null;initGame()}return}
  if(a==='create-room'){await beginRoom();return}
  if(a==='join-menu'){open('join');return}
- if(a==='resume-room'){busy=true;try{let r=read(ROOM),result=await openRoom(r);if(!result.data.members.includes(r.player))throw Error('Participante não reconhecido.');room=r;remote=result.data;screen=remote.started?'game':'lobby';castEntrance=null;storyOffset=0;storyIndex=0;composerOpen=false;overlay=null;}catch(err){notice=err.message;}finally{busy=false;render()}return}
+ if(a==='resume-room'){busy=true;try{let r=read(ROOM),result=await openRoom(r);if(!result.data.members.includes(r.player))throw Error('Participante não reconhecido.');room=r;remote=result.data;screen=remote.started?'game':'lobby';castEntrance=null;storyOffset=0;storyIndex=0;overlay=null;}catch(err){notice=err.message;}finally{busy=false;render()}return}
  if(a==='start-room'){if(await dispatch({type:'start'}))initGame();return}
  if(a==='leave'){toHome();return}
  if(a==='copy'){try{await navigator.clipboard.writeText(inviteFor(room));notify('Convite copiado.')}catch{notify('Copie o convite manualmente.')}return}
@@ -465,9 +542,8 @@ root.addEventListener('click',async e=>{
  if(a==='ack'){if(revealPage()||Date.now()<motionUntil)return;if(room&&!narratorPending()&&storyIndex>=storyPages(current()).length-1){busy=true;try{remote=await roomAction(room,{type:'ack',revision:remote.frame.revision});}catch(err){notice=err.message;}finally{busy=false;render()}}return}
  if(a==='preview-action-card'){open('preview-action-card');return}
  if(a==='class-powers'){open('class-powers');return}
- if(a==='hide-composer'){composerOpen=false;render();return}
- if(a==='mode'){mode=b.dataset.mode;composerOpen=true;render();return}
- if(a==='target'){selectedNPC=id;selectedTarget='npc:'+id;mode='speech';composerOpen=true;render();return}
+ if(a==='mode'){mode=b.dataset.mode;render();return}
+ if(a==='target'){selectedNPC=id;selectedTarget='npc:'+id;mode='speech';render();return}
  if(a==='prepare-quest'){const q=questsById[id],choice=Number(b.dataset.choice),c=q.choices[choice];if(c.dc>20){await dispatch({type:'quest',id,choice});return;}pending={action:{type:'quest',id,choice},label:visibleText(current(),c.label),skill:c.skill,dc:c.dc};open('roll');return}
  if(a==='confirm-roll'&&pending&&!rolling&&!busy){
   const p=pending;rolling=true;
@@ -480,7 +556,7 @@ root.addEventListener('click',async e=>{
  if(a==='quest-result'){clearOverlay();return}
  if(a==='export'){const s=current();if(!s)return;const exported=room?{...s,log:visibleRoundLines(s.log,room.player),npcMemory:{},socialMemory:{},sceneHistory:{},incidents:[],lastRoll:null}:s;const blob=new Blob([JSON.stringify(exported,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='MasterRolePlay-save.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
  const commands={pass:{type:'pass'},hunt:{type:'hunt',id},'use-power':{type:'attack',ability:id},travel:{type:'travel',to:id},rest:{type:'rest'},potion:{type:'potion'},faction:{type:'joinFaction',id},move:{type:'move',x:Number(b.dataset.x),y:Number(b.dataset.y)},attack:{type:'attack'},power:{type:'attack',power:true},guard:{type:'guard'},end:{type:'ending',id}};
- if(a==='pass'&&inRound()){if(!mine()||!readPage(current())||storyIndex<storyPages(current()).length-1)return;busy=true;try{acceptRoomStage(await roomRoundAction(room,{type:'pass',revision:remote.game.revision}));composerOpen=false;}catch(e){notice=e.message;}finally{busy=false;render();}return}
+ if(a==='pass'&&inRound()){if(!mine()||!readPage(current())||storyIndex<storyPages(current()).length-1)return;busy=true;try{acceptRoomStage(await roomRoundAction(room,{type:'pass',revision:remote.game.revision}));}catch(e){notice=e.message;}finally{busy=false;render();}return}
  if(commands[a]){await dispatch(commands[a]);return}
 });
 root.addEventListener('submit',async e=>{
@@ -495,6 +571,22 @@ root.addEventListener('submit',async e=>{
   else await startStagedAction({type:'free',text});
  }
 });
+root.addEventListener('pointerdown',e=>{
+ const b=e.target.closest?.('[data-action="voice-hold"]');
+ if(!b||b.disabled||e.button!==undefined&&e.button!==0)return;
+ e.preventDefault();voicePress(e.pointerId);
+});
+root.addEventListener('contextmenu',e=>{if(e.target.closest?.('[data-action="voice-hold"]'))e.preventDefault();});
+window.addEventListener('pointerup',e=>voiceRelease(e.pointerId));
+window.addEventListener('pointercancel',e=>voiceRelease(e.pointerId,true));
+window.addEventListener('blur',()=>{if(voicePointer!==null)voiceRelease(voicePointer,true);});
+root.addEventListener('keydown',e=>{
+ if(e.target.closest?.('[data-action="voice-hold"]')&&[' ','Enter'].includes(e.key)&&!e.repeat){e.preventDefault();voicePress('keyboard');}
+});
+window.addEventListener('keyup',e=>{if([' ','Enter'].includes(e.key))voiceRelease('keyboard')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&voicePointer!==null)voiceRelease(voicePointer,true);});
+document.addEventListener('click',()=>{if(voicePlayback.state.blocked)voicePlayback.resume();},true);
+setInterval(pollVoice,1800);
 document.addEventListener('pointerdown',()=>openingMusic.retry(),{passive:true});
 document.addEventListener('click',()=>openingMusic.retry(),true);
 document.addEventListener('keydown',()=>openingMusic.retry());
@@ -511,7 +603,7 @@ setInterval(async()=>{if(!room||busy||rolling||polling)return;polling=true;const
  const roundChanged=JSON.stringify(result.round)!==JSON.stringify(remote.round),ownRoundChanged=JSON.stringify(roundEntry(result,target.player))!==JSON.stringify(roundEntry(remote,target.player));
  const sequenceChanged=JSON.stringify(result.sequence)!==JSON.stringify(remote.sequence);
  const moved=result.game.revision!==remote.game.revision,started=!remote.started&&result.started,receipts=JSON.stringify(result.frame?.seen)!==JSON.stringify(remote.frame?.seen),members=result.members.length!==remote.members.length,finalized=!!result.frame?.narrationPending!==!!remote.frame?.narrationPending;
- if(moved||started||receipts||members||finalized||sequenceChanged||roundChanged){remote=result;if(moved||finalized){storyIndex=0;dialogueCollapsed=false;composerOpen=false;overlay=null;}if(result.frame?.narrationFallback&&(moved||finalized))notice='Mestre Groq indisponível. Resultado oficial preservado.';if(result.frame?.narrationError?.actor===room.player&&(finalized||sequenceChanged)){notice=result.frame.narrationError.message+' A tentativa não foi registrada.';if(result.frame.narrationError.actor===room.player)draft=result.frame.narrationError.action?.text||draft;storyIndex=Math.max(0,storyPages(result.game).length-1);}if(started)initGame();else if(sequenceChanged||ownRoundChanged||moved||finalized||!overlay&&!document.activeElement?.matches('input,textarea,select')){
+ if(moved||started||receipts||members||finalized||sequenceChanged||roundChanged){remote=result;if(moved||finalized){storyIndex=0;dialogueCollapsed=false;overlay=null;}if(result.frame?.narrationFallback&&(moved||finalized))notice='Mestre Groq indisponível. Resultado oficial preservado.';if(result.frame?.narrationError?.actor===room.player&&(finalized||sequenceChanged)){notice=result.frame.narrationError.message+' A tentativa não foi registrada.';if(result.frame.narrationError.actor===room.player)draft=result.frame.narrationError.action?.text||draft;storyIndex=Math.max(0,storyPages(result.game).length-1);}if(started)initGame();else if(sequenceChanged||ownRoundChanged||moved||finalized||!overlay&&!document.activeElement?.matches('input,textarea,select')){
   render();
  }}
  }catch(e){notice='Conexão interrompida. Tentando reconectar…';}finally{polling=false;}},1800);

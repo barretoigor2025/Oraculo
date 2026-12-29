@@ -538,3 +538,30 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 /* The existing character strip retains the same layout; short state labels
    reveal readiness only, never the action text or dice. */
 .party-info .round-state{display:block;font-size:.62rem;line-height:1.05;color:#d6c69e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* One permanent, compact narrative composer. Preserve the approved stage. */
+.permanent-composer .control-status{margin:0;min-height:14px;line-height:1.15;gap:5px}
+.permanent-composer .control-status span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.permanent-composer .private-action,.permanent-composer .compact-pass{font-size:11px;padding:3px 6px;white-space:nowrap;flex:none}
+.permanent-composer .composer-options{min-width:0;gap:5px}
+.permanent-composer .inline-label{min-width:0;flex:1;justify-content:flex-end}
+.permanent-composer .inline-label select{min-width:0;width:100%;max-width:145px;text-overflow:ellipsis}
+.music-on{color:#f3d694;border-color:#c6a776}
+.voice-controls{display:flex;align-items:center;gap:4px;min-width:0}
+.voice-hold,.voice-play{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:4px;color:#e5d3af}
+.voice-play[hidden],.voice-feedback[hidden]{display:none}
+.voice-hold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.voice-hold.recording{background:#9a2b39;border-color:#f8aeb1;color:white;box-shadow:0 0 0 3px #bd303746}
+.voice-status{font-size:10px;color:#d8c7a6;max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.voice-status:empty{display:none}
+.voice-feedback{position:absolute;top:calc(52px + 5px);right:8px;background:#192a3aee;border:1px solid #c5a36c;padding:7px 10px;font-size:12px;max-width:min(290px,90vw);border-radius:7px;z-index:9;pointer-events:none}
+@media(max-width:550px){
+ .top:has(.voice-controls) .top-side{gap:4px;min-width:0}
+ .top:has(.voice-controls) .brand{gap:5px;flex:none}
+ .top:has(.voice-controls) .mode-indicator{display:none}
+ .voice-hold,.voice-play{width:33px;height:33px}
+ .voice-status{max-width:70px;font-size:9px}
+ .voice-feedback{top:48px}
+}
+@media(max-width:340px){.voice-status{max-width:45px}.permanent-composer .inline-label select{max-width:90px}.permanent-composer .compact-pass{font-size:10px;padding:2px}}
+.game-screen.is-writing #composer{grid-template-rows:auto auto 44px;gap:3px}

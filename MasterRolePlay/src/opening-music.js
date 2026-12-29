@@ -1,7 +1,7 @@
 // The same audio instance spans cover, character creation and the prologue.
 // A browser may require a user gesture before it permits audible playback.
 export function createOpeningMusic({makeAudio=()=>typeof Audio==='function'?new Audio(new URL('../assets/audio/beneath_the_northern_crown.mp3',import.meta.url).href):null,enabled=true,onPreference=()=>{},fadeMs=1400,schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),now=()=>Date.now()}={}){
- let active=false,audio=null,wanted=enabled,timer=null,generation=0;
+ let active=false,audio=null,wanted=enabled,timer=null,generation=0,ducked=false;
  const volume=.35;
  function clearFade(){generation++;if(timer!==null)cancel(timer);timer=null;}
  function play(){
@@ -9,7 +9,7 @@ export function createOpeningMusic({makeAudio=()=>typeof Audio==='function'?new 
   clearFade();
   try{
    if(!audio){audio=makeAudio();if(!audio)return;audio.loop=true;audio.preload='metadata';}
-   audio.volume=volume;
+   audio.volume=ducked?.08:volume;
    if(audio.paused){const result=audio.play();result?.catch?.(()=>{});}
   }catch{/* Playback restrictions never block the campaign. */}
  }
@@ -36,6 +36,7 @@ export function createOpeningMusic({makeAudio=()=>typeof Audio==='function'?new 
    if(active)play();else fade();
   },
   retry(){play();},
+  duck(value){ducked=!!value;if(active&&audio)try{audio.volume=ducked?.08:volume;}catch{}},
   toggle(){
    if(!active)return;
    wanted=!wanted;if(wanted)play();else stop();

@@ -103,3 +103,29 @@ A faixa de abertura existente começa na capa (o navegador pode exigir o primeir
 clique), permanece durante a criação de personagem, lobby e prólogo, e sofre
 fade-out de 1,4 segundo na entrada do cais. O botão de música mantém a preferência
 local.
+
+### Canal de voz da sala (rev. 20261229-4)
+
+O microfone no cabeçalho da sala cooperativa é um canal de conversa entre
+jogadores, independente das ações, testes, diálogos do personagem e da Groq.
+Segure para gravar, solte para enviar; o limite é 5 segundos (a gravação
+termina automaticamente). É necessário autorizar o microfone no navegador.
+Ao receber mensagens, o navegador reproduz em ordem de chegada, sem
+sobrepor clipes, e pausa a fila enquanto o próprio jogador grava. Se o
+navegador bloquear reprodução automática, aparece um botão para ouvir.
+A música de abertura permanece ligada por padrão e abaixa durante a voz.
+
+Cada sala possui uma fila de voz separada do documento da campanha, cifrada
+com a chave do convite. Não há transcrição nem envio de áudio ao mestre.
+A fila mantém até oito clipes de no máximo 40 KB cada; mensagens de mais de
+dois minutos são ignoradas e removidas da fila na próxima transmissão (não
+há exclusão automática do documento quando a sala fica ociosa). Ela não
+é um arquivo de voz histórico e uma nova conexão começa a escutar apenas
+novas mensagens. O navegador original pode exigir permissão de microfone ou
+um toque para liberar reprodução. Compatibilidade de formatos depende do
+navegador. O sistema não substitui autenticação por conta individual.
+
+O compositor narrativo mantém um único formato compacto, com os seletores
+Ação e Fala, campo de texto e envio sempre visíveis. Durante leitura,
+resolução ou espera, os campos ficam desabilitados até a próxima oportunidade;
+o combate tático conserva seus controles.
