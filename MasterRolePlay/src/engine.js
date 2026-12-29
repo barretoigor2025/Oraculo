@@ -1,3 +1,4 @@
+import {culturalEquipment,culturalAbilities} from './cultures.js?v=20261230-4';
 import {openQuests,arrivalLeads,revealLead} from './leads.js?v=20261229-7';
 import {campaign,questsById} from './campaign.js?v=20261229-7';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js?v=20261229-8';
@@ -29,7 +30,7 @@ export function createCharacter(name,classId,id=crypto.randomUUID(),appearance='
  if(build&&!validBuild(classId,build))throw Error('Distribua todos os pontos, treine duas perícias e escolha um talento de nível 1.');
  const {attributes,modifiers,hp,energy}=characterStats(classId,build);
  return {id,name:name.trim(),classId,appearance:appearance==='feminine'?'feminine':'masculine',attributes,race:build?.race||'humano',...(build?{build:structuredClone(build),talents:[build.talent]}:{talents:[]}),dailyUsed:false,level:1,xp:0,hp,maxHp:hp,energy,maxEnergy:energy,modifiers,
- inventory:[...c.gear,'Poção de viagem'],gold:20};
+ inventory:[...culturalEquipment(classId,build?.race||'humano',c.gear),'Poção de viagem'],gold:20};
 }
 export function newGame(hero){
  return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,npcNames:{},sceneObjects:{instrumento:{holder:null,location:'porto'}},log:[
@@ -44,7 +45,7 @@ export const accessible=(s,loc)=>!!campaign.locations[loc]&&(s.visited.includes(
 function addLog(s,kind,text,meta={}){if(!(['fala','acao'].includes(kind)&&meta.actor?.kind==='hero')){text=maskNpcNames(s,text);if(typeof meta.body==='string')meta={...meta,body:maskNpcNames(s,meta.body)};}s.log.push({day:s.day,location:s.location,kind,text,revision:s.revision+1,...meta}); if(s.log.length>160)s.log.shift();}
 function rememberScene(s,h,action,ok,plan=null){
  const body=action.text.trim(),normalized=body.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- const aggressive=plan?plan.incident==='assault':/\b(ataco|atacar|agredir|agrido|golpeio|golpear|soco|chuto|espanco|apunhalo|esfaqueio|matar|mato|bater|acertar|dou|solto|lanco|disparo|conjuro)\b/.test(normalized)&&/\b(cajado|cabeca|pessoa|homem|mulher|cara|magia|feitico|fogo|espada|machado|soco|npc|guarda|maira|olmo)\b/.test(normalized);
+ const aggressive=plan?plan.incident==='assault':/\b(ataco|atacar|agredir|agrido|golpeio|golpear|soco|chuto|espanco|apunhalo|esfaqueio|matar|mato|bater|acertar|dou|solto|lanco|disparo|conjuro)\b/.test(normalized)&&/\b(cajado|cabeca|pessoa|homem|mulher|cara|magia|feitico|fogo|espada|machado|martelo|soco|npc|guarda|maira|olmo)\b/.test(normalized);
  const witnesses=plan?.witnesses??campaign.locations[s.location].npcs;
  s.npcMemory??={};s.incidents??=[];
  const event={day:s.day,location:s.location,revision:s.revision+1,hero:h.id,text:body,success:ok,aggressive,witnesses:[...witnesses]};
@@ -81,7 +82,7 @@ export function battleRollSpec(s,action){
  const h=activeHero(s),c=classes[h.classId],ability=action.ability||(action.power===true?'encounter':'basic');
  if(!['basic','encounter','daily'].includes(ability)||h.classId==='novico'&&ability!=='basic')return null;
  const skill=h.classId==='ladrao'?'destreza':c.range===1?'vigor':h.classId==='mago'?'investigar':h.classId==='novico'?'percepcao':'destreza';
- return {skill,dc:campaign.enemies[s.combat.enemy.id].def-(ability!=='basic'?2:0),bonus:skillModifier(h,skill)+Math.floor(h.level/2)+talentEffects(h.classId,h.talents).accuracy,label:archetypes[h.classId].abilities[ability==='daily'?2:ability==='encounter'?1:0].name};
+ return {skill,dc:campaign.enemies[s.combat.enemy.id].def-(ability!=='basic'?2:0),bonus:skillModifier(h,skill)+Math.floor(h.level/2)+talentEffects(h.classId,h.talents).accuracy,label:culturalAbilities(h.classId,h.race||h.build?.race,archetypes[h.classId].abilities)[ability==='daily'?2:ability==='encounter'?1:0].name};
 }
 function startBattle(s,q,choice){
  const e=campaign.enemies[choice.enemy];
@@ -134,7 +135,7 @@ export function validSave(s){
 }
 // Única função mutadora de jogo. Retorna cópia: não altera o estado anterior.
 export function reduce(state,action,rng=Math.random){
- assert(validSave(state),'Estado inválido.');const s=structuredClone(state);restoreSceneObjects(s);const h=activeHero(s);
+ assert(validSave(state),'Estado inválido.');const s=structuredClone(state);restoreSceneObjects(s);for(const hero of s.party)hero.inventory=culturalEquipment(hero.classId,hero.race||hero.build?.race,hero.inventory);const h=activeHero(s);
  assert(action&&typeof action.type==='string','Ação inválida.');
  const sequence=action.directorSequence?sequenceVerdict(s,action,action.directorSequence,h):null,plan=sequence|| (action.directorPlan?validatePlan(s,action,action.directorPlan):null),live=action.live===true;
  if(action.type==='addHero'){assert(!s.combat&&!s.ending&&s.party.length<4,'Grupo indisponível.');assert(!s.party.some(p=>p.id===action.hero?.id),'Herói já existe.');const newcomer=createCharacter(action.hero.name,action.hero.classId,action.hero.id,action.hero.appearance,action.hero.build||null);s.party.push(newcomer);addLog(s,'sistema',newcomer.name+' juntou-se ao grupo.');}
@@ -199,7 +200,7 @@ export function reduce(state,action,rng=Math.random){
    const healing=h.classId==='novico'&&special,fx=talentEffects(h.classId,h.talents);
    if(!healing)assert(dist(b.enemy,b.positions[h.id])<=c.range,'Inimigo fora de alcance.');
    h.energy-=cost;b.used??={};if(ability==='encounter')b.used[h.id]=true;if(ability==='daily')h.dailyUsed=true;
-   const powers=archetypes[h.classId].abilities,name=powers[ability==='daily'?2:special?1:0].name;
+   const powers=culturalAbilities(h.classId,h.race||h.build?.race,archetypes[h.classId].abilities),name=powers[ability==='daily'?2:special?1:0].name;
    if(healing){const targets=ability==='daily'?s.party:[...s.party].filter(p=>p.hp>0).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp).slice(0,1);for(const p of targets)p.hp=Math.min(p.maxHp,p.hp+(ability==='daily'?10:12)+fx.heal);s.lastRoll=null;addLog(s,'combate',h.name+' usou '+name+' e restaurou a vida de '+targets.map(p=>p.name).join(', ')+'.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id)});}
    else{const {skill,dc}=battleRollSpec(s,action);const ok=check(s,h,skill,dc,rng,fx.accuracy,true);if(ok){const dmg=c.damage+Math.floor(rng()*4)+h.level-1+fx.damage+(ability==='daily'?7+fx.dailyDamage:special?4+fx.encounterDamage:0);b.enemy.hp=Math.max(0,b.enemy.hp-dmg);addLog(s,'combate',h.name+' usou '+name+' e causou '+dmg+' de dano.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),roll:{...s.lastRoll},damage:dmg,body:h.name+' acertou '+name+' contra '+enemy.name+', causando '+dmg+' de dano.'});}else addLog(s,'combate',h.name+' errou o ataque.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),roll:{...s.lastRoll},damage:0,body:h.name+' tentou '+name+', mas '+enemy.name+' escapou do golpe.'});guard=ability==='daily'&&['guerreiro','barbaro'].includes(h.classId);}
   }else {s.lastRoll=null;addLog(s,'combate',h.name+' assumiu uma guarda defensiva.',{actor:heroRef(h),recipient:enemyRef(b.enemy.id),body:'Assumiu uma guarda defensiva.'});}

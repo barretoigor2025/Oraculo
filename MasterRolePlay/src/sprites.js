@@ -1,5 +1,5 @@
 import {races} from './rules.js?v=20261229-8';
-import {racialSpriteFiles,racialBattlePortraitFiles,racialMetrics} from './racial-art.js?v=20261230-3';
+import {racialSpriteFiles,racialBattlePortraitFiles,racialMetrics} from './racial-art.js?v=20261230-4';
 export {racialSpriteFiles,racialBattlePortraitFiles};
 // One canonical full-body transparent sprite per identity; combat uses the same art.
 export const spriteFiles={
@@ -107,6 +107,5 @@ export const battlePortraitSrc=(id,appearance='masculine',race='humano')=>race==
 
 
 export function avatarSrc(kind,id,appearance,race='humano'){
- const key=raceArtKey(race,id,appearance);
- return kind==='hero'&&(racialSpriteFiles[key]||racialBattlePortraitFiles[key])||spriteSrc(kind,id,appearance,'dialogue',race);
+ return spriteSrc(kind,id,appearance,'dialogue',race);
 }

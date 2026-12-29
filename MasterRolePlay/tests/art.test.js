@@ -58,8 +58,9 @@ test('12 retratos de combate individuais e arquivo separado da arte normal',()=>
 test('ilustrações raciais individuais, seletores de raça, classe e gênero',()=>{
  const cards=Object.entries(racialBattlePortraitFiles),bodies=Object.entries(racialSpriteFiles);
  assert.equal(cards.length,36);
+ assert.equal(bodies.length,36);
  assert.equal(new Set(cards.map(([k,v])=>v)).size,cards.length);
  assert.equal(new Set(bodies.map(([k,v])=>v)).size,bodies.length);
- for(const [key,url] of cards){const [race,id,g]=key.split('-'),appearance=g==='f'?'feminine':'masculine';assert.equal(battlePortraitSrc(id,appearance,race),url);assert.notEqual(url,battlePortraitSrc(id,appearance,'humano'));assert.equal(readFileSync(new URL(url)).toString('ascii',8,12),'WEBP');if(!racialSpriteFiles[key])assert.equal(avatarSrc('hero',id,appearance,race),url);}
- for(const [key,url] of bodies){const [race,id,g]=key.split('-'),appearance=g==='f'?'feminine':'masculine';assert.equal(spriteSrc('hero',id,appearance,'dialogue',race),url);assert.equal(avatarSrc('hero',id,appearance,race),url);assert.equal(readFileSync(new URL(url)).toString('ascii',8,12),'WEBP');}
+ for(const [key,url] of cards){const [race,id,g]=key.split('-'),appearance=g==='f'?'feminine':'masculine';assert.equal(battlePortraitSrc(id,appearance,race),url);assert.notEqual(url,battlePortraitSrc(id,appearance,'humano'));assert.equal(readFileSync(new URL(url)).toString('ascii',8,12),'WEBP');assert.ok(racialSpriteFiles[key],key+' precisa de corpo inteiro próprio');}
+ for(const [key,url] of bodies){const [race,id,g]=key.split('-'),appearance=g==='f'?'feminine':'masculine';assert.equal(spriteSrc('hero',id,appearance,'dialogue',race),url);assert.equal(avatarSrc('hero',id,appearance,race),url);assert.notEqual(avatarSrc('hero',id,appearance,race),battlePortraitSrc(id,appearance,race));assert.equal(readFileSync(new URL(url)).toString('ascii',8,12),'WEBP');}
 });

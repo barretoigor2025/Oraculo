@@ -4,7 +4,7 @@ A referência visual é anime de fantasia medieval clássico, com desenho origin
 
 ## Silhueta e altura
 
-A estatura é julgada do topo da cabeça ao chão, não do topo da arma. Adultos esguios, naturalmente proporcionados (aproximadamente 7,5–8 cabeças). Bárbaro e bárbara: 2,05 m, robustos, enormes ombros e braços fortes. Guerreiro e guerreira: 1,82 m, atléticos e confiantes. Mago e maga: 1,80 m, mais esguios, ar experiente sem parecer inseguro. Arqueiros: 1,80 m, elegantes, porte altivo/diplomático. Noviços: 1,78 m, olhar sereno. Ladinos: 1,70 m, ágeis, sorriso malicioso, ligeiramente menores que outros adultos. Não diminuir as mulheres nem suas armas por padrão. Os valores são referências para a escala visual do cenário; não são bônus de jogo.
+A estatura é julgada do topo da cabeça ao chão, não do topo da arma. Humanos e elfos adultos naturalmente proporcionados (aproximadamente 7,5–8 cabeças). Anões adultos inequivocamente compactos (cerca de 4,8–5,3 cabeças), tronco largo e pernas curtas, sem chibi. Meio-orcs de porte robusto e anatomia distintamente órquica. Bárbaro e bárbara: 2,05 m, robustos, enormes ombros e braços fortes. Guerreiro e guerreira: 1,82 m, atléticos e confiantes. Mago e maga: 1,80 m, mais esguios, ar experiente sem parecer inseguro. Arqueiros: 1,80 m, elegantes, porte altivo/diplomático. Noviços: 1,78 m, olhar sereno. Ladinos: 1,70 m, ágeis, sorriso malicioso, ligeiramente menores que outros adultos. Não diminuir as mulheres nem suas armas por padrão. Os valores são referências para a escala visual do cenário; não são bônus de jogo.
 
 NPCs têm estatura e silhueta individuais. Criaturas gigantes devem parecer realmente gigantes, especialmente o autômato de cobre e a sentinela de lodo; lobos, crustáceos e serpentes seguem silhuetas não humanas.
 
@@ -53,7 +53,7 @@ raciais de aprendizado. A roupa deve revelar o povo mesmo sem mostrar o rosto.
 
 | Classe | Humano | Elfo | Anão | Meio-orc de tradição órquica |
 |---|---|---|---|---|
-| Guerreiro | Espada e escudo heráldico | Lâmina esbelta e escudo foliar em metal fino | Espada larga curta, escudo geométrico, placas marteladas | Espada-facão de ferro bruto, escudo de couro e ferro, placas presas por tiras e dentes |
+| Guerreiro | Espada e escudo heráldico | Lâmina esbelta e escudo foliar em metal fino | Martelo de guerra de uma mão, escudo geométrico sólido, placas marteladas | Espada-facão de ferro bruto, escudo de couro e ferro, placas presas por tiras e dentes |
 | Mago | Cajado de orbe e túnica própria | Cajado curvo de madeira viva com cristal, manto leve e grafismos celestes | Bastão robusto com encaixe de minério, vestes de lã e couro gravado | Bastão irregular de madeira, ossos, minerais, cordas, couro e peles; sem roupão humano |
 | Ladino | Adagas e couro leve | Lâminas delgadas, folhas e fibras de camuflagem | Adagas curtas robustas, coldres de couro e fivelas angulares | Lâminas dentadas de ferro bruto, couro flexível, tiras e cordas |
 | Arqueiro | Arco e aljava de couro | Arco orgânico de madeira viva, aljava leve | Arco composto robusto, reforços metálicos, aljava de couro grosso | Arco de madeira e chifre, tendões, couro cru e amarrações |
@@ -65,15 +65,13 @@ preservar fichas e o equilíbrio da campanha: o nome exibido e a arte refletem
 cada tradição. Não há proibição geral entre essas quatro raças e seis classes
 no sistema autoral. Não representar Vidente, Runista ou Xamã por vestes de
 igreja, cruzes, mitras, batinas, estolas ou cetros dourados de sacerdote humano.
-A forma da arma muda, mas o tipo funcional de equipamento permanece coerente
-com o inventário. Somente humanos mantêm o acabamento heráldico clássico.
+A arma e o equipamento acompanham a tradição racial e o inventário. Guerreiro anão: martelo de guerra curto, maciço e com haste reta, escudo sólido; sem espada de equipamento padrão. O ataque básico se chama Martelada de aço, sem mudar dano, alcance, custo ou IDs. Bárbaros anões: machado forjado de duas mãos. Somente humanos mantêm o acabamento heráldico clássico.
 
 As cartas de ação precisam repetir o traje e identidade do sprite normal:
 cultura também visível no busto, sem armas empunhadas, e arte individual.
 Nenhuma arte de outro jogo ou franquia será copiada.
 
-**Retrabalho cultural em andamento:** Vidente elfo (masculino) — sprite e card revisados. Guerreiro meio-orc (masculino) e maga meio-orc (feminina) — sprite e card revisados, com ascendência órquica dominante, mantendo o traço anime original. Manter o nome Meio-orc, conforme escolha do usuário. As artes de referência enviadas pelo usuário servem apenas para compreender proporções e anatomia; não copiar personagens, silhuetas exatas de armaduras, armas ou designs de jogos existentes. As demais identidades ainda precisam de revisão
-cultural, mesmo quando já possuem arte de corpo inteiro ou de ação.
+**Retrabalho cultural:** todas as 12 identidades anãs e 12 meio-orcs têm sprite transparente e carta de ação correspondente revisados. Vidente elfo (masculino) também revisado; demais elfos já têm sprites e cartas e sua revisão cultural está em andamento. Manter o nome Meio-orc, conforme escolha do usuário. As referências de outras obras servem apenas para compreender arquétipos anatômicos, nunca para copiar personagens, armas, armaduras ou designs específicos. As armas são desenhadas como objetos rígidos, com proporções e empunhaduras funcionais.
 
 Referências de pesquisa: [origens de personagens](https://www.dndbeyond.com/sources/dnd/br-2024/character-origins),
 [panteões não humanos](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/appendix-b-gods-of-the-multiverse),
@@ -140,7 +138,7 @@ cada uma deve ter anatomia própria — não apenas uma mudança de cor:
 Todas as combinações têm cor de classe como acento, personalidade, armas equivalentes
 nos dois visuais e proporção em metros. Quatro raças × seis classes × dois
 visuais = 48 identidades. Cada uma tem seu retrato de ação próprio (48 cartas
-ao todo). A arte de corpo inteiro está concluída para 37 das 48 identidades. Nas outras 11, o avatar e a prévia usam provisoriamente o retrato racial correto, sem substituir a raça por um sprite humano. Os registros preservam a ficha salva e aplicam
+ao todo). A arte de corpo inteiro está disponível para todas as 48 identidades. Cada identidade usa exclusivamente seu sprite de corpo inteiro na prévia, cena e avatar; o card de ação aparece exclusivamente na batalha ou no botão Ver card. Uma ausência acidental de arquivo nunca deve ser mascarada por um card ou por arte de outra raça. Os registros preservam a ficha salva e aplicam
 a escala racial real. O botão Ver card na criação permite conferir o retrato
 da raça, classe e visual selecionados sem iniciar uma aventura.
 

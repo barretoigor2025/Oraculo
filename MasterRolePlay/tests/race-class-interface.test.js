@@ -30,11 +30,11 @@ test('o criador mostra somente classes permitidas e arte da raça, classe e apar
     for(const appearance of ['masculine','feminine']){
      await click('appearance',{id:appearance});
      const art=spriteSrc('hero',classId,appearance,'dialogue',race);
-     const expected=art||battlePortraitSrc(classId,appearance,race);
+     const expected=art;
      assert.ok(expected,race+' '+classId+' '+appearance);
-     assert.ok(root.innerHTML.includes('src="'+expected+'"'),race+' '+classId+' '+appearance);
-     if(art)assert.doesNotMatch(root.innerHTML,/corpo inteiro em produção/);
-     else assert.match(root.innerHTML,/corpo inteiro em produção/);
+     assert.ok(root.innerHTML.includes('class="standee creation-sprite" src="'+expected+'"'),race+' '+classId+' '+appearance);
+     assert.ok(!root.innerHTML.includes('src="'+battlePortraitSrc(classId,appearance,race)+'"'),'Card não pode aparecer como avatar');
+     assert.doesNotMatch(root.innerHTML,/corpo inteiro em produção/);
      await click('preview-action-card');
      assert.ok(root.innerHTML.includes(battlePortraitSrc(classId,appearance,race)));
      await click('close');
