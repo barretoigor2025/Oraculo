@@ -28,7 +28,11 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   await assert.rejects(roomAction(a.room,{type:'quest',id:'q01',choice:0}),/confirmarem/);
   await Promise.all([roomAction(a.room,{type:'ack',revision:first.game.revision}),roomAction(b.room,{type:'ack',revision:first.game.revision})]);
   await assert.rejects(roomAction(b.room,{type:'quest',id:'q01',choice:0}),/turno/);
-  const next=await roomAction(a.room,{type:'quest',id:'q01',choice:0},{narrator:async()=> 'Os moradores observam.'});
+  // This scenario needs the instrument to remain on the ground for the
+  // subsequent pickup test. A failed q01 legitimately confiscates it.
+  const random=Math.random;let next;
+  try{Math.random=()=>.99;next=await roomAction(a.room,{type:'quest',id:'q01',choice:0},{narrator:async()=> 'Os moradores observam.'});}finally{Math.random=random;}
+  assert.equal(next.game.lastRoll.success,true);
   assert.equal(next.frame.lines.filter(l=>l.source==='groq').length,1);
   assert.equal(next.game.turn,1);
   assert.ok(next.frame.lines.length>0);assert.equal(next.frame.seen.length,0);
@@ -114,4 +118,5 @@ test('sala cifrada: dois participantes, lobby, turno e conflito de escrita',asyn
   await assert.rejects(openRoom({...b.room,secret:'0'.repeat(64)}));
  }finally{globalThis.fetch=original;}
 });
+
 
