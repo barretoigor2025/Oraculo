@@ -1,6 +1,6 @@
 # Direção de arte — MasterRolePlay
 
-A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a cor de classe como acento visual, nunca como uniforme obrigatório de todos os povos, e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma ilustração canônica neutra para diálogo e uma carta de combate própria, preservando a mesma identidade.
+A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a cor de classe como acento visual, nunca como uniforme obrigatório de todos os povos, e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma ilustração canônica neutra para diálogo e uma carta de combate própria, preservando a mesma identidade. Regra de continuidade visual: a mudança de cultura e anatomia não autoriza mudar o traço artístico do jogo. Cada retrabalho deve usar como referência de acabamento os sprites canônicos de fantasia anime já aprovados (por exemplo, o guerreiro humano, a guerreira elfa e a bárbara anã). Os contornos de tinta devem ser nítidos, as formas claramente desenhadas e as sombras de cel shading agrupadas; texturas são secundárias e controladas. Não usar pintura conceitual hiper-realista, excesso de textura suja, render 3D ou estilo fotográfico. As formas monstruosas dos meio-orcs permanecem pronunciadas mesmo nesse traço anime; simplificar a textura não significa suavizar o rosto ou o porte. A carta também conserva seu padrão visual canônico de rosto e torso, refeito com a mesma identidade.
 
 ## Silhueta e altura
 
@@ -40,8 +40,16 @@ raciais de aprendizado. A roupa deve revelar o povo mesmo sem mostrar o rosto.
 - **Meio-orcs de tradição órquica:** armadura artesanal de ferro escurecido,
   couro cru, peles, ossos, dentes e cordas, amarrações visíveis, pigmentos
   e amuletos. Evitar armadura polida de cavaleiro humano e túnicas humanas.
-  A anatomia inclui mandíbulas, presas e nariz próprios; manter inteligência,
-  diversidade de temperamentos e dignidade em todas as classes.
+  A ascendência órquica domina inclusive o esqueleto: mandíbula prognata
+  maciça e larga, presas inferiores grandes e curvas, nariz muito largo e
+  achatado, arcada supraorbital espessa, olhos fundos, grossas orelhas
+  pontiagudas, pescoço e trapézio fortes, tronco em barril, ombros e mãos
+  grandes, pernas firmes e pele áspera. Não usar rosto humano atraente com
+  tinta verde. As mulheres também têm anatomia órquica robusta, presas e
+  traços fortes; não humanizar, sexualizar ou reduzir seus músculos.
+  A raça continua se chamando Meio-orc, com herança órquica dominante e as
+  mesmas regras. O temperamento é individual: inteligência, concentração,
+  respeito e espiritualidade não dependem da beleza humana.
 
 | Classe | Humano | Elfo | Anão | Meio-orc de tradição órquica |
 |---|---|---|---|---|
@@ -64,7 +72,7 @@ As cartas de ação precisam repetir o traje e identidade do sprite normal:
 cultura também visível no busto, sem armas empunhadas, e arte individual.
 Nenhuma arte de outro jogo ou franquia será copiada.
 
-**Retrabalho cultural em andamento:** Vidente elfo (masculino) e maga meio-orc (feminina) — sprites e cards revisados e publicados juntos. As demais identidades ainda precisam de revisão
+**Retrabalho cultural em andamento:** Vidente elfo (masculino) — sprite e card revisados. Guerreiro meio-orc (masculino) e maga meio-orc (feminina) — sprite e card revisados, com ascendência órquica dominante, mantendo o traço anime original. Manter o nome Meio-orc, conforme escolha do usuário. As artes de referência enviadas pelo usuário servem apenas para compreender proporções e anatomia; não copiar personagens, silhuetas exatas de armaduras, armas ou designs de jogos existentes. As demais identidades ainda precisam de revisão
 cultural, mesmo quando já possuem arte de corpo inteiro ou de ação.
 
 Referências de pesquisa: [origens de personagens](https://www.dndbeyond.com/sources/dnd/br-2024/character-origins),
@@ -123,13 +131,16 @@ cada uma deve ter anatomia própria — não apenas uma mudança de cor:
   mais esguia, mas guerreiro e bárbaro mantêm massa muscular condizente.
 - Anão: altura menor e centro de gravidade baixo, ombros largos, braços e
   mãos fortes, rostos sólidos; sem proporções caricatas ou chibi.
-- Meio-orc: porte maior, ombros e mandíbula pronunciados, presas discretas,
-  traços faciais próprios e variedade de expressão; não tornar todos bárbaros.
+- Meio-orc: anatomia de forte ascendência órquica, mandíbula projetada larga,
+  presas grandes, nariz achatado, olhos fundos, pescoço espesso, tronco robusto,
+  mãos e pés grandes; o rosto não deve parecer humano colorido de verde.
+  Diferenciar as profissões pela roupa, equipamento e postura, não por
+  humanizar o rosto; mulheres e homens igualmente órquicos.
 
 Todas as combinações têm cor de classe como acento, personalidade, armas equivalentes
 nos dois visuais e proporção em metros. Quatro raças × seis classes × dois
 visuais = 48 identidades. Cada uma tem seu retrato de ação próprio (48 cartas
-ao todo). A arte de corpo inteiro está concluída para 36 das 48 identidades. Nas outras 12, o avatar e a prévia usam provisoriamente o retrato racial correto, sem substituir a raça por um sprite humano. Os registros preservam a ficha salva e aplicam
+ao todo). A arte de corpo inteiro está concluída para 37 das 48 identidades. Nas outras 11, o avatar e a prévia usam provisoriamente o retrato racial correto, sem substituir a raça por um sprite humano. Os registros preservam a ficha salva e aplicam
 a escala racial real. O botão Ver card na criação permite conferir o retrato
 da raça, classe e visual selecionados sem iniciar uma aventura.
 

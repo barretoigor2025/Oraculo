@@ -21,6 +21,7 @@ export const racialSpriteFiles=Object.freeze({
  'elfo-novico-m':new URL('../assets/sprites/hero-elfo-novico-m-dialogue.webp',import.meta.url).href,
  'meioorc-barbaro-f':new URL('../assets/sprites/hero-meioorc-barbaro-f-dialogue.webp',import.meta.url).href,
  'meioorc-barbaro-m':new URL('../assets/sprites/hero-meioorc-barbaro-m-dialogue.webp',import.meta.url).href,
+ 'meioorc-guerreiro-m':new URL('../assets/sprites/hero-meioorc-guerreiro-m-dialogue.webp',import.meta.url).href,
  'meioorc-ladrao-f':new URL('../assets/sprites/hero-meioorc-ladrao-f-dialogue.webp',import.meta.url).href,
  'meioorc-novico-f':new URL('../assets/sprites/hero-meioorc-novico-f-dialogue.webp',import.meta.url).href,
  'meioorc-mago-f':new URL('../assets/sprites/hero-meioorc-mago-f-dialogue.webp',import.meta.url).href,
@@ -85,7 +86,8 @@ export const racialMetrics=Object.freeze({
  'elfo-novico-m':[567,850,0.96],
  'meioorc-barbaro-f':[538,850,1],
  'meioorc-barbaro-m':[555,850,1],
+ 'meioorc-guerreiro-m':[567,850,1],
  'meioorc-ladrao-f':[559,850,1],
  'meioorc-novico-f':[556,850,0.96],
- 'meioorc-mago-f':[563,850,0.96],
+ 'meioorc-mago-f':[550,850,0.96],
 });
