@@ -1,6 +1,6 @@
 import {campaign} from './campaign.js?v=20261222-5';
 import {activeHero,reduce,validSave,skills} from './engine.js?v=20261222-5';
-import {instrumentState,instrumentAction,sceneObjectContext,noteSceneAttention,automaticNpcObjectIntent,npcObjectAction,canHeroPickInstrument} from './actions.js?v=20261222-5';
+import {instrumentState,instrumentAction,sceneObjectContext,noteSceneAttention,automaticNpcObjectIntent,npcObjectAction,canHeroPickInstrument,playerIntent} from './actions.js?v=20261222-5';
 import {readTarget,npcPublicName,learnNpcName,maskNpcNames,replyBody,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261222-5';
 import {validatePlan,resolvedWitnesses,validateSequence,officialRoll,skillModifier} from './adjudication.js?v=20261222-5';
 import {personas} from './npc-personas.js?v=20261222-5';
@@ -57,7 +57,7 @@ export function planningMessages(s,a){
  return [{role:'system',content:`Você é o mestre de regras e de situação de Os Sinos de Âmbar, RPG original em português.
 Interprete o que o jogador realmente pretende, no contexto da cena e de sua ficha. Julgue ANTES de qualquer dado. Conversas comuns, cumprimentos, perguntas, gestos simples e ações sem risco são automáticas; automáticas NÃO obrigam um NPC a concordar. Se há risco ou oposição real (convencer contra interesse, enganar, intimidar, agir furtivamente, atacar ou conjurar contra alguém), determine a perícia e a dificuldade. Se impossível com os meios e fatos existentes, marque blocked; não invente itens ou conceda milagres. Considere conhecimento, relações, abordagens anteriores, dificuldade física e urgência. Não transforme toda fala numa rolagem de carisma. Não use um resultado ainda inexistente. Habilidades disponíveis: vigor, agilidade, investigar, influencia, forca, destreza, vitalidade, inteligencia, percepcao, carisma, atletismo, acrobacia, furtividade. Dificuldade 6–8 fácil, 9–12 comum, 13–16 difícil, 17–20 muito difícil, 21–24 excepcional; selecione uma dificuldade justa, sem favorecer ou punir arbitrariamente. Não solicite que o jogador escolha a perícia. Separe riscos distintos em etapas cronológicas (até 6), cada uma com perícia pertinente, ND, descrição do risco/condições e testemunhas próprias. Não subdivida ações simples artificialmente, nem role duas vezes pelo mesmo risco. Exemplo: correr em terreno difícil, saltar um muro e pousar sem ruído podem ser testes separados; exige-se sucesso de etapa anterior SOMENTE se a seguinte for fisicamente impossível sem ela. Use índices anteriores começando em zero em requires. Se correr for trivial, não teste a corrida. Furtividade pode falhar mesmo que o salto funcione. Não invente bônus: o motor calcula a ficha. Para recuperar/devolver o instrumento de cobre use no máximo uma etapa mecânica, verificando a posse atual.
 INTERPRETAÇÃO SOCIAL: entenda a finalidade pragmática da fala, não só as palavras. Mostrar/apontar um objeto perdido a seu dono costuma ser um aviso para que ele o reconheça e recupere. “Isso aí caiu, acho que é seu” ou “Você não consegue pegar?” podem significar avisar/pedir que o NPC se abaixe e recolha, não uma investigação, uma pergunta filosófica nem uma oferta de serviço pelo herói. Se a fala (ou gesto inequívoco) indica um objeto existente a um NPC e é seguro fazê-lo, marque "attention":{"object":"ID real de scene.objects","npc":"ID presente","intent":"notify|request_pickup|warning"}; warning quando existe aviso para não tocar ou perigo alegado. Só marque quando houver indicação real do objeto/local ou pedido de recuperá-lo. Mencionar o nome, perguntar sobre história, falar com outra pessoa ou tentar pegar pessoalmente não é aviso automático. Não exija teste de Influência quando a ação é simples, livre e já serve ao interesse do NPC. Se o dono está procurando seu objeto recuperável e é alertado sem oposição ou alerta de perigo, o motor permite que ele mesmo o recolha. Não invente obstáculos, furtos, mãos ocupadas ou perigos para criar uma missão.
-Determine quais NPCs presentes realmente poderiam perceber a ação ou ouvir a fala: baixo volume, segredo e distância importam; testemunhas não são sinônimo de todos presentes. Separe quem perceberia no sucesso (witnesses) e quem perceberia na falha (witnessesOnFailure). Se furtividade falhar, quem estava ao alcance pode perceber o ruído ou gesto; não presume que todos percebam. Uma fala endereçada será ouvida pelo destinatário. Classifique incidente none, threat (ameaça sem agressão) ou assault (tentativa física/mágica hostil contra pessoa); assault exige teste mesmo se direto. Não confunda magia inofensiva com agressão.
+O alvo de uma ação não é necessariamente uma testemunha: entenda referências naturais como 'a moça', 'a mulher dos mapas', profissões e pronomes usando os personagens presentes, sem exigir o nome secreto. Aproximar-se normalmente é uma ação livre automática quando não há risco; aproximar-se sem ser percebido é Furtividade. Não bloqueie apenas porque o NPC não notou o herói. Determine quais NPCs presentes realmente poderiam perceber a ação ou ouvir a fala: baixo volume, segredo e distância importam; testemunhas não são sinônimo de todos presentes. Separe quem perceberia no sucesso (witnesses) e quem perceberia na falha (witnessesOnFailure). Se furtividade falhar, quem estava ao alcance pode perceber o ruído ou gesto; não presume que todos percebam. Uma fala endereçada será ouvida pelo destinatário. Classifique incidente none, threat (ameaça sem agressão) ou assault (tentativa física/mágica hostil contra pessoa); assault exige teste mesmo se direto. Não confunda magia inofensiva com agressão.
 ${agency}
 Retorne SOMENTE JSON: {"mode":"automatic|test|blocked","witnesses":["id"],"witnessesOnFailure":["id"],"incident":"none|threat|assault","attention":null,"steps":[{"label":"Saltar o muro","skill":"acrobacia","dc":13,"reason":"Muro alto; risco de não alcançar a borda.","requires":[],"witnesses":[],"witnessesOnFailure":["id"],"incident":"none"}]}. Para automatic/blocked use steps []. Não invente ND nem etapa para atos sem risco. Não escreva narração nem role dados.
 DOSSIÊ PRIVADO DO MESTRE POR NPC (não revelar): ${planningProfiles(s)}`},
@@ -71,10 +71,10 @@ export function responseMessages(before,next,a,plan,lines){
  const observations=plan?.witnesses??(a.type==='talk'?[a.npc]:present(next));
  const mechanical=lines.map(l=>({kind:l.kind,actor:l.actor||null,recipient:l.recipient||null,text:l.body||l.text,resultText:l.resultText||null,roll:l.adjudication?.results?null:l.roll||null,actionEffect:l.actionEffect||null,npcAction:l.npcAction||null,adjudication:l.adjudication?.results?{mode:l.adjudication.mode,verdict:l.adjudication.verdict}:l.adjudication||null}));
  return [{role:'system',content:`Você é o mestre narrador e dá vida aos NPCs desta aventura. Como no Oráculo, cada NPC é uma pessoa autônoma, não um terminal de missões. Entre no personagem: quem é, o que sabe especificamente, o que deseja, teme, esconde, gosta e detesta; lembre-se da relação com ESTE herói e dos fatos que realmente presenciou. Defenda interesses, aceite ou recuse com personalidade, demonstre humor, dúvida, afeto, desconfiança, vergonha, irritação, curiosidade e contradições humanas quando justificadas. Aventureiros podem conversar sobre qualquer assunto plausível, cultivar amizade, rivalidade, confiança ou eventual romance consensual entre adultos; nunca imponha romance, intimidade, atração ou amizade; não determine sentimentos do jogador. Relações crescem ou pioram gradualmente; um elogio ou dado alto não obriga ninguém a amar, obedecer ou revelar segredo. NPC pode dizer não, não saber, mentir por motivo, pedir algo, negociar ou impor condições. Não repita a mesma frase de entrada ou transforme toda conversa em missão. O objetivo individual deve aparecer organicamente e não interromper conversas pessoais sem razão.
-Responda diretamente ao que foi dito/feito e ao que ocorreu antes, inclusive promessa, dívida, agressão, magia, posse, silêncio, falhas e retornos à cena. Uma conversa é uma sequência de interações, não um roteiro de slides. Entenda pedidos, avisos e perguntas indiretas pelo contexto. Não devolva uma tarefa banal ao jogador se o NPC pode realizá-la e é do interesse dele; não invente impedimentos. Um NPC que perdeu um objeto reconhecível e é avisado de onde ele está pode se abaixar e recuperá-lo, agradecer e seguir sua vida. Não transforme toda observação em missão ou todos os diálogos em enigmas. Prefira português falado, frases diretas e naturais, vocabulário coerente com cada pessoa; artífices, pescadores e barqueiros não falam como tratados ou profecias. Olmo usa frases curtas, humor seco e palavras simples; Maíra é prática, precisa, às vezes irônica, sem metáforas forçadas. Deixe outros NPCs intervir espontaneamente quando ouvirem ou virem algo relevante, inclusive discordar e conversar entre si, sem disputar artificialmente toda fala. NPC que recebeu pergunta deve ser a primeira intervenção, podendo gesticular, silenciar ou recusar. Se já respondeu com ação física oficial, não há obrigação de repetir fala: outro NPC pode comentar a ação que viu. Outros que testemunharam podem intervir por motivo próprio, fazer pergunta, discordar ou reagir uns aos outros; não faça todos falarem sem motivo. Se nada é percebido pelos NPCs, não invente testemunhas. Conhecimento de um NPC NÃO é coletivo: não use segredos de outro, eventos não testemunhados, notas do mestre ou pistas privadas como se fossem conhecidos. Preserve fatos estabelecidos; não reinicie a cena.
+Responda diretamente ao que foi dito/feito e ao que ocorreu antes, inclusive promessa, dívida, agressão, magia, posse, silêncio, falhas e retornos à cena. Uma conversa é uma sequência de interações, não um roteiro de slides. Entenda pedidos, avisos e perguntas indiretas pelo contexto. Não devolva uma tarefa banal ao jogador se o NPC pode realizá-la e é do interesse dele; não invente impedimentos. Um NPC que perdeu um objeto reconhecível e é avisado de onde ele está pode se abaixar e recuperá-lo, agradecer e seguir sua vida. Não transforme toda observação em missão ou todos os diálogos em enigmas. Prefira português falado, frases diretas e naturais, vocabulário coerente com cada pessoa; artífices, pescadores e barqueiros não falam como tratados ou profecias. Olmo usa frases curtas, humor seco e palavras simples; Maíra é prática, precisa, às vezes irônica, sem metáforas forçadas. Deixe outros NPCs intervir espontaneamente quando ouvirem ou virem algo relevante, inclusive discordar e conversar entre si, sem disputar artificialmente toda fala. NPC que recebeu pergunta deve ser a primeira intervenção, podendo gesticular, silenciar ou recusar. Se já respondeu com ação física oficial, não há obrigação de repetir fala: outro NPC pode comentar a ação que viu. Outros que testemunharam podem intervir por motivo próprio, fazer pergunta, discordar ou reagir uns aos outros; não faça todos falarem sem motivo. Se nada é percebido pelos NPCs, retorne lines:[] e memory:{}; ainda narre o desfecho da ação. O alvo de uma aproximação furtiva bem-sucedida não reage ao herói nem ganha memória do evento. Não exija que o jogador fale com o alvo. Conhecimento de um NPC NÃO é coletivo: não use segredos de outro, eventos não testemunhados, notas do mestre ou pistas privadas como se fossem conhecidos. Preserve fatos estabelecidos; não reinicie a cena.
 Em uma sequência, cada etapa tem seu próprio resultado e consequência oficial; respeite sucessos parciais e etapas não realizadas, sem recontar como uma vitória ou falha total. Não reescreva consequências já narradas pelo mestre. O motor já calculou todo dado, modificador, dificuldade, sucesso/falha, posse, combate e consequência oficial. Não reverta esses fatos. Se officialEvents já registrar uma ação física de NPC, ela já aconteceu; continue a partir da nova posse, não repita a ação nem peça ao jogador para fazer aquilo que acabou de acontecer. Se uma nova ação física do NPC muda um objeto existente, declare "acao":{"kind":"pickup|inspect|drop|give_npc|offer","object":"ID em scene.objects","to":"npc:ID ou hero:ID quando necessário"}. Use apenas as opções allowedNpcActions do próprio NPC. pickup recolhe do chão; inspect examina sem tomar de ninguém; drop deixa o objeto que o NPC possui; give_npc só entrega a outro NPC presente; offer oferece ao herói, que ainda precisa aceitar com sua própria ação. O motor valida posse e registra a ação. Nunca recolha das mãos de um jogador, nunca atribua uma entrega ou aceitação ao herói. NPC pode agir normalmente com seus próprios gestos e pertences e tomar iniciativa de falar, olhar, caminhar na mesma cena, examinar ou apontar; não invente mudanças de inventário, mapa, combate, dano ou missão. A ação é opcional; não use para todo diálogo. Quando a situação permitir, prefira agir concretamente a comentar algo que o NPC poderia resolver sozinho; sucesso social significa vantagem plausível dentro do alcance da tentativa, não controle mental. Uma fala sem teste é conversa, não vitória mecânica. Se ação foi bloqueada, explique a razão no mundo; se falhou, não finja que conseguiu. Em uma ação livre sem efeito mecânico específico, descreva brevemente a consequência observável e concreta, consistente com a intenção e o veredito; não repita a descrição da tentativa, não invente um ato subsequente do herói. Se houve agressão ou magia em público, os testemunhos e as reações devem tratar disso, mesmo se NPC inicialmente tinha outro assunto.
 ${agency}
-Apresente 0 a 4 intervenções, em português natural, cada fala normalmente em 1 ou 2 frases curtas (mais apenas quando necessário). "reacao" é descrição livre de gesto/postura visível SOMENTE do NPC que fala, sem nome, em terceira pessoa e com sujeito implícito (ex: "Aperta a alça da bolsa e desvia os olhos."); Se houver "acao", não repita a transferência física em "reacao"; use o gesto adicional natural, por exemplo uma expressão de alívio. Nunca atribua ação ao herói, não use tags, colchetes, aspas ou asteriscos de encenação. "fala" é fala direta em primeira pessoa, sem rótulo. O destinatário é uma referência "hero:ID" ou "npc:ID". Primeiro destinatário da resposta direta é o herói que agiu. Se resposta direta existir, ela pode ter gesto sem fala. "desfecho" é a consequência observável do teste de ação livre quando NÃO existe actionEffect oficial, ou vazio; descreva apenas efeitos no mundo, sem sujeito herói (nem você), sem ações adicionais. "memory" descreve somente o que o NPC observou nesta rodada, e pode atualizar seu objetivo imediato e postura. Não registre evento de quem não testemunhou. Deltas opcionais trust, affinity, respect, fear: inteiros de -2 a 2, 0 por padrão; só se justificado pela interação; nunca declare sentimento do jogador, nunca fabrique testemunhos. "summary" é resumo cumulativo, até 650 caracteres, dos fatos lembrados por esse NPC, conservando fatos anteriores importantes. Diferencie o que ele ouviu de fatos provados.
+Apresente 0 a 4 intervenções, em português natural, cada fala normalmente em 1 ou 2 frases curtas (mais apenas quando necessário). "reacao" é descrição livre de gesto/postura visível SOMENTE do NPC que fala, sem nome, em terceira pessoa e com sujeito implícito (ex: "Aperta a alça da bolsa e desvia os olhos."); Se houver "acao", não repita a transferência física em "reacao"; use o gesto adicional natural, por exemplo uma expressão de alívio. Nunca atribua ação ao herói, não use tags, colchetes, aspas ou asteriscos de encenação. "fala" é fala direta em primeira pessoa, sem rótulo. O destinatário é uma referência "hero:ID" ou "npc:ID". Primeiro destinatário da resposta direta é o herói que agiu. Se resposta direta existir, ela pode ter gesto sem fala. "desfecho" é a consequência observável de QUALQUER ação livre, automática ou com teste (inclusive sem testemunhas) quando NÃO existe actionEffect oficial, ou vazio; descreva apenas efeitos no mundo, sem sujeito herói (nem você), sem ações adicionais. "memory" descreve somente o que o NPC observou nesta rodada, e pode atualizar seu objetivo imediato e postura. Não registre evento de quem não testemunhou. Deltas opcionais trust, affinity, respect, fear: inteiros de -2 a 2, 0 por padrão; só se justificado pela interação; nunca declare sentimento do jogador, nunca fabrique testemunhos. "summary" é resumo cumulativo, até 650 caracteres, dos fatos lembrados por esse NPC, conservando fatos anteriores importantes. Diferencie o que ele ouviu de fatos provados.
 JSON, sem markdown: {"desfecho":"","lines":[{"npc":"id","to":"hero:id","acao":null,"reacao":"","fala":""}],"memory":{"id":{"summary":"","attitude":"","goal":"","trust":0,"affinity":0,"respect":0,"fear":0}}}.
 DOSSIÊ PRIVADO INDIVIDUAL: ${profiles(next,direct?[...observations,direct]:observations)}`},
  {role:'user',content:JSON.stringify({...ctx,actingHero:actor.id,directNpc:direct,witnesses:observations,adjudication:plan,officialEvents:mechanical})}];
@@ -84,6 +84,53 @@ const safeText=(text,max)=>{
  return text.trim();
 };
 const normalized=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// Resolve common references using only visible names/roles. A target is not
+// automatically a witness, and an ambiguous reference stays with the GM.
+function approachIntent(state,a){
+ if(a.type!=='free')return null;
+ const intent=normalized(playerIntent(a.text).phrase);
+ if(!/^(?:me aproximar|aproximar-me|aproximar|chegar perto|ir ate|ir em direcao)\b/.test(intent))return null;
+ if(/\b(?:e depois|em seguida|para (?:atacar|roubar|furtar|golpear|conjurar)|e (?:atacar|ataco|roubar|roubo|pegar|pego|furtar|furto|golpear|conjurar))\b/.test(intent))return null;
+ const stealth=/\b(?:sem (?:ela |ele |ninguem |que (?:ela|ele|ninguem) )?(?:me )?(?:perceber|notar|veja|perceba|note|ser (?:visto|vista|notado|notada|percebido|percebida)|chamar atencao|fazer barulho)|furtivamente|discretamente|em silencio|as escondidas)\b/.test(intent);
+ const ids=present(state),matches=ids.filter(id=>[npcPublicName(state,id),campaign.npcs[id].publicName,campaign.npcs[id].role].some(label=>label&&intent.includes(normalized(label))));
+ const generic=ids.filter(id=>/^(?:mulher|moca|jovem|cartografa)\b/.test(normalized(campaign.npcs[id].publicName))&&/\b(?:moca|mulher|ela|cartografa)\b/.test(intent));
+ const target=matches.length===1?matches[0]:matches.length===0&&generic.length===1?generic[0]:null;
+ return {stealth,target};
+}
+function clarifyApproach(state,a,raw){
+ const approach=approachIntent(state,a);
+ if(!approach?.stealth||!raw||!['automatic','test'].includes(raw.mode)||raw.incident&&raw.incident!=='none'||raw.steps?.length>1)return raw;
+ const step=raw.steps?.[0]??raw;
+ const witnesses=step.witnesses??raw.witnesses??[];
+ const failure=step.witnessesOnFailure??raw.witnessesOnFailure??witnesses;
+ if(!Array.isArray(witnesses)||!Array.isArray(failure))return raw;
+ const unseen=approach.target?witnesses.filter(id=>id!==approach.target):[];
+ const noticed=[...new Set([...failure,...(approach.target?[approach.target]:[])])];
+ const dc=raw.mode==='automatic'?12:step.dc;
+ const label=approach.target?'Aproximar-se sem chamar atenção':'Aproximação furtiva';
+ return {...raw,mode:'test',skill:'furtividade',dc,witnesses:unseen,witnessesOnFailure:noticed,steps:[{...step,label,reason:step.reason||'A aproximação precisa passar despercebida.',skill:'furtividade',dc,requires:[],witnesses:unseen,witnessesOnFailure:noticed,incident:'none'}]};
+}
+function approachOutcome(state,a,{success,mode,witnesses}={}){
+ const approach=approachIntent(state,a);
+ if(!approach||mode==='blocked')return '';
+ const target=approach.target?npcPublicName(state,approach.target):null;
+ if(success)return approach.stealth?'A aproximação passa despercebida'+(target?' por '+target:'')+'.':target?'A distância até '+target+' diminui.':'A distância até o ponto escolhido diminui.';
+ if(approach.stealth)return target&&witnesses?.includes(approach.target)?target+' percebe a aproximação.':'A aproximação não passa despercebida.';
+ return 'A aproximação não se completa.';
+}
+function repairFreeResponse(before,next,a,plan,lines,data){
+ if(a.type!=='free')return data;
+ const witnesses=new Set(plan?.witnesses??present(next));
+ const attempted=lines.find(l=>l.kind==='acao'&&l.actor?.kind==='hero');
+ const validLines=Array.isArray(data?.lines)?data.lines.filter(l=>l&&present(next).includes(l.npc)&&witnesses.has(l.npc)).slice(0,4):[];
+ const memory=Object.fromEntries([...witnesses].filter(id=>data?.memory?.[id]).map(id=>[id,data.memory[id]]));
+ const stages=attempted?.adjudication?.results?.filter(r=>r.consequence).map(r=>r.consequence).join(' ');
+ const fallback=stages||approachOutcome(before,a,{mode:plan?.mode,success:attempted?.adjudication?.success,witnesses:[...witnesses]})||attempted?.resultText||'A tentativa foi resolvida.';
+ // An NPC may not react just because the model put it in the output. Retain
+ // the adjudicated outcome even when no NPC noticed or spoke.
+ return {lines:validLines,memory,desfecho:bounded(stages||bounded(data?.desfecho,600)||fallback,600)};
+}
+
 function npcGesture(s,value,max=350){
  const t=safeText(value,max),n=normalized(t);
  if(!t)return t;
@@ -168,12 +215,12 @@ export function applyLiveResponse(before,next,a,plan,lines,data){
   return {id:l.npc,recipient,reaction,speech,effect};
  }).filter(Boolean);
  const attempted=lines.find(l=>l.kind==='acao'&&l.actor?.kind==='hero');
- const outcome=a.type==='free'&&attempted&&!attempted.actionEffect?npcGesture(next,data.desfecho??'',600):safeText(data.desfecho??'',600);
+ const officialStages=attempted?.adjudication?.results?.filter(r=>r.consequence).map(r=>r.consequence).join(' ');
+ const outcome=officialStages|| (a.type==='free'&&attempted&&!attempted.actionEffect?npcGesture(next,data.desfecho??'',600):safeText(data.desfecho??'',600));
  if(a.type==='free'&&attempted&&!attempted.actionEffect&&!outcome)throw Error('O mestre não explicou o resultado da tentativa.');
  if(outcome&&a.type==='free'&&attempted&&!attempted.actionEffect){
   // The free text is a consequence of the submitted action, not an executable
   // change to inventory/stats/locations. Its authoritative verdict is separate.
-  const officialStages=attempted.adjudication?.results?.filter(r=>r.consequence).map(r=>r.consequence).join(' ');
   attempted.resultText=maskNpcNames(next,officialStages||outcome);attempted.text=attempted.body+' '+attempted.resultText;
  }
  next.sceneObjects=preview.sceneObjects;
@@ -227,7 +274,7 @@ export async function resolveLiveTurn(key,state,action,{rng=Math.random,request=
   if(prepared)plan=prepared;
   else if(sequence)plan=sequence.plan;
   else{
-   const raw=await request(key,planningMessages(state,a),1200);
+   const raw=clarifyApproach(state,a,await request(key,planningMessages(state,a),1200));
    if(raw.mode==='test'&&Array.isArray(raw.steps)){
     const seq=makeSequence(state,a,validateSequence(state,a,raw));
     while(seq.phase==='ready'){rollNextStage(state,seq,rng);completeStage(seq,'');}
@@ -241,13 +288,20 @@ export async function resolveLiveTurn(key,state,action,{rng=Math.random,request=
  autonomousNotice(next,actor,plan,lines);
  const messages=responseMessages(state,next,a,plan,lines);
  let response=await request(key,messages,1700);
- try{applyLiveResponse(state,next,a,plan,lines,response);return next;}
+ try{applyLiveResponse(state,next,a,plan,lines,repairFreeResponse(state,next,a,plan,lines,response));return next;}
  catch(error){
   // A malformed model response gets one correction opportunity, NEVER a reroll.
   // The original caller's game is still unchanged if the correction also fails.
   if(request!==ask)throw error;
   const corrected=await request(key,[...messages,{role:'assistant',content:JSON.stringify(response)},{role:'user',content:'Corrija a estrutura mantendo a resolução oficial, sem rolar novamente: '+error.message+' Retorne apenas JSON válido.'}],1700);
-  applyLiveResponse(state,next,a,plan,lines,corrected);return next;
+  try{applyLiveResponse(state,next,a,plan,lines,repairFreeResponse(state,next,a,plan,lines,corrected));return next;}
+  catch(secondError){
+   if(a.type!=='free')throw secondError;
+   // A second invalid embellishment must not discard an already settled
+   // action. Commit only the official world consequence, without invented
+   // replies or relationship changes. Never reroll.
+   applyLiveResponse(state,next,a,plan,lines,repairFreeResponse(state,next,a,plan,lines,null));return next;
+  }
  }
 }
 
@@ -261,7 +315,7 @@ export async function prepareStagedTurn(key,state,action,{request=ask,preparedPl
  if(a.type==='speak'&&!readTarget(state,h.id,a.target))throw Error('Destinatário ausente.');
  const kind=a.type==='free'?instrumentAction(state,a.text):null,item=instrumentState(state);
  if(kind==='compound')throw Error('Faça uma tentativa por vez.');
- let plan=validateSequence(state,a,preparedPlan??await request(key,planningMessages(state,a),1300));
+ let plan=validateSequence(state,a,preparedPlan??clarifyApproach(state,a,await request(key,planningMessages(state,a),1300)));
  if(kind&&(kind==='pickup'?!canHeroPickInstrument(state,h):item.holder!==h.id))plan={...plan,mode:'blocked',skill:null,dc:null,steps:[]};
  if(kind&&plan.steps.length>1)throw Error('O instrumento exige apenas um teste de posse. Tente novamente.');
  if(plan.mode!=='test'){try{return {game:await resolveLiveTurn(key,state,a,{request,prepared:plan})};}catch(e){if(isGroqUnavailable(e))e.preparedPlan=plan;throw e;}}
@@ -285,7 +339,7 @@ export async function advanceStagedTurn(key,state,original,{request=ask}={}){
  if(seq.phase==='rolled'){
   const i=seq.results.length-1,step=seq.plan.steps[i],roll=seq.results[i].roll;
   const result=await request(key,[{role:'system',content:'Você é o narrador de Os Sinos de Âmbar. Narre SOMENTE a consequência observável desta etapa já resolvida, em 1 a 3 frases naturais em português. Respeite o dado oficial e as consequências prévias; não avance à etapa seguinte, não controle jogadores, não invente dano, itens, fatos nem ações novas, não fale por NPCs ainda. Não revele nomes secretos. Retorne apenas JSON {"consequence":"..."}. '+agency},{role:'user',content:JSON.stringify({...stageContext(state,seq.action),attempt:seq.action.text,previous:seq.results.slice(0,i),current:{label:step.label,reason:step.reason,roll},remaining:seq.plan.steps.slice(i+1).map(x=>x.label)})}],450);
-  const consequence=maskNpcNames(state,npcGesture(state,result?.consequence,600));
+  const consequence=maskNpcNames(state,npcGesture(state,result?.consequence??'',600))||approachOutcome(state,seq.action,{success:roll.success,mode:'test',witnesses:roll.success?step.witnesses:step.witnessesOnFailure});
   if(!consequence)throw Error('O mestre não explicou esta etapa. Tente narrar novamente.');
   completeStage(seq,consequence);
  }
@@ -295,3 +349,4 @@ export async function advanceStagedTurn(key,state,original,{request=ask}={}){
  }
  return {sequence:seq};
 }
+

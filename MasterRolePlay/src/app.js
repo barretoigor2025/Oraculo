@@ -1,21 +1,23 @@
 import {campaign,questsById} from './campaign.js?v=20261222-5';
 import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave} from './engine.js?v=20261222-5';
 import {mapArt,tileStyle} from './art.js';
-import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence} from './rooms.js?v=20261222-5';
+import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence} from './rooms.js?v=20261229-1';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js?v=20261222-5';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js';
 import {testGroq,narrate,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261222-5';
-import {resolveLiveTurn,usesLiveDirector,prepareStagedTurn,advanceStagedTurn,rollNextStage,sequenceMatches} from './director.js?v=20261222-5';
+import {resolveLiveTurn,usesLiveDirector,prepareStagedTurn,advanceStagedTurn,rollNextStage,sequenceMatches} from './director.js?v=20261229-1';
 import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261222-5';
 import {describeLine,resolveParticipant,speechTargets,participant,npcPublicName,npcNameRecord,maskNpcNames,legacyUntrustedNarration} from './dialogue.js?v=20261222-5';
 
 import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState} from './actions.js?v=20261222-5';
 import {skillModifier,skillBonus} from './adjudication.js?v=20261222-5';
 import {animateD20,settledD20} from './dice-overlay.js?v=20261222-5';
+import {createOpeningMusic} from './opening-music.js?v=20261229-1';
 const root=document.getElementById('app');
 const LOCAL='masterroleplay.save.v1',ROOM='masterroleplay.room.v1',KEY='masterroleplay.groqKey',PROFILES='masterroleplay.profiles.v1',SEQUENCE='masterroleplay.sequence.v1';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+const openingMusic=createOpeningMusic({enabled:read('masterroleplay.openingMusic')!==false,onPreference:v=>save('masterroleplay.openingMusic',v)});
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state=read(LOCAL);if(!validSave(state))state=null;
 else if(state.revision===0&&!state.log.some(l=>l.intro)){const fresh=newGame(state.party[0]);state.log=fresh.log;state.npcNames??={};save(LOCAL,state);}
@@ -222,7 +224,7 @@ function campaignOpening(s,p){
  return '<main class="campaign-opening"><section class="opening-panel">'+
   '<div class="opening-illustration">'+locationArt(scene)+'<div class="opening-art-shade"></div><small class="opening-chapter">Os Sinos de Âmbar · Prólogo</small></div>'+
   '<div class="opening-copy"><div class="opening-heading"><h1>'+esc(title)+'</h1><small>'+ (index+1)+'/'+total+'</small></div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div>'+
-  '<div class="opening-footer">'+(index>0?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+'<span></span></div></section></main>';
+  '<div class="opening-footer">'+(index>0?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+act(openingMusic.enabled?'♪':'♩','opening-music','aria-label="'+(openingMusic.enabled?'Alternar música da abertura':'Ativar música da abertura')+'" title="Música da abertura" aria-pressed="'+openingMusic.enabled+'"',false,'opening-back')+'</div></section></main>';
 }
 function game(){
  const s=current(),page=pageCurrent(s);if(page.intro){castEntrance=null;motionUntil=0;return campaignOpening(s,page);}const pair=battlePair(s,page);if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(composerOpen?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
@@ -273,6 +275,7 @@ function modal(){
 function render(){
  const was=document.activeElement?.getAttribute('name'),oldScroll=root.querySelector('.modal-body')?.scrollTop||0;
  root.innerHTML=nav()+(screen==='home'?home():screen==='roster'?roster():screen==='edit'?edit():screen==='world'?world():screen==='lobby'?lobby():game())+modal()+(notice?'<div role="status" class="toast">'+esc(notice)+act('×','dismiss','',false,'close')+'</div>':'');
+ openingMusic.sync(screen==='game'&&!!current()&&!!pageCurrent(current()).intro);
  settledD20(root.querySelector('#amber-d20-final'));
  const scroll=root.querySelector('.modal-body');if(scroll)scroll.scrollTop=oldScroll;
  startTyping();
@@ -390,6 +393,8 @@ root.addEventListener('change',async e=>{
 });
 root.addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,id=b.dataset.id;
+ if(a==='opening-music'){openingMusic.toggle();render();return}
+ if(screen==='game'&&current()&&pageCurrent(current()).intro&&(a==='next-story'||a==='prev-story'))openingMusic.retry();
  if(a==='home'){if(!busy&&!rolling)toHome();return}
  if(a.startsWith('sequence-')){await sequenceCommand(a.slice(9));return}
  if(a==='new-profile'){const slot=profiles.findIndex(p=>!p);if(slot<0){screen='roster';render();notify('Quatro personagens salvos. Escolha um para editar.');return;}editingSlot=slot;profileName='';selectedClass='guerreiro';selectedAppearance='masculine';buildDraft=recommendedBuild(selectedClass);screen='edit';render();return}
@@ -479,4 +484,5 @@ let fullHeight=window.visualViewport?.height||window.innerHeight;
 const viewport=()=>{const v=window.visualViewport,height=v?.height||window.innerHeight,focused=document.activeElement?.matches('input,textarea');if(!focused)fullHeight=height;document.documentElement.style.setProperty('--app-height',height+'px');document.documentElement.style.setProperty('--app-top',(v?.offsetTop||0)+'px');document.documentElement.classList.toggle('keyboard-open',!!focused&&(fullHeight-height>100||window.innerHeight-height>100))};
 window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);window.addEventListener('orientationchange',()=>{fullHeight=window.innerHeight;viewport()});document.addEventListener('focusout',()=>requestAnimationFrame(viewport));viewport();
 render();
+
 
