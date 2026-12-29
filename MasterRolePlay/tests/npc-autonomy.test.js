@@ -104,3 +104,19 @@ test('consequência da missão e posse do objeto não entram em contradição',(
  assert.match(directorContext(n,speak('Onde ele está?')).scene.objects.instrumento.state,/confiscado/);
  assert.ok(frame(n).some(l=>l.actionEffect==='confiscated'));
 });
+
+
+test('o gancho da cartógrafa liga o incidente à maré, é persistido e não força missão nem confronto',async()=>{
+ const s=game();let n=0;
+ const next=await resolveLiveTurn('k',s,speak('O objeto caiu aí.'),{request:async()=>++n===1?auto(['maira'],notice):reply([line('maira','Obrigada!')])});
+ assert.equal(next.storyHooks.q01.offered,true);
+ const hook=frame(next).find(l=>l.storyHook==='q01');
+ assert.match(hook.dialogue.speech,/maré/);assert.match(hook.dialogue.speech,/barqueiros/);
+ assert.equal(next.quests.q01,undefined);assert.equal(next.combat,null);
+ const ctx=directorContext(next,speak('Até logo.'));
+ assert.equal(ctx.architecture.architect.hookHistory.q01.offered,true);
+ assert.ok(ctx.architecture.architect.open.some(q=>q.id==='q01'));
+ const farewell=await resolveLiveTurn('k',next,speak('Até logo.'),{request:async(_,m)=>JSON.parse(m[1].content).officialEvents?reply([line('maira','Até logo.')]):auto(['maira'])});
+ assert.equal(frame(farewell).filter(l=>l.storyHook).length,0);
+ assert.equal(farewell.quests.q01,undefined);
+});

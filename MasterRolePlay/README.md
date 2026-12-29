@@ -129,3 +129,34 @@ O compositor narrativo mantém um único formato compacto, com os seletores
 Ação e Fala, campo de texto e envio sempre visíveis. Durante leitura,
 resolução ou espera, os campos ficam desabilitados até a próxima oportunidade;
 o combate tático conserva seus controles.
+
+### Continuidade, testes resistidos e Arena (rev. 20261229-5)
+
+A integração segue o documento fundador do Oráculo (Construtor, Narrador,
+Catálogo, Arena e Mapa). O contexto do mestre recebe a arquitetura canônica
+da campanha, os fios em aberto, as missões desbloqueadas, os caminhos, os
+encontros locais e os ganchos já apresentados. A recuperação do instrumento
+abre uma oportunidade concreta de investigar a maré; não inicia uma missão,
+batalha ou deslocamento sem uma decisão do jogador. As pistas desbloqueadas
+por missões ficam acessíveis, e vencer a criatura do cais não resolve por si
+só o mistério da maré.
+
+Nas rodadas cooperativas, o anfitrião identifica oposição entre as intenções
+confirmadas sem enviar seus dados já lançados para essa etapa de planejamento.
+O motor reutiliza testes pertinentes quando possível, ou abre solicitações
+privadas de testes resistidos. O total oficial de cada tentativa elegível
+determina o vencedor da oposição; empate deixa a vantagem em aberto.
+O registro de posse do instrumento impede dois vencedores incompatíveis.
+A fase de disputa, testes e resultados permanece no envelope privado de cada
+participante até a resolução atômica. A identificação de outros conflitos
+narrativos depende do mestre Groq; a exclusividade do instrumento é validada
+pelo próprio motor. Iniciativas NPC e obstáculos independentes ainda podem
+modificar o resultado da situação. As rodadas táticas da Arena continuam
+por turno, não por declaração simultânea.
+
+A Arena apresenta heróis sempre à esquerda e inimigos sempre à direita.
+Ataques e poderes ofensivos abrem o D20 para o jogador antes da descrição da
+resolução; a perícia, o modificador e a defesa provêm da mesma função usada
+pelo motor. Ações sem incerteza própria, como defender ou curar, não recebem
+um teste ofensivo artificial. A narração tática é construída somente a partir
+dos eventos canônicos da Arena e não usa diálogos sociais aleatórios.

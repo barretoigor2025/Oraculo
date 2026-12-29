@@ -565,3 +565,16 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 }
 @media(max-width:340px){.voice-status{max-width:45px}.permanent-composer .inline-label select{max-width:90px}.permanent-composer .compact-pass{font-size:10px;padding:2px}}
 .game-screen.is-writing #composer{grid-template-rows:auto auto 44px;gap:3px}
+
+/* RPG combat: stable sides, narration below both cards instead of cramped between them. */
+.immersive-scene .battle-card-scene{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;align-items:stretch;gap:6px;max-width:760px}
+.battle-card-scene .card-lane{min-height:0;height:100%;overflow:visible}
+.battle-card-scene .card-story{grid-column:1/-1;max-height:clamp(100px,29dvh,210px);width:100%;box-sizing:border-box;align-self:end;overflow:auto}
+.battle-card-scene .card-story .scene-dialogue-text{max-height:none;min-height:0;overflow:visible;font-size:clamp(13px,2vw,17px);line-height:1.4}
+.battle-card-scene .card-story .advance-story{margin-top:5px}
+.battle-card-scene .card-story .kage-roll{flex-wrap:nowrap}
+.left-card.enter-card.strike-card{z-index:2;animation:card-strike-left .92s cubic-bezier(.22,.75,.32,1) both}
+.right-card.enter-card.impact-card{animation:card-impact-right .92s ease-out both}
+@keyframes card-strike-left{0%{transform:translateX(-62%);opacity:0}35%{transform:translateX(0);opacity:1}46%{transform:translateX(-5%)}56%{transform:translateX(24%) scale(1.035)}74%,100%{transform:translateX(0);opacity:1}}
+@keyframes card-impact-right{0%{transform:translateX(62%);opacity:0}35%,55%{transform:translateX(0);opacity:1}59%{transform:translateX(6px) rotate(1.4deg);filter:brightness(1.22)}64%{transform:translateX(-5px) rotate(-1.2deg)}69%{transform:translateX(3px)}82%,100%{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.battle-card.enter-card.strike-card,.battle-card.enter-card.impact-card{animation:none!important}}

@@ -1,8 +1,9 @@
+import {rollContest,confirmContest} from './contests.js?v=20261229-5';
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261222-5';
-import {shouldNarrate,appendNarration,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261222-5';
-import {usesLiveDirector,rollNextStage} from './director.js?v=20261229-3';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261229-5';
+import {shouldNarrate,appendNarration,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261229-5';
+import {usesLiveDirector,rollNextStage,tacticalAction} from './director.js?v=20261229-5';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -117,7 +118,7 @@ async function applyRoomAction(room,action,narrator,director,liveDirector){
   const old=data.game.revision;data.game=reduce(data.game,action);
   const lines=data.game.log.filter(l=>l.revision===old+1);
   data.frame={revision:data.game.revision,lines:lines.length?lines:data.game.log.slice(-1),roll:['quest','free','attack'].includes(action.type)?data.game.lastRoll:null,seen:[]};
-  if(shouldNarrate(action)){
+  if(shouldNarrate(action)&&!tacticalAction(action)){
    if(narrator){try{const text=await narrator(data.game,action,data.frame.lines);const line=appendNarration(data.game,action,data.frame.lines,text);if(line)data.frame.lines.push(line);else data.frame.narrationFallback=true;}catch{data.frame.narrationFallback=true;}}
    else if(data.masterEnabled)data.frame.narrationPending={action,until:Date.now()+32000};
   }
@@ -257,11 +258,12 @@ export async function roomRoundAction(room,command,{rng=Math.random}={}){
     if(command.type==='cancel'){
      if(!['planning','ready'].includes(seq.phase)||seq.results?.length)throw Error('Um resultado já lançado não pode ser desfeito.');
      delete data.round.entries[room.player];if(!Object.keys(data.round.entries).length)delete data.round;
-    }else if(command.type==='roll')rollNextStage(actor,seq,rng);
+    }else if(command.type==='roll'){if(seq.phase==='contest-ready')rollContest(actor,seq,rng);else rollNextStage(actor,seq,rng);}
     else if(command.type==='advance'){
-     if(seq.phase!=='rolled')throw Error('Aguarde o resultado.');
-     const {submitRoundStage}=await import('./director.js?v=20261229-3');
-     data.round.entries[room.player]=submitRoundStage(actor,seq).sequence;
+     if(seq.phase==='contest-rolled'){confirmContest(seq);}
+     else {if(seq.phase!=='rolled')throw Error('Aguarde o resultado.');
+     const {submitRoundStage}=await import('./director.js?v=20261229-5');
+     data.round.entries[room.player]=submitRoundStage(actor,seq).sequence;}
     }else if(command.type==='retry'){
      if(seq.phase!=='planning')throw Error('Aguarde a rodada.');
      delete seq.retryAt;delete seq.error;
@@ -271,7 +273,7 @@ export async function roomRoundAction(room,command,{rng=Math.random}={}){
   }catch(e){if(!e.message.includes('A sala mudou')||attempt===5)throw e;}
  }
 }
-export async function serviceCooperativeRound(room,{prepareRound,resolveRound}={}){
+export async function serviceCooperativeRound(room,{prepareRound,planConflicts,resolveRound}={}){
  const {data,updateTime}=await openRoom(room);
  if(!data.round||!cooperativeMode(data))return data;
  const host=data.host===room.player;
@@ -286,10 +288,16 @@ export async function serviceCooperativeRound(room,{prepareRound,resolveRound}={
   }
  }else if(host&&allSubmitted(data)&&Object.values(data.round.entries).every(e=>e.action)&&resolveRound&&!(data.round.retryAt>Date.now())){
   try{
+   if(!data.round.conflictPlanned&&planConflicts){
+    data.round.entries=await planConflicts(data.game,data.round.entries);
+    data.round.conflictPlanned=true;delete data.round.error;delete data.round.retryAt;
+    // Save all private test requests BEFORE any narration or state changes.
+    // A later poll resolves only after each affected player confirms.
+   }else{
    const game=await resolveRound(data.game,data.round.entries);
    const revision=data.round.revision;
    data.game=game;data.frame={revision:game.revision,lines:game.log.filter(l=>l.revision>revision),roll:null,seen:[]};
-   delete data.round;
+   delete data.round;}
   }catch(e){
    data.round.retryAt=isGroqUnavailable(e)?e.retryAt:Date.now()+5000;
    data.round.error='O mestre está retomando a resolução. As ações e dados continuam guardados.';

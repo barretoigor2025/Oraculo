@@ -1,6 +1,6 @@
 // AI proposes difficulty and witnesses BEFORE the random roll. The reducer
 // validates the proposal and remains the only authority over game mechanics.
-import {campaign} from './campaign.js';
+import {campaign} from './campaign.js?v=20261229-5';
 import {validSceneAttention,clearOwnerNotice} from './actions.js?v=20261222-5';
 const skillIds=['vigor','agilidade','investigar','influencia','forca','destreza','vitalidade','inteligencia','percepcao','carisma','atletismo','acrobacia','furtividade'];
 export function validatePlan(state,action,raw){
@@ -66,3 +66,4 @@ export function sequenceVerdict(state,action,sequence,hero){
  const successes=results.filter(r=>r.roll?.success).length;
  return {mode:'test',skill:plan.skill,dc:plan.dc,success:successes===results.length,verdict:successes===results.length?'success':successes?'partial':'failure',witnesses:[...witnesses],witnessesOnFailure:[...witnesses],incident,results};
 }
+

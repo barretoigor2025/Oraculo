@@ -46,7 +46,7 @@ export const campaign = {
    caranguejo:{name:'Caranguejo de bronze',hp:24,def:14,atk:3,dmg:5,range:1,desc:'Crustáceo das docas com pinças endurecidas por minerais.'}
  },
  hunts:{
-  docas:{loc:'porto',enemy:'caranguejo',intro:'Um caranguejo de bronze bloqueia o cais. Os pescadores pedem ajuda.'},
+  docas:{loc:'porto',enemy:'caranguejo',intro:'Sem a maré, os barcos encalharam. Um caranguejo de bronze bloqueia o cais; os pescadores pedem ajuda para alcançar as embarcações.'},
   canais:{loc:'mercado',enemy:'sapo',intro:'Um sapo couraçado saltou para as pontes e ameaça a passagem.'},
   bosque:{loc:'jardim',enemy:'lobo',intro:'Um lobo dos juncos surge entre as estufas.'},
   agua:{loc:'dique',enemy:'serpente',intro:'Uma serpente sente o movimento das válvulas e ergue a cabeça.'},
@@ -106,4 +106,5 @@ export const campaign = {
  ]
 };
 export const questsById=Object.fromEntries(campaign.quests.map(q=>[q.id,q]));
+
 

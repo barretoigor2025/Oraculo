@@ -1,4 +1,4 @@
-import {resolveParticipant,participant} from './dialogue.js?v=20261222-5';
+import {resolveParticipant,participant} from './dialogue.js?v=20261229-5';
 const unique=refs=>[...new Map(refs.filter(Boolean).map(ref=>[ref.kind+':'+ref.id,ref])).values()];
 const isBattleRef=ref=>ref&&['hero','enemy'].includes(ref.kind);
 // Each action owns its participants and roll; a joint action never borrows
@@ -9,18 +9,19 @@ export function battlePair(state,page){
  const actions=source.filter(a=>isBattleRef(a.actor)&&isBattleRef(a.recipient)).map(a=>({actor:a.actor,recipient:a.recipient,roll:a.roll||null,damage:Number.isFinite(a.damage)?a.damage:null,text:a.text||a.body||''}));
  if(actions.length){
   const attackers=unique(actions.map(a=>a.actor)),targets=unique(actions.map(a=>a.recipient));
-  return {attacker:attackers[0],target:targets[0],attackers,targets,actions,action:true};
+  const refs=unique([...attackers,...targets]);
+  return {attacker:attackers[0],target:targets[0],attackers,targets,heroes:refs.filter(r=>r.kind==='hero'),enemies:refs.filter(r=>r.kind==='enemy'),actions,action:true};
  }
  const b=state.combat,h=state.party[state.turn];
- if(b&&h){
+ if(b&&h&&(!page||page.kind==='combate'||page.battleNarration)){
   const attacker=resolveParticipant(state,participant('hero',h.id)),target=resolveParticipant(state,participant('enemy',b.enemy.id));
-  if(attacker&&target)return {attacker,target,attackers:[attacker],targets:[target],actions:[],action:false};
+  if(attacker&&target)return {attacker,target,attackers:[attacker],targets:[target],heroes:[attacker],enemies:[target],actions:[],action:false};
  }
  return null;
 }
 export function cardMotion(pair,ref,side){
  const same=(a,b)=>a?.id===b?.id&&a?.kind===b?.kind;
- return side==='right'?pair.actions.some(a=>same(a.actor,ref)&&a.roll)?'strike':'idle':pair.actions.some(a=>same(a.recipient,ref)&&a.roll?.success===true&&a.damage>0)?'impact':'idle';
+ return pair.actions.some(a=>same(a.actor,ref)&&a.roll)?'strike':pair.actions.some(a=>same(a.recipient,ref)&&a.roll?.success===true&&a.damage>0)?'impact':'idle';
 }
 const enemyFacing={guarda_local:'left',corven:'right',caranguejo:'left',escorpiao:'left',espectro:'left',guardiao:'front',harpia:'left',lobo:'left',lodo:'front',medusa:'front',sapo:'left',saqueador:'left',serpente:'left'};
 export function nativeFacing(ref){
@@ -74,3 +75,4 @@ export function sceneEntrance(previous,scope,cast,event,now){
  }
  return next;
 }
+

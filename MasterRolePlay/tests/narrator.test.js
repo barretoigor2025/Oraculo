@@ -91,3 +91,14 @@ test('resposta estruturada da IA nunca muda participante, turno ou dado e preser
  assert.equal(displayed.parts[0].kind,'reaction');assert.equal(displayed.parts[1].kind,'speech');
  assert.deepEqual({...s,log:[]},{...before,log:[]});
 });
+
+
+test('diálogo precedente não vira confronto e a posição é fixa mesmo no contra-ataque',()=>{
+ let s=newGame(createCharacter('Mag','mago','h'));s=reduce(s,{type:'hunt',id:'docas'});
+ assert.equal(battlePair(s,{kind:'fala',actor:{kind:'npc',id:'maira'},recipient:{kind:'hero',id:'h'}}),null);
+ s.combat.positions.h={x:4,y:1};s=reduce(s,{type:'attack'},()=>.85);
+ const attack=s.log.findLast(l=>l.kind==='combate'&&l.actor?.kind==='enemy');
+ const p=battlePair(s,describeLine(s,attack));
+ assert.equal(p.heroes[0].id,'h');assert.equal(p.enemies[0].id,'caranguejo');
+ assert.equal(cardMotion(p,p.enemies[0],'right'),'strike');assert.equal(cardMotion(p,p.heroes[0],'left'),'impact');
+});

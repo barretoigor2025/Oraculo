@@ -1,5 +1,5 @@
 // Voice is an out-of-character push-to-talk channel, independent of the RPG.
-import {VOICE_MAX_BYTES,VOICE_MAX_MS} from './rooms.js?v=20261229-4';
+import {VOICE_MAX_BYTES,VOICE_MAX_MS} from './rooms.js?v=20261229-5';
 const choices=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm','audio/ogg'];
 export const microphoneAvailable=()=>typeof globalThis.MediaRecorder==='function'&&typeof globalThis.navigator?.mediaDevices?.getUserMedia==='function';
 const stopTracks=stream=>stream?.getTracks?.().forEach(t=>{try{t.stop()}catch{}});

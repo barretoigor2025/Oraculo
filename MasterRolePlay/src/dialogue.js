@@ -1,5 +1,5 @@
 // Stable identity for narrative events, independent of whose mechanical turn is next.
-import {campaign} from './campaign.js?v=20261222-5';
+import {campaign} from './campaign.js?v=20261229-5';
 import {playerIntent,attemptText} from './actions.js?v=20261222-5';
 export const participant=(kind,id)=>({kind,id});
 export function resolveParticipant(s,ref){
@@ -176,3 +176,4 @@ export function maskNpcNames(s,text,beforeRevision=Infinity){
  }
  return out;
 }
+
