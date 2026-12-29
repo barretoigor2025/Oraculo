@@ -76,10 +76,7 @@ cada uma deve ter anatomia própria — não apenas uma mudança de cor:
 Todas as combinações mantêm cor de classe, personalidade, armas equivalentes
 nos dois visuais e proporção em metros. Quatro raças × seis classes × dois
 visuais = 48 identidades. Cada uma tem seu retrato de ação próprio (48 cartas
-ao todo). A arte de corpo inteiro está concluída para humanos, elfos e
-bárbaros anões e meio-orcs (28 de 48). Para as outras 20 combinações, o avatar
-e a prévia do personagem usam o retrato racial correto provisoriamente,
-sem substituir a raça por um sprite humano. Os registros preservam a ficha salva e aplicam
+ao todo). A arte de corpo inteiro está concluída para 35 das 48 identidades. Nas outras 13, o avatar e a prévia usam provisoriamente o retrato racial correto, sem substituir a raça por um sprite humano. Os registros preservam a ficha salva e aplicam
 a escala racial real. O botão Ver card na criação permite conferir o retrato
 da raça, classe e visual selecionados sem iniciar uma aventura.
 

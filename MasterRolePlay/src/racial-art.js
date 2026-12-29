@@ -1,7 +1,12 @@
 // Art individually authored for each race/class/appearance.
 export const racialSpriteFiles=Object.freeze({
+ 'anao-arqueiro-f':new URL('../assets/sprites/hero-anao-arqueiro-f-dialogue.webp',import.meta.url).href,
+ 'anao-arqueiro-m':new URL('../assets/sprites/hero-anao-arqueiro-m-dialogue.webp',import.meta.url).href,
  'anao-barbaro-f':new URL('../assets/sprites/hero-anao-barbaro-f-dialogue.webp',import.meta.url).href,
  'anao-barbaro-m':new URL('../assets/sprites/hero-anao-barbaro-m-dialogue.webp',import.meta.url).href,
+ 'anao-ladrao-m':new URL('../assets/sprites/hero-anao-ladrao-m-dialogue.webp',import.meta.url).href,
+ 'anao-mago-m':new URL('../assets/sprites/hero-anao-mago-m-dialogue.webp',import.meta.url).href,
+ 'anao-novico-m':new URL('../assets/sprites/hero-anao-novico-m-dialogue.webp',import.meta.url).href,
  'elfo-arqueiro-f':new URL('../assets/sprites/hero-elfo-arqueiro-f-dialogue.webp',import.meta.url).href,
  'elfo-arqueiro-m':new URL('../assets/sprites/hero-elfo-arqueiro-m-dialogue.webp',import.meta.url).href,
  'elfo-barbaro-f':new URL('../assets/sprites/hero-elfo-barbaro-f-dialogue.webp',import.meta.url).href,
@@ -16,6 +21,8 @@ export const racialSpriteFiles=Object.freeze({
  'elfo-novico-m':new URL('../assets/sprites/hero-elfo-novico-m-dialogue.webp',import.meta.url).href,
  'meioorc-barbaro-f':new URL('../assets/sprites/hero-meioorc-barbaro-f-dialogue.webp',import.meta.url).href,
  'meioorc-barbaro-m':new URL('../assets/sprites/hero-meioorc-barbaro-m-dialogue.webp',import.meta.url).href,
+ 'meioorc-ladrao-f':new URL('../assets/sprites/hero-meioorc-ladrao-f-dialogue.webp',import.meta.url).href,
+ 'meioorc-novico-f':new URL('../assets/sprites/hero-meioorc-novico-f-dialogue.webp',import.meta.url).href,
 });
 export const racialBattlePortraitFiles=Object.freeze({
  'anao-arqueiro-f':new URL('../assets/sprites/anao-arqueiro-f-card.webp',import.meta.url).href,
@@ -56,8 +63,13 @@ export const racialBattlePortraitFiles=Object.freeze({
  'meioorc-novico-m':new URL('../assets/sprites/meioorc-novico-m-card.webp',import.meta.url).href,
 });
 export const racialMetrics=Object.freeze({
+ 'anao-arqueiro-f':[559,850,0.99],
+ 'anao-arqueiro-m':[553,850,0.99],
  'anao-barbaro-f':[590,850,1],
  'anao-barbaro-m':[555,850,1],
+ 'anao-ladrao-m':[550,850,1],
+ 'anao-mago-m':[548,850,0.96],
+ 'anao-novico-m':[566,850,0.96],
  'elfo-arqueiro-f':[327,850,0.96],
  'elfo-arqueiro-m':[345,850,0.96],
  'elfo-barbaro-f':[536,850,1],
@@ -72,4 +84,6 @@ export const racialMetrics=Object.freeze({
  'elfo-novico-m':[266,850,0.94],
  'meioorc-barbaro-f':[538,850,1],
  'meioorc-barbaro-m':[555,850,1],
+ 'meioorc-ladrao-f':[559,850,1],
+ 'meioorc-novico-f':[556,850,0.96],
 });
