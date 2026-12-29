@@ -1,6 +1,6 @@
 # Direção de arte — MasterRolePlay
 
-A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a paleta de cada classe e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma ilustração canônica neutra para diálogo e uma carta de combate própria, preservando a mesma identidade.
+A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a cor de classe como acento visual, nunca como uniforme obrigatório de todos os povos, e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma ilustração canônica neutra para diálogo e uma carta de combate própria, preservando a mesma identidade.
 
 ## Silhueta e altura
 
@@ -8,7 +8,7 @@ A estatura é julgada do topo da cabeça ao chão, não do topo da arma. Adultos
 
 NPCs têm estatura e silhueta individuais. Criaturas gigantes devem parecer realmente gigantes, especialmente o autômato de cobre e a sentinela de lodo; lobos, crustáceos e serpentes seguem silhuetas não humanas.
 
-## Equipamento comum à classe
+## Equipamento funcional por classe (referência humana)
 
 | Classe | Cor | Arma e equipamento |
 |---|---|---|
@@ -18,6 +18,59 @@ NPCs têm estatura e silhueta individuais. Criaturas gigantes devem parecer real
 | Arqueiro | Verde | Arco recurvo aproximadamente 150 cm, corda reta e tensa com empunhadura natural; aljava. |
 | Noviço | Branco, marfim e dourado | Cajado cerimonial reto, aproximadamente 165 cm, emblema dourado; postura calma, sóbria e contemplativa, sem sorrir nem parecer pedir um abraço. |
 | Bárbaro | Marrom e pele | Machado de guerra realmente pesado e de DUAS MÃOS; duas lâminas largas, com cabeça total de cerca de 70 cm de largura e 48 cm de altura, haste reta e robusta de cerca de 125 cm. A cabeça deve ser proporcional a uma arma de guerra pesada, aproximadamente a largura do tórax, com haste robusta (cerca de 125 cm), não uma haste comprida e fina como um cajado. Equipamento idêntico para ambos. A bárbara também é uma gigante extremamente musculosa, com ombros e braços fortes; jamais uma versão franzina. |
+
+## Matriz cultural de Véspera — revisão 30/12/2026
+
+O mesmo papel mecânico pode ser exercido por tradições diferentes. A raça muda
+a arquitetura do equipamento, materiais, ornamentação, silhueta, ofício e
+símbolos; não apenas pele, altura e orelhas. As tradições abaixo são autorais,
+inspiradas em fantasia clássica, não em personagens ou artes de outra franquia.
+São arquétipos visuais, não essências morais, crenças obrigatórias ou limites
+raciais de aprendizado. A roupa deve revelar o povo mesmo sem mostrar o rosto.
+
+- **Humanos:** artesãos, aventureiros e ordens do arquipélago; metal forjado,
+  tecidos e couro trabalhados, heráldica local. Santuários próprios de
+  Véspera, sem iconografia religiosa real como requisito.
+- **Elfos:** linhas fluidas e elegantes, tecidos leves com nervuras vegetais,
+  metais finos curvos, madeira viva, formas foliares, constelações, sementes
+  e ornamentos lunares. Não impor ao guerreiro ou bárbaro corpo franzino.
+- **Anões:** centro de gravidade baixo, roupas robustas de lã e couro grosso,
+  placas marteladas, bronze, pedra, ferragens, fechos quadrados, runas
+  geométricas originais e motivos de clã. Não são humanos encolhidos.
+- **Meio-orcs de tradição órquica:** armadura artesanal de ferro escurecido,
+  couro cru, peles, ossos, dentes e cordas, amarrações visíveis, pigmentos
+  e amuletos. Evitar armadura polida de cavaleiro humano e túnicas humanas.
+  A anatomia inclui mandíbulas, presas e nariz próprios; manter inteligência,
+  diversidade de temperamentos e dignidade em todas as classes.
+
+| Classe | Humano | Elfo | Anão | Meio-orc de tradição órquica |
+|---|---|---|---|---|
+| Guerreiro | Espada e escudo heráldico | Lâmina esbelta e escudo foliar em metal fino | Espada larga curta, escudo geométrico, placas marteladas | Espada-facão de ferro bruto, escudo de couro e ferro, placas presas por tiras e dentes |
+| Mago | Cajado de orbe e túnica própria | Cajado curvo de madeira viva com cristal, manto leve e grafismos celestes | Bastão robusto com encaixe de minério, vestes de lã e couro gravado | Bastão irregular de madeira, ossos, minerais, cordas, couro e peles; sem roupão humano |
+| Ladino | Adagas e couro leve | Lâminas delgadas, folhas e fibras de camuflagem | Adagas curtas robustas, coldres de couro e fivelas angulares | Lâminas dentadas de ferro bruto, couro flexível, tiras e cordas |
+| Arqueiro | Arco e aljava de couro | Arco orgânico de madeira viva, aljava leve | Arco composto robusto, reforços metálicos, aljava de couro grosso | Arco de madeira e chifre, tendões, couro cru e amarrações |
+| Suporte espiritual | Noviço de santuário de Véspera | Vidente: folhas, sementes, astros, memória, bastão de madeira viva | Runista: forja, pedras, memória de clãs, cajado de runas e metais | Xamã: ervas, ossos, dentes, talismãs e cajado nodoso de madeira |
+| Bárbaro | Machado pesado de duas mãos | Machado de duas mãos com geometria vegetal reforçada | Machado maciço de metal de forja, detalhes de clã | Machado de ferro rústico de duas mãos, chifre, couro e cordas |
+
+O suporte espiritual mantém o identificador e os poderes de `novico` para
+preservar fichas e o equilíbrio da campanha: o nome exibido e a arte refletem
+cada tradição. Não há proibição geral entre essas quatro raças e seis classes
+no sistema autoral. Não representar Vidente, Runista ou Xamã por vestes de
+igreja, cruzes, mitras, batinas, estolas ou cetros dourados de sacerdote humano.
+A forma da arma muda, mas o tipo funcional de equipamento permanece coerente
+com o inventário. Somente humanos mantêm o acabamento heráldico clássico.
+
+As cartas de ação precisam repetir o traje e identidade do sprite normal:
+cultura também visível no busto, sem armas empunhadas, e arte individual.
+Nenhuma arte de outro jogo ou franquia será copiada.
+
+**Retrabalho cultural em andamento:** Vidente elfo (masculino) e maga meio-orc (feminina) — sprites e cards revisados e publicados juntos. As demais identidades ainda precisam de revisão
+cultural, mesmo quando já possuem arte de corpo inteiro ou de ação.
+
+Referências de pesquisa: [origens de personagens](https://www.dndbeyond.com/sources/dnd/br-2024/character-origins),
+[panteões não humanos](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/appendix-b-gods-of-the-multiverse),
+[meio-orcs (2014)](https://www.dndbeyond.com/species/2-half-orc) e
+[elfos e anões na mitologia nórdica](https://www.worldhistory.org/article/1695/elves--dwarves-in-norse-mythology/).
 
 ## Revisão antes de integrar
 
@@ -73,10 +126,10 @@ cada uma deve ter anatomia própria — não apenas uma mudança de cor:
 - Meio-orc: porte maior, ombros e mandíbula pronunciados, presas discretas,
   traços faciais próprios e variedade de expressão; não tornar todos bárbaros.
 
-Todas as combinações mantêm cor de classe, personalidade, armas equivalentes
+Todas as combinações têm cor de classe como acento, personalidade, armas equivalentes
 nos dois visuais e proporção em metros. Quatro raças × seis classes × dois
 visuais = 48 identidades. Cada uma tem seu retrato de ação próprio (48 cartas
-ao todo). A arte de corpo inteiro está concluída para 35 das 48 identidades. Nas outras 13, o avatar e a prévia usam provisoriamente o retrato racial correto, sem substituir a raça por um sprite humano. Os registros preservam a ficha salva e aplicam
+ao todo). A arte de corpo inteiro está concluída para 36 das 48 identidades. Nas outras 12, o avatar e a prévia usam provisoriamente o retrato racial correto, sem substituir a raça por um sprite humano. Os registros preservam a ficha salva e aplicam
 a escala racial real. O botão Ver card na criação permite conferir o retrato
 da raça, classe e visual selecionados sem iniciar uma aventura.
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classes} from '../src/engine.js';
+import {culturalClassName,culturalClassContext} from '../src/cultures.js';
 import {races,classIdsForRace} from '../src/rules.js';
 import {spriteSrc,battlePortraitSrc} from '../src/sprites.js';
 test('o criador mostra somente classes permitidas e arte da raça, classe e aparência selecionadas',async()=>{
@@ -23,6 +24,9 @@ test('o criador mostra somente classes permitidas e arte da raça, classe e apar
    assert.deepEqual(actual,classIdsForRace(race));
    for(const classId of Object.keys(classes)){
     await click('class',{id:classId});
+    const title=culturalClassName(classId,race,classes[classId].name);
+    assert.ok(root.innerHTML.includes('<b>'+title+'</b><small>'));
+    if(classId==='novico')assert.equal(culturalClassContext(classId,race).name,title);
     for(const appearance of ['masculine','feminine']){
      await click('appearance',{id:appearance});
      const art=spriteSrc('hero',classId,appearance,'dialogue',race);

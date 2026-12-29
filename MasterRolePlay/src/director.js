@@ -1,3 +1,4 @@
+import {culturalClassContext} from './cultures.js?v=20261230-2';
 import {assignContests,contestVerdicts} from './contests.js?v=20261229-7';
 import {storyArchitecture,narrativeLeads} from './story-architecture.js?v=20261229-7';
 import {campaign} from './campaign.js?v=20261229-7';
@@ -6,7 +7,7 @@ import {instrumentState,instrumentAction,sceneObjectContext,noteSceneAttention,a
 import {readTarget,npcPublicName,learnNpcName,maskNpcNames,replyBody,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261229-7';
 import {validatePlan,resolvedWitnesses,validateSequence,officialRoll,skillModifier} from './adjudication.js?v=20261229-7';
 import {personas} from './npc-personas.js?v=20261229-7';
-import {completion,shouldNarrate,isGroqUnavailable} from './ai.js?v=20261229-7';
+import {completion,shouldNarrate,isGroqUnavailable} from './ai.js?v=20261230-2';
 
 const POLICY='live-director-v2';
 const socialTypes=['free','speak','talk'];
@@ -29,8 +30,8 @@ export function directorContext(s,action,actor=activeHero(s)){
  return {campaign:campaign.premise,architecture:storyArchitecture(s),scene:{id:s.location,name:loc.name,description:loc.desc,day:s.day,
     openingIncident:s.location===campaign.start&&s.revision===0?campaign.openingIncident:null,
     establishedFacts:(s.sceneHistory?.[s.location]||[]).slice(-5).map(({dialogue,stages,...fact})=>({...fact,...(Array.isArray(stages)?{stages:stages.map(r=>({label:r.label,skipped:!!r.skipped,success:r.roll?.success,consequence:bounded(r.consequence,160)}))}:{})})),objects:sceneObjectContext(s,present(s))},
-   hero:{id:actor.id,name:actor.name,classId:actor.classId,race:actor.race,level:actor.level,attributes:actor.attributes,modifiers:Object.fromEntries(Object.keys(skills).map(k=>[k,skillModifier(actor,k)])),trained:actor.build?.trained||[],hp:actor.hp,energy:actor.energy,inventory:actor.inventory},
-   party:s.party.map(h=>({id:h.id,name:h.name,classId:h.classId,hp:h.hp})),
+   hero:{id:actor.id,name:actor.name,classId:actor.classId,race:actor.race,spiritualTradition:culturalClassContext(actor.classId,actor.race),level:actor.level,attributes:actor.attributes,modifiers:Object.fromEntries(Object.keys(skills).map(k=>[k,skillModifier(actor,k)])),trained:actor.build?.trained||[],hp:actor.hp,energy:actor.energy,inventory:actor.inventory},
+   party:s.party.map(h=>({id:h.id,name:h.name,classId:h.classId,race:h.race,spiritualTradition:culturalClassContext(h.classId,h.race),hp:h.hp})),
    present:present(s).map(id=>({id,label:npcPublicName(s,id),role:campaign.npcs[id].role})),
    quests:campaign.quests.filter(q=>q.loc===s.location&&q.requires.every(id=>s.quests[id]?.status==='done')).map(q=>({id:q.id,npc:q.npc,brief:q.brief,status:s.quests[q.id]?.status||'available'})),
    confirmedPartyClues:s.clues,reputation:s.rep,incidents:(s.incidents||[]).filter(e=>e.location===s.location).slice(-12),
