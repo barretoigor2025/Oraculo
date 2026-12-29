@@ -523,3 +523,13 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .groq-retry-status{padding:12px;border:1px solid #bc9959;border-radius:8px;background:#29281ecc;color:#f0dbaf;font-size:.9rem;text-align:left}
 .groq-retry-status b{display:block;color:#f2d18c;margin-bottom:5px}
 .groq-retry-status p{margin:0;line-height:1.5}
+
+
+/* Character roster: destructive actions stay separate from character selection. */
+.slot-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 8px 8px;flex:none}
+.slot-actions .edit-slot,.slot-actions .delete-slot{margin:0;min-width:0;min-height:34px;padding:6px 3px;font-size:12px}
+.slot-actions .delete-slot,.danger-delete-profile{color:#ffd8d5;border-color:#a95757;background:#49272e}
+.slot-actions .delete-slot:hover:not(:disabled),.danger-delete-profile:hover:not(:disabled){background:#713039;border-color:#e47d7d}
+.delete-profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.delete-profile-actions button{min-height:44px;white-space:normal}
+@media(max-width:550px){.slot-actions{gap:4px;padding:0 6px 6px}.slot-actions .edit-slot,.slot-actions .delete-slot{font-size:11px;min-height:36px}}

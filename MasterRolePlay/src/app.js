@@ -51,7 +51,7 @@ function home(){
  return '<main class="home-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="home-content"><div class="home-kicker">MASTERROLEPLAY</div><h1>Os Sinos<br><em>de Âmbar</em></h1><p>'+esc(campaign.premise)+'</p><div class="home-buttons">'+(state?act('Continuar aventura','resume-solo','',false,'primary'):'')+act(state?'Nova aventura':'Jogar','roster','',false,state?'secondary':'primary')+act('Criar personagem','new-profile','',false,'secondary')+act('Meus personagens','roster','',false,'quiet')+(read(ROOM)?act('Retomar sala online','resume-room','',busy,'secondary'):'')+'</div><span class="home-foot">Uma campanha de fantasia · 1–4 aventureiros</span></section><div class="home-cast">'+['guerreiro','mago','barbaro'].map(id=>img('hero',id,'home-hero',classes[id].name)).join('')+'</div></main>';
 }
 function roster(){
- return '<main class="setup-screen"><div class="setup-heading">'+act('←','home','',false,'back')+'<div><h1>Seus aventureiros</h1><p>Escolha um personagem ou crie um novo.</p></div></div><div class="roster-grid">'+profiles.map((p,i)=>'<div class="slot '+(selectedSlot===i?'selected':'')+'">'+(p?act(img('hero',p.classId,'slot-art',p.name,p.appearance,p.race||p.build?.race)+'<div class="slot-name"><b>'+esc(p.name)+'</b><small>'+classes[p.classId].name+' · '+raceName(p)+'</small></div>','select-slot','data-slot="'+i+'"',false,'slot-pick')+act('Editar','edit-slot','data-slot="'+i+'"',false,'edit-slot'):act('<span class="plus">+</span><span>Novo personagem</span>','edit-slot','data-slot="'+i+'"',false,'empty-slot'))+'</div>').join('')+'</div><div class="setup-foot">'+act('Continuar','world','',!profile(),'primary')+'</div></main>';
+ return '<main class="setup-screen"><div class="setup-heading">'+act('←','home','',false,'back')+'<div><h1>Seus aventureiros</h1><p>Escolha um personagem ou crie um novo.</p></div></div><div class="roster-grid">'+profiles.map((p,i)=>'<div class="slot '+(selectedSlot===i?'selected':'')+'">'+(p?act(img('hero',p.classId,'slot-art',p.name,p.appearance,p.race||p.build?.race)+'<div class="slot-name"><b>'+esc(p.name)+'</b><small>'+classes[p.classId].name+' · '+raceName(p)+'</small></div>','select-slot','data-slot="'+i+'"',false,'slot-pick')+'<div class="slot-actions">'+act('Editar','edit-slot','data-slot="'+i+'"',false,'edit-slot')+act('Excluir','delete-slot','data-slot="'+i+'" aria-label="Excluir '+esc(p.name)+'"',false,'delete-slot')+'</div>':act('<span class="plus">+</span><span>Novo personagem</span>','edit-slot','data-slot="'+i+'"',false,'empty-slot'))+'</div>').join('')+'</div><div class="setup-foot">'+act('Continuar','world','',!profile(),'primary')+'</div></main>';
 }
 function powersList(classId){return archetypes[classId].abilities.map(p=>'<div class="power-line"><div><b>'+esc(p.name)+'</b><small>'+esc(p.type)+'</small></div><p>'+esc(p.desc)+'</p></div>').join('')}
 function abilityStats(values){return '<div class="attribute-grid">'+attributeNames.map((n,i)=>'<div><span>'+n+'</span><b>'+values[i]+'</b><small>'+((values[i]-10)/2>=0?'+':'')+Math.floor((values[i]-10)/2)+'</small></div>').join('')+'</div>'}
@@ -253,7 +253,12 @@ function modal(){
  if(screen==='game'&&currentSequence()&&overlay?.kind!=='settings')return sequenceModal(currentSequence());
  if(!overlay)return '';
  const s=current(),kind=overlay.kind;let title='',body='',wide=false;
- if(kind==='map'){title='Mapa de Véspera';body=mapView(s);wide=true}
+ if(kind==='delete-profile'){
+  const p=profiles[overlay.id];if(!p)return '';
+  title='Excluir personagem';
+  body='<p>Deseja excluir <strong>'+esc(p.name)+'</strong> da sua lista de personagens? Esta ação não pode ser desfeita.</p><p class="hint">A aventura já salva e as salas online não serão apagadas.</p><div class="delete-profile-actions">'+act('Cancelar','close','',false,'secondary')+act('Excluir personagem','confirm-delete-profile','',false,'danger-delete-profile')+'</div>';
+ }
+ else if(kind==='map'){title='Mapa de Véspera';body=mapView(s);wide=true}
  else if(kind==='preview-action-card'){const race=buildDraft.race,key=raceArtKey(race,selectedClass,selectedAppearance),card=race==='humano'?battlePortraitSrc(selectedClass,selectedAppearance,race):racialBattlePortraitFiles[key];title=classes[selectedClass].name+' · '+races[race].name;body=card?'<figure class="action-card-preview"><img src="'+card+'" alt="Card de ação de '+esc(title)+'" draggable="false"></figure>':'<p>Card racial em produção.</p>';}
  else if(kind==='class-powers'){title=classes[selectedClass].name+' · habilidades';body='<h3>Poderes de classe</h3>'+powersList(selectedClass)+treeView({classId:selectedClass,level:1},true)+act('Concluir','close','',false,'primary')}
  else if(kind==='train-skills'){title='Treinar perícias';body=trainingView()}
@@ -397,9 +402,23 @@ root.addEventListener('click',async e=>{
  if(screen==='game'&&current()&&pageCurrent(current()).intro&&(a==='next-story'||a==='prev-story'))openingMusic.retry();
  if(a==='home'){if(!busy&&!rolling)toHome();return}
  if(a.startsWith('sequence-')){await sequenceCommand(a.slice(9));return}
- if(a==='new-profile'){const slot=profiles.findIndex(p=>!p);if(slot<0){screen='roster';render();notify('Quatro personagens salvos. Escolha um para editar.');return;}editingSlot=slot;profileName='';selectedClass='guerreiro';selectedAppearance='masculine';buildDraft=recommendedBuild(selectedClass);screen='edit';render();return}
+ if(a==='new-profile'){const slot=profiles.findIndex(p=>!p);if(slot<0){screen='roster';render();notify('Quatro personagens salvos. Edite ou exclua um para liberar espaço.');return;}editingSlot=slot;profileName='';selectedClass='guerreiro';selectedAppearance='masculine';buildDraft=recommendedBuild(selectedClass);screen='edit';render();return}
  if(a==='roster'){screen='roster';overlay=null;render();return}
  if(a==='select-slot'){selectedSlot=Number(b.dataset.slot);render();return}
+ if(a==='delete-slot'){
+  const slot=Number(b.dataset.slot);
+  if(screen==='roster'&&Number.isInteger(slot)&&slot>=0&&slot<profiles.length&&profiles[slot])open('delete-profile',slot);
+  return;
+ }
+ if(a==='confirm-delete-profile'){
+  if(screen!=='roster'||overlay?.kind!=='delete-profile')return;
+  const slot=overlay.id,p=profiles[slot];if(!p)return;
+  const updated=profiles.slice();updated[slot]=null;
+  if(!save(PROFILES,updated)){notify('Não foi possível salvar a exclusão. O personagem foi mantido.');return;}
+  profiles=updated;
+  if(selectedSlot===slot){const next=profiles.findIndex(Boolean);selectedSlot=next<0?slot:next;}
+  overlay=null;notify(p.name+' foi excluído.');return;
+ }
  if(a==='edit-slot'){editingSlot=Number(b.dataset.slot);const p=profiles[editingSlot];profileName=p?.name||'';selectedClass=p?.classId||'guerreiro';selectedAppearance=p?.appearance||'masculine';buildDraft=p?structuredClone(profileBuild(p)):recommendedBuild(selectedClass);screen='edit';render();return}
  if(a==='appearance'){selectedAppearance=id;render();return}
  if(a==='class'&&Object.hasOwn(classes,id)){if(id!==selectedClass){selectedClass=id;buildDraft=recommendedBuild(id,buildDraft.race);}render();return}
