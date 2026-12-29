@@ -160,3 +160,21 @@ resolução; a perícia, o modificador e a defesa provêm da mesma função usad
 pelo motor. Ações sem incerteza própria, como defender ou curar, não recebem
 um teste ofensivo artificial. A narração tática é construída somente a partir
 dos eventos canônicos da Arena e não usa diálogos sociais aleatórios.
+
+### Abertura cinematográfica e descoberta de pistas (rev. 20261229-6)
+O prólogo termina antes da cena interativa. O incidente inicial tem dois
+quadros narrados sem jogadores (a cartógrafa no cais e a ilustração original
+da queda do instrumento), seguidos do início da interação. A música de
+abertura diminui na passagem do prólogo para o primeiro quadro do porto.
+O contador interno de páginas e o total de missões não aparecem na cena.
+Narração, fala e ação têm paletas azul, verde-petróleo e âmbar, com rótulos.
+
+O registro de pistas (`src/leads.js`) distingue disponibilidade mecânica de
+conhecimento do grupo. O diário, as opções de missão e os encontros só mostram
+fios descobertos, após a leitura da página que transmite aquela informação.
+A recuperação do instrumento pode render uma informação prática sobre a maré
+e o acesso bloqueado às embarcações, sem aceitar missão ou iniciar combate.
+Conversar com o barqueiro e observar os arredores são alternativas. Os
+próximos locais apresentam circunstâncias canônicas quando o grupo chega;
+pré-requisitos satisfeitos por si sós não revelam títulos de missões.
+A qualidade da fala livre continua sujeita ao modelo Groq.

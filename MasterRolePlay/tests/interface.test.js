@@ -23,10 +23,13 @@ test('interface inicia, cria ficha e mantém composição compacta sempre visív
   assert.match(root.innerHTML,/campaign-opening/);assert.match(root.innerHTML,/1\/7/);assert.match(root.innerHTML,/opening-continue[^>]*>Continuar/);
   assert.doesNotMatch(root.innerHTML,/stage-cast|Maíra Vento-Sal|<textarea/);
   for(let i=0;i<7;i++)await click('next-story');
-  assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/Maíra Vento-Sal/);
+  assert.match(root.innerHTML,/incident-first/);assert.match(root.innerHTML,/Mulher dos mapas/);assert.doesNotMatch(root.innerHTML,/stage-cast|hero-barbaro|<textarea|8\/10/);
+  await click('next-story');assert.match(root.innerHTML,/scene-porto-incident.png/);assert.doesNotMatch(root.innerHTML,/stage-cast|hero-barbaro|<textarea|9\/10/);
+  await click('next-story');
+  assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/bubble-narrator/);assert.doesNotMatch(root.innerHTML,/8\/10|0\/10|PISTA DESCOBERTA/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/Maíra Vento-Sal/);
   assert.match(root.innerHTML,/cast-side player-side enter-from-left/);assert.match(root.innerHTML,/cast-side npc-side enter-from-right/);
   for(let i=0;i<8&&/class="advance-story" data-action="next-story"/.test(root.innerHTML);i++)await click('next-story');
-  assert.match(root.innerHTML,/Observe a confusão no cais/);assert.match(root.innerHTML,/id="composer"/);assert.match(root.innerHTML,/O que seu personagem faz/);assert.doesNotMatch(root.innerHTML,/hide-composer|✦ Ação|▱ Fala/);
+  assert.doesNotMatch(root.innerHTML,/PISTA DESCOBERTA|Investigue o instrumento|A maré que não veio/);assert.match(root.innerHTML,/id="composer"/);assert.match(root.innerHTML,/O que seu personagem faz/);assert.doesNotMatch(root.innerHTML,/hide-composer|✦ Ação|▱ Fala/);
   await click('mode',{mode:'speech'});assert.match(root.innerHTML,/O que você diz/);
   await submit('composer',{intent:'O que houve?',target:'maira'});assert.match(root.innerHTML,/<textarea[^>]*disabled/);assert.match(root.innerHTML,/Continuar/);
   assert.match(root.innerHTML,/player-side[^]*?Brutus[^]*?npc-side[^]*?Mulher dos mapas/);
@@ -36,7 +39,7 @@ test('interface inicia, cria ficha e mantém composição compacta sempre visív
   assert.equal(completions,2);
   const saved=JSON.parse(data.get('masterroleplay.save.v1'));assert.ok(saved.socialMemory.maira);assert.equal(saved.lastRoll,null);assert.equal(saved.log.at(-1).source,'groq');
   await click('open-map');assert.match(root.innerHTML,/Mapa ilustrado de Véspera/);await click('close');
-  await click('open-hunts');assert.match(root.innerHTML,/Caranguejo de bronze/);
+  await click('open-hunts');assert.doesNotMatch(root.innerHTML,/Caranguejo de bronze/);assert.match(root.innerHTML,/Descrever ação livre/);
   await click('close');
   await click('next-story');await click('next-story');
   // Inject a live plan, then check the real compositor/confirmation sequence.

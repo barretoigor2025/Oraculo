@@ -578,3 +578,39 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 @keyframes card-strike-left{0%{transform:translateX(-62%);opacity:0}35%{transform:translateX(0);opacity:1}46%{transform:translateX(-5%)}56%{transform:translateX(24%) scale(1.035)}74%,100%{transform:translateX(0);opacity:1}}
 @keyframes card-impact-right{0%{transform:translateX(62%);opacity:0}35%,55%{transform:translateX(0);opacity:1}59%{transform:translateX(6px) rotate(1.4deg);filter:brightness(1.22)}64%{transform:translateX(-5px) rotate(-1.2deg)}69%{transform:translateX(3px)}82%,100%{transform:translateX(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.battle-card.enter-card.strike-card,.battle-card.enter-card.impact-card{animation:none!important}}
+
+/* Three semantic balloon palettes: story, conversation and action.
+   Background + border + explicit role differentiate the categories even when
+   a user cannot distinguish hues. Keep all body text high contrast. */
+.scene-dialogue.bubble-narrator{background:linear-gradient(145deg,#172c49f5,#14243bea);border-color:#82a5d8b3}
+.bubble-narrator .dialogue-name b,.bubble-narrator .story-seal{color:#c7dcff}
+.scene-dialogue.bubble-dialogue{background:linear-gradient(145deg,#193c38f5,#142d2ceF);border-color:#7ac9afa8}
+.bubble-dialogue .story-identity.speaker,.bubble-dialogue .story-identity.speaker .identity-name b{color:#bcf1dd}
+.bubble-dialogue .story-identity.speaker .mini-speaker{border-color:#96dec7;box-shadow:0 0 0 2px #96dec735}
+.bubble-dialogue .scene-dialogue-text .story-speech{color:#c9f7e7}
+.scene-dialogue.bubble-action{background:linear-gradient(145deg,#422d1bf5,#26221beb);border-color:#dfb375bc}
+.bubble-action .story-identity.speaker,.bubble-action .card-event-title,.bubble-action .dialogue-name b{color:#ffdc9d}
+.bubble-label{display:block;color:inherit;font-size:9px;line-height:1.15;opacity:.85;font-weight:500;margin-top:2px}
+.bubble-action .action-consequence{color:#ffe8c4}
+.scene-dialogue .scene-dialogue-text{color:#f9f6f0}
+.objective .full-explore{flex:1;width:100%;max-width:100%}
+
+/* Cinematic incident: the cartographer appears alone, followed by the actual
+   comic-style event panel. Do not crop the falling instrument on phones. */
+.incident-opening{background:radial-gradient(ellipse at 50% 10%,#253b53,#101720 73%);padding:clamp(6px,2.5vw,16px)}
+.incident-panel{background:#15283d;border:1px solid #7898c0ab;height:auto;max-height:100%;width:min(100%,760px)}
+.incident-illustration{flex:0 0 auto;aspect-ratio:3/2;max-height:50dvh;width:100%;background:#101c29;min-height:0;border-color:#7898c0ab;display:flex;align-items:center;justify-content:center}
+.incident-illustration .incident-art{display:block;width:100%;height:100%;max-height:50dvh;object-fit:contain;object-position:center}
+.incident-first .scene-visual{position:absolute;inset:0;z-index:0}
+.incident-first .scene-paint{background-position:50% 52%}
+.incident-first::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#11213666,transparent 42%);pointer-events:none;z-index:1}
+.incident-cartographer{position:absolute;z-index:2;inset:4% 9% 0 auto;width:48%;display:flex;align-items:flex-end;justify-content:center}
+.incident-cartographer .standee{width:auto;max-width:100%;height:98%;object-fit:contain;filter:drop-shadow(0 6px 8px #0c1b26a0)}
+.incident-panel .opening-copy{gap:8px;padding:clamp(12px,4vw,25px);flex:0 1 auto;min-height:0}
+.incident-panel .opening-heading{padding-bottom:7px;border-color:#8aabd266}
+.incident-panel .opening-heading h1{color:#dbe9ff}
+.incident-speaker{color:#b9d6ff;font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px}
+.incident-panel .opening-text{font-family:inherit;line-height:1.5;margin:0;color:#f5f3ee}
+.incident-panel .opening-footer{padding-bottom:14px}
+@media(max-height:520px){.incident-illustration,.incident-illustration .incident-art{max-height:42dvh}.incident-panel .opening-copy{padding:8px 12px;gap:5px}.incident-panel .opening-footer{padding:4px 10px 7px}}
+.identity-name .bubble-label{font-size:10px}

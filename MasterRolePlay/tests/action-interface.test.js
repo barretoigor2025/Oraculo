@@ -21,10 +21,11 @@ test('interface mostra tentativa, dado real e consequência no mesmo balão; NPC
   assert.match(html,/ND 12 · <strong>SUCESSO/);
   assert.match(html,/action-consequence[^>]*>Jão recolhe o instrumento/);
   assert.doesNotMatch(html,/roll-pill|O grupo pode aproveitar|>Grupo<|Eu consigo pegar|reaction&quot;/);
-  assert.match(html,/1\/2/);
+  assert.doesNotMatch(html,/1\/2/);assert.match(html,/bubble-action/);
   await click('next-story');await settle();
-  assert.match(root.innerHTML,/Mulher dos mapas/);
+  assert.match(root.innerHTML,/Mulher dos mapas/);assert.match(root.innerHTML,/bubble-dialogue/);
   assert.match(root.innerHTML,/class="story-speech"[^>]*> *“Você encontrou!/);
   assert.doesNotMatch(root.innerHTML,/kage-die-face/);
  }finally{await settle();globalThis.setInterval=nativeInterval;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;}
 });
+

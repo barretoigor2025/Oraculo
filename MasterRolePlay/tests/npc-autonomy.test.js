@@ -111,7 +111,7 @@ test('o gancho da cartógrafa liga o incidente à maré, é persistido e não fo
  const next=await resolveLiveTurn('k',s,speak('O objeto caiu aí.'),{request:async()=>++n===1?auto(['maira'],notice):reply([line('maira','Obrigada!')])});
  assert.equal(next.storyHooks.q01.offered,true);
  const hook=frame(next).find(l=>l.storyHook==='q01');
- assert.match(hook.dialogue.speech,/maré/);assert.match(hook.dialogue.speech,/barqueiros/);
+ assert.match(hook.dialogue.speech,/maré/);assert.match(hook.dialogue.speech,/barqueiro/);assert.equal(next.storyHooks['hunt:docas'].offered,true);assert.match(frame(next).find(l=>l.storyHook==='hunt:docas').dialogue.speech,/caranguejo/);
  assert.equal(next.quests.q01,undefined);assert.equal(next.combat,null);
  const ctx=directorContext(next,speak('Até logo.'));
  assert.equal(ctx.architecture.architect.hookHistory.q01.offered,true);
@@ -119,4 +119,25 @@ test('o gancho da cartógrafa liga o incidente à maré, é persistido e não fo
  const farewell=await resolveLiveTurn('k',next,speak('Até logo.'),{request:async(_,m)=>JSON.parse(m[1].content).officialEvents?reply([line('maira','Até logo.')]):auto(['maira'])});
  assert.equal(frame(farewell).filter(l=>l.storyHook).length,0);
  assert.equal(farewell.quests.q01,undefined);
+});
+
+test('cumprimento não revela missão; pergunta pertinente ao barqueiro revela pista sem começar combate',async()=>{
+ const {leadKnown,huntKey}=await import('../src/leads.js');
+ const initial=game();
+ assert.equal(leadKnown(initial,'q01'),false);assert.equal(leadKnown(initial,huntKey('docas')),false);
+ const greet=await resolveLiveTurn('k',initial,speak('Bom dia, tudo bem?','olmo'),{request:async(_,m)=>JSON.parse(m[1].content).officialEvents?reply([line('olmo','Bom dia! Tudo certo.')]):auto(['olmo'])});
+ assert.equal(leadKnown(greet,'q01'),false);assert.equal(leadKnown(greet,huntKey('docas')),false);
+ const inquiry=await resolveLiveTurn('k',greet,speak('O que aconteceu com os barcos no cais?','olmo'),{request:async(_,m)=>JSON.parse(m[1].content).officialEvents?reply([line('olmo','Eles ficaram parados aí.')]):auto(['olmo'])});
+ assert.equal(leadKnown(inquiry,'q01'),true);assert.equal(leadKnown(inquiry,huntKey('docas')),true);
+ assert.ok(frame(inquiry).some(l=>l.storyLeads?.includes('q01')&&l.actor?.id==='olmo'));
+ assert.ok(frame(inquiry).some(l=>l.storyLeads?.includes(huntKey('docas'))&&l.actor?.id==='olmo'));
+ assert.equal(inquiry.combat,null);assert.equal(inquiry.quests.q01,undefined);
+});
+test('próximos fios não são conhecidos só por pré-requisito; chegada narra a situação antes da oportunidade',async()=>{
+ const {leadKnown}=await import('../src/leads.js');
+ const before=reduce(game(),{type:'quest',id:'q01',choice:0},()=>.99);
+ assert.equal(leadKnown(before,'q02'),false);assert.equal(leadKnown(before,'q03'),false);
+ const arrival=reduce(before,{type:'travel',to:'mercado'});
+ assert.equal(leadKnown(arrival,'q02'),true);assert.equal(leadKnown(arrival,'q03'),false);
+ assert.ok(frame(arrival).some(l=>l.storyLeads?.includes('q02')&&/cobradores/.test(l.text)));
 });

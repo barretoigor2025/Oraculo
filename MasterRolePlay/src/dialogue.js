@@ -1,5 +1,5 @@
 // Stable identity for narrative events, independent of whose mechanical turn is next.
-import {campaign} from './campaign.js?v=20261229-5';
+import {campaign} from './campaign.js?v=20261229-6';
 import {playerIntent,attemptText} from './actions.js?v=20261222-5';
 export const participant=(kind,id)=>({kind,id});
 export function resolveParticipant(s,ref){
@@ -39,7 +39,7 @@ export function describeLine(s,line){
  if(!(actor?.kind==='hero'&&['fala','acao'].includes(line.kind)))text=maskNpcNames(s,text);
  const dialogue=line.dialogue?{reaction:maskNpcNames(s,line.dialogue.reaction),speech:maskNpcNames(s,line.dialogue.speech)}:null;
  const parts=storyParts(text,line.kind,actor,dialogue);
- return {resultText:line.resultText?maskNpcNames(s,line.resultText):null,intent:line.intent,intro:line.intro,openingIncident:line.openingIncident,nameRevealed:line.nameRevealed,speaker,text:parts.map(p=>p.text).join(''),parts,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,combatActions,battleNarration:!!line.battleNarration,source:line.source};
+ return {resultText:line.resultText?maskNpcNames(s,line.resultText):null,intent:line.intent,intro:line.intro,openingIncident:line.openingIncident,storyLeads:line.storyLeads||[],nameRevealed:line.nameRevealed,speaker,text:parts.map(p=>p.text).join(''),parts,kind:line.kind,actor,recipient,roll:line.roll||null,damage:line.damage,combatActions,battleNarration:!!line.battleNarration,source:line.source};
 }
 
 

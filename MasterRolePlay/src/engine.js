@@ -1,8 +1,9 @@
-import {campaign,questsById} from './campaign.js?v=20261229-5';
+import {openQuests,arrivalLeads,revealLead} from './leads.js?v=20261229-6';
+import {campaign,questsById} from './campaign.js?v=20261229-6';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js?v=20261222-5';
-import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261229-5';
+import {participant,readTarget,npcPublicName,learnNpcName,isNameQuestion,maskNpcNames} from './dialogue.js?v=20261229-6';
 import {playerIntent,attemptText,ordinaryOutcome,instrumentAction,instrumentState,applyInstrumentAction,restoreSceneObjects,canHeroPickInstrument,applyQuestObjectOutcome} from './actions.js?v=20261222-5';
-import {validatePlan,resolvedWitnesses,skillModifier,skillBase,officialRoll,sequenceVerdict} from './adjudication.js?v=20261229-5';
+import {validatePlan,resolvedWitnesses,skillModifier,skillBase,officialRoll,sequenceVerdict} from './adjudication.js?v=20261229-6';
 export const skills={vigor:'Vigor',agilidade:'Agilidade',investigar:'Investigação',influencia:'Influência',forca:'Força',destreza:'Destreza',vitalidade:'Vitalidade',inteligencia:'Inteligência',percepcao:'Percepção',carisma:'Carisma',atletismo:'Atletismo',acrobacia:'Acrobacia',furtividade:'Furtividade'};
 export const classes={
  guerreiro:{name:'Guerreiro',icon:'⚔',stats:[4,2,1,2],hp:30,energy:6,resource:'Estamina',power:'Golpe certeiro',damage:7,range:1,gear:['Espada','Escudo','Armadura']},
@@ -70,7 +71,7 @@ function grant(s,q,choice,success){
  s.quests[q.id]={status:'done',outcome:success?'success':'cost',choice:choice.label,day:s.day};if(!s.clues.includes(q.clue))s.clues.push(q.clue);
  s.rep[choice.faction]=clamp(s.rep[choice.faction]+(success?2:1),0,20);
  for(const h of s.party){h.xp+=q.xp;h.gold+=q.gold;const level=1+Math.floor(h.xp/250);if(level>h.level){h.maxHp+=(level-h.level)*3;h.hp=h.maxHp;h.maxEnergy+=level-h.level;h.energy=h.maxEnergy;h.level=level;addLog(s,'sistema',h.name+' avançou ao nível '+level+'.');}}
- addLog(s,'missao',q.name+' concluída. Pista: '+q.clue+' · +'+q.xp+' XP e '+q.gold+' moedas por herói.');const unlocked=campaign.quests.filter(x=>!s.quests[x.id]&&x.requires.includes(q.id)&&x.requires.every(id=>s.quests[id]?.status==='done'));if(unlocked.length)addLog(s,'narrador','A investigação agora abre novos caminhos: '+unlocked.map(x=>x.name+' ('+campaign.locations[x.loc].name+')').join('; ')+'. O grupo pode seguir essas pistas quando quiser.');advance(s)
+ addLog(s,'missao',q.name+' concluída. Pista: '+q.clue+' · +'+q.xp+' XP e '+q.gold+' moedas por herói.');const unlocked=campaign.quests.filter(x=>!s.quests[x.id]&&x.requires.includes(q.id)&&x.requires.every(id=>s.quests[id]?.status==='done'));if(unlocked.length)addLog(s,'narrador','As pistas recolhidas apontam para '+[...new Set(unlocked.map(x=>campaign.locations[x.loc].name))].join(' e ')+'. A partir daqui, vocês podem decidir aonde ir.');advance(s)
 }
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const cells=()=>Array.from({length:24},(_,i)=>({x:i%6,y:Math.floor(i/6)}));
@@ -112,7 +113,15 @@ function finishBattle(s){
  const b=s.combat,q=questsById[b.quest];s.combat=null;addLog(s,'combate','Vitória! O obstáculo foi superado.',{actor:heroRef(activeHero(s)),recipient:enemyRef(b.enemy.id)});
  if(q){grant(s,q,q.choices[b.choice],true);return;}
  if(b.incident){addLog(s,'narrador','A guarda foi incapacitada. A ocorrência continua registrada.');advance(s);return;}
- s.hunts??={};s.hunts[b.hunt]=true;for(const h of s.party){h.xp+=50;h.gold+=8;const lv=1+Math.floor(h.xp/250);if(lv>h.level){h.maxHp+=(lv-h.level)*3;h.maxEnergy+=lv-h.level;h.hp=h.maxHp;h.energy=h.maxEnergy;h.level=lv;}}addLog(s,'sistema','Encontro de exploração concluído. +50 XP · +8 moedas por herói.');if(b.hunt==='docas'&&!s.quests.q01){addLog(s,'narrador','O caminho até os barcos está livre. Os pescadores podem voltar às embarcações; a estranha ausência da maré continua sem explicação. Os barqueiros e a mulher dos mapas ainda podem ajudar na investigação.');}advance(s);
+ s.hunts??={};s.hunts[b.hunt]=true;for(const h of s.party){h.xp+=50;h.gold+=8;const lv=1+Math.floor(h.xp/250);if(lv>h.level){h.maxHp+=(lv-h.level)*3;h.maxEnergy+=lv-h.level;h.hp=h.maxHp;h.energy=h.maxEnergy;h.level=lv;}}addLog(s,'sistema','Encontro de exploração concluído. +50 XP · +8 moedas por herói.');if(b.hunt==='docas'){
+ addLog(s,'narrador','O caminho até os barcos está livre. Os pescadores voltam às embarcações.');
+ if(!s.quests.q01&&!s.storyHooks?.q01){
+  const hero=activeHero(s),reaction='Mostra a marca úmida nas pedras do portão.',said='Olha onde a água devia estar. A mulher dos mapas tá tentando entender por que ela não subiu.';
+  const body=reaction+' “'+said+'”';
+  addLog(s,'fala',body,{actor:npcRef('olmo'),recipient:heroRef(hero),actorName:npcPublicName(s,'olmo'),recipientName:hero.name,dialogue:{reaction,speech:said},body,storyHook:'q01'});
+  revealLead(s,'q01',s.log.at(-1));
+ }
+}advance(s);
 }
 function assert(cond,msg){if(!cond)throw Error(msg)}
 export function validateCampaign(){
@@ -153,7 +162,7 @@ export function reduce(state,action,rng=Math.random){
   }
  }
  else if(action.type==='pass'){assert(!s.combat&&!s.ending&&s.party.length>1,'Não há outro jogador para passar a vez.');addLog(s,'sistema',h.name+' passou a vez.',{actor:heroRef(h),body:'Passou a vez.'});advance(s);}
- else if(action.type==='travel'){assert(!s.combat&&!s.ending,'Viagem indisponível.');assert(campaign.locations[s.location].routes.includes(action.to)&&accessible(s,action.to),'Rota ainda indisponível.');s.location=action.to;if(!s.visited.includes(action.to))s.visited.push(action.to);s.day++;addLog(s,'narrador','O grupo chegou a '+campaign.locations[s.location].name+'. '+campaign.locations[s.location].desc);}
+ else if(action.type==='travel'){assert(!s.combat&&!s.ending,'Viagem indisponível.');assert(campaign.locations[s.location].routes.includes(action.to)&&accessible(s,action.to),'Rota ainda indisponível.');s.location=action.to;if(!s.visited.includes(action.to))s.visited.push(action.to);s.day++;addLog(s,'narrador','O grupo chegou a '+campaign.locations[s.location].name+'. '+campaign.locations[s.location].desc);for(const q of openQuests(s)){if(q.id==='q01'||s.storyHooks?.[q.id]||!arrivalLeads[q.id])continue;addLog(s,'narrador',arrivalLeads[q.id],{storyHook:q.id});revealLead(s,q.id,s.log.at(-1));}}
  else if(action.type==='hunt'){const hunt=campaign.hunts[action.id];assert(!s.combat&&!s.ending&&hunt&&hunt.loc===s.location&&!s.hunts?.[action.id]&&h.hp>0,'Encontro indisponível.');const e=campaign.enemies[hunt.enemy];s.combat={quest:null,hunt:action.id,enemy:{id:hunt.enemy,hp:e.hp+4*(s.party.length-1),maxHp:e.hp+4*(s.party.length-1),x:5,y:1},positions:Object.fromEntries(s.party.map((p,i)=>[p.id,{x:0,y:i}])),moved:false,round:1,used:{}};addLog(s,'combate',hunt.intro,{actor:heroRef(h),recipient:enemyRef(hunt.enemy)});}
  else if(action.type==='quest'){const q=questsById[action.id];assert(!s.combat&&!s.ending&&q&&q.loc===s.location&&status(s,q)==='available','Missão indisponível.');const choice=q.choices[action.choice];assert(choice,'Opção inválida.');assert(h.hp>0,'Herói incapacitado. Descanse.');if(choice.dc>20)s.lastRoll=null;const ok=choice.dc<=20&&check(s,h,choice.skill,choice.dc,rng);const actionEffect=applyQuestObjectOutcome(s,q.id,action.choice,ok);addLog(s,'narrador',ok?choice.success:choice.failure,{roll:s.lastRoll?{...s.lastRoll}:null,...(actionEffect?{actionEffect}:{})});if(!ok&&choice.enemy)startBattle(s,q,choice);else grant(s,q,choice,ok);}
  else if(action.type==='free'){
