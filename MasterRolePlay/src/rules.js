@@ -22,6 +22,18 @@ export const races={
  anao:{name:'Anão',bonus:[1,2,0,0,0,0],heightScale:.76},
  meioorc:{name:'Meio-orc',bonus:[2,1,0,0,0,0],heightScale:1.09}
 };
+// Eligibility is a game rule, not an art check. All 24 current pairs are allowed.
+// If a future campaign restricts a race, the creator and engine use this same list.
+const allClassIds=Object.freeze(Object.keys(archetypes));
+export const raceClassRules=Object.freeze({
+ humano:allClassIds,elfo:allClassIds,anao:allClassIds,meioorc:allClassIds
+});
+export const classIdsForRace=race=>Object.hasOwn(raceClassRules,race)?raceClassRules[race]:[];
+export const classAllowedForRace=(classId,race)=>Object.hasOwn(archetypes,classId)&&classIdsForRace(race).includes(classId);
+export function compatibleClassForRace(race,preferred){
+ const allowed=classIdsForRace(race);
+ return allowed.includes(preferred)?preferred:(allowed[0]||null);
+}
 export const trainableSkills=['vigor','agilidade','investigar','influencia','forca','destreza','vitalidade','inteligencia','percepcao','carisma','atletismo','acrobacia','furtividade'];
 const presets={guerreiro:[16,14,12,8,12,10],barbaro:[16,14,12,8,12,10],mago:[8,12,12,16,14,10],ladrao:[10,12,16,12,8,14],arqueiro:[10,12,16,8,14,12],novico:[8,12,12,10,16,14]};
 const trainingPresets={guerreiro:['vigor','vitalidade'],barbaro:['vigor','forca'],mago:['investigar','inteligencia'],ladrao:['destreza','agilidade'],arqueiro:['destreza','percepcao'],novico:['percepcao','influencia']};
@@ -39,11 +51,12 @@ export const talentNodes=classId=>talentTrees[classId]?.flatMap(b=>b.nodes)||[];
 export const pointsLeft=base=>ATTRIBUTE_BUDGET-base.reduce((n,v)=>n+v-ATTRIBUTE_MIN,0);
 export const modifier=v=>Math.floor((v-10)/2);
 export function recommendedBuild(classId,race='humano'){
- return {race: races[race]?race:'humano',base:[...presets[classId]],trained:[...trainingPresets[classId]],talent:'0-0'};
+ if(!classAllowedForRace(classId,race))throw Error('Classe incompatível com a raça escolhida.');
+ return {race,base:[...presets[classId]],trained:[...trainingPresets[classId]],talent:'0-0'};
 }
 export const finalAttributes=build=>build.base.map((v,i)=>v+(races[build.race]?.bonus[i]||0));
 export function validBuild(classId,build){
- return !!archetypes[classId]&&!!build&&Object.hasOwn(races,build.race)&&Array.isArray(build.base)&&build.base.length===6&&build.base.every(v=>Number.isInteger(v)&&v>=ATTRIBUTE_MIN&&v<=ATTRIBUTE_MAX)&&pointsLeft(build.base)===0&&Array.isArray(build.trained)&&build.trained.length===2&&new Set(build.trained).size===2&&build.trained.every(k=>trainableSkills.includes(k))&&talentNodes(classId).some(n=>n.id===build.talent&&n.level===1);
+ return !!build&&classAllowedForRace(classId,build.race)&&Array.isArray(build.base)&&build.base.length===6&&build.base.every(v=>Number.isInteger(v)&&v>=ATTRIBUTE_MIN&&v<=ATTRIBUTE_MAX)&&pointsLeft(build.base)===0&&Array.isArray(build.trained)&&build.trained.length===2&&new Set(build.trained).size===2&&build.trained.every(k=>trainableSkills.includes(k))&&talentNodes(classId).some(n=>n.id===build.talent&&n.level===1);
 }
 export function validTalents(classId,level,ids){
  if(!Array.isArray(ids)||ids.length>level||new Set(ids).size!==ids.length)return false;

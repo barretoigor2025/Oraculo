@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classes,characterStats,createCharacter,newGame,reduce,validSave} from '../src/engine.js';
-import {races,pointsLeft,recommendedBuild,validBuild,finalAttributes,talentTrees,talentPoints,canLearn,talentEffects} from '../src/rules.js';
+import {races,classIdsForRace,classAllowedForRace,compatibleClassForRace,pointsLeft,recommendedBuild,validBuild,finalAttributes,talentTrees,talentPoints,canLearn,talentEffects} from '../src/rules.js';
 import {heightFor,displayMetrics} from '../src/sprites.js';
 const high=()=>.99;
 test('todas as combinações de classe e raça têm orçamento justo e bônus raciais',()=>{
@@ -34,3 +34,22 @@ test('talento ofensivo aumenta dano de ataque real',()=>{
  const before=combat(base),after=combat(hit);assert.equal(before.combat.enemy.hp-after.combat.enemy.hp,1);
 });
 test('fichas de campanhas anteriores continuam válidas',()=>{let h=createCharacter('Antigo','barbaro','h');delete h.talents;delete h.race;assert.ok(validSave(newGame(h)));assert.equal(characterStats('barbaro',null).hp,34)});
+
+test('elegibilidade vem das regras e não da disponibilidade de imagens',()=>{
+ for(const race of Object.keys(races)){
+  assert.deepEqual(classIdsForRace(race),Object.keys(classes));
+  for(const classId of Object.keys(classes)){
+   assert.ok(classAllowedForRace(classId,race));
+   assert.equal(compatibleClassForRace(race,classId),classId);
+   for(const appearance of ['masculine','feminine']){
+    const h=createCharacter('Teste',classId,'hero',appearance,recommendedBuild(classId,race));
+    assert.equal(h.race,race);assert.equal(h.appearance,appearance);assert.ok(validSave(newGame(h)));
+   }
+  }
+ }
+ assert.deepEqual(classIdsForRace('dragao'),[]);
+ assert.equal(compatibleClassForRace('dragao','mago'),null);
+ assert.equal(classAllowedForRace('mago','dragao'),false);
+ assert.equal(classAllowedForRace('desconhecida','humano'),false);
+ assert.throws(()=>recommendedBuild('mago','dragao'),/incompatível/);
+});

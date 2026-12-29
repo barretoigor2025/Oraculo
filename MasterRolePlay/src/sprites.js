@@ -1,5 +1,5 @@
-import {races} from './rules.js?v=20261222-5';
-import {racialSpriteFiles,racialBattlePortraitFiles,racialMetrics} from './racial-art.js';
+import {races} from './rules.js?v=20261229-8';
+import {racialSpriteFiles,racialBattlePortraitFiles,racialMetrics} from './racial-art.js?v=20261229-8';
 export {racialSpriteFiles,racialBattlePortraitFiles};
 // One canonical full-body transparent sprite per identity; combat uses the same art.
 export const spriteFiles={
@@ -43,7 +43,8 @@ export const enemyHeight={guarda_local:1.82,saqueador:1.82,lodo:2.7,espectro:2.2
 export const spriteKey=(kind,id,appearance,pose)=>kind==='hero'?'hero-'+id+'-'+(appearance==='feminine'?'f':'m')+'-dialogue':kind+'-'+id;
 export const raceArtKey=(race,id,appearance)=>
  [race,id,appearance==='feminine'?'f':'m'].join('-');
-export const spriteSrc=(kind,id,appearance,pose,race='humano')=>kind==='hero'&&racialSpriteFiles[raceArtKey(race,id,appearance)]||spriteFiles[spriteKey(kind,id,appearance,pose)];
+// Never represent a non-human hero by another race's full-body sprite.
+export const spriteSrc=(kind,id,appearance,pose,race='humano')=>kind==='hero'&&race!=='humano'?racialSpriteFiles[raceArtKey(race,id,appearance)]:spriteFiles[spriteKey(kind,id,appearance,pose)];
 export const heightFor=(kind,id,race='humano')=>((kind==='hero'?heroHeight:kind==='npc'?npcHeight:enemyHeight)[id]||1.8)*(kind==='hero'?(races[race]?.heightScale||1):1);
 
 // Actual silhouette dimensions, with approximate head-to-floor fractions where weapons extend above the head.
@@ -101,7 +102,7 @@ export const battlePortraits={
  barbaro:{masculine:new URL('../assets/sprites/barbarian-card-m.webp',import.meta.url).href,feminine:new URL('../assets/sprites/barbarian-card-f.webp',import.meta.url).href}
 };
 
-export const battlePortraitSrc=(id,appearance='masculine',race='humano')=>racialBattlePortraitFiles[raceArtKey(race,id,appearance)]||battlePortraits[id]?.[appearance==='feminine'?'feminine':'masculine'];
+export const battlePortraitSrc=(id,appearance='masculine',race='humano')=>race==='humano'?battlePortraits[id]?.[appearance==='feminine'?'feminine':'masculine']:racialBattlePortraitFiles[raceArtKey(race,id,appearance)];
 
 
 

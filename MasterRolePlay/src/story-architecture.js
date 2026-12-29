@@ -4,7 +4,7 @@ import {leadKnown,revealLead,huntKey,openQuests,arrivalLeads,undiscoveredHunts} 
 // forcing choices; the narrator describes only the resolved scene.
 import {campaign} from './campaign.js?v=20261229-7';
 import {instrumentState} from './actions.js?v=20261229-7';
-import {stage} from './engine.js?v=20261229-7';
+import {stage} from './engine.js?v=20261229-8';
 import {npcPublicName} from './dialogue.js?v=20261229-7';
 export function storyArchitecture(s){
  const available=campaign.quests.filter(q=>q.loc===s.location&&q.requires.every(id=>s.quests[id]?.status==='done'));
