@@ -533,3 +533,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .delete-profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
 .delete-profile-actions button{min-height:44px;white-space:normal}
 @media(max-width:550px){.slot-actions{gap:4px;padding:0 6px 6px}.slot-actions .edit-slot,.slot-actions .delete-slot{font-size:11px;min-height:36px}}
+
+
+/* The existing character strip retains the same layout; short state labels
+   reveal readiness only, never the action text or dice. */
+.party-info .round-state{display:block;font-size:.62rem;line-height:1.05;color:#d6c69e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -75,3 +75,31 @@ O modelo social foi portado dos princípios de `public/narration.html` (Oráculo
 5. Uma sessão cooperativa sem chave do convidado envia o pedido ainda não resolvido ao anfitrião. Nenhuma rolagem ou turno é comprometido até a resposta. Em erro, o estado oficial anterior é preservado e a tentativa pode ser repetida. Uma correção de JSON reaproveita o mesmo dado. Não há diálogo roteirizado silencioso na rota viva.
 
 O teste automatizado usa respostas Groq simuladas para conferir memória, vários NPCs, dificuldade variável, consequências, posse, agência e a sala compartilhada. A autonomia física está limitada aos objetos registrados no motor (inicialmente, o instrumento de cobre do Porto de Brumal); novas entidades exigem registro. A qualidade da interpretação real depende do modelo e da conectividade; não há garantia de que toda resposta generativa será perfeita.
+
+
+### Rodadas cooperativas narrativas (rev. 20261229-3)
+
+Fora do combate tático, de dois a quatro participantes conectados podem declarar
+uma ação, fala ou aguardar, todos sobre a mesma cena. O personagem só recebe o
+teste pertinente, calculado antes do d20. Cada tentativa permanece em sua própria
+sequência e os dados persistem; a sala pública apresenta somente estados de
+prontidão. O anfitrião mantém a chave Groq e a sala aberta para avaliar e resolver
+a rodada quando todos os heróis ativos confirmarem. O mestre decide a ordem
+causal, pode dar iniciativa autônoma a um NPC e aplica a resolução em um único
+commit da sala. Dois personagens não podem adquirir o mesmo objeto. A interface
+não exibe intenção literal ou dado de outro jogador; consequências secretas
+ficam na visão do autor. O combate tático e ações estruturadas continuam com
+suas regras anteriores.
+
+Nas salas criadas nesta versão, as intenções pendentes são adicionalmente
+cifradas com AES-GCM e chaves individuais RSA-OAEP do autor e do anfitrião.
+As chaves privadas ficam no navegador original. O anfitrião é confiável
+(mestre local), e não há autenticação separada ou backend autoritativo; salas
+antigas mantêm compatibilidade com o convite compartilhado. O histórico interno
+do jogo resolvido continua dentro do envelope compartilhado da sala, embora a
+interface oculte as informações privadas. Não é um mecanismo antitrapaça.
+
+A faixa de abertura existente começa na capa (o navegador pode exigir o primeiro
+clique), permanece durante a criação de personagem, lobby e prólogo, e sofre
+fade-out de 1,4 segundo na entrada do cais. O botão de música mantém a preferência
+local.

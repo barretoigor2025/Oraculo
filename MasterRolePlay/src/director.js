@@ -72,10 +72,10 @@ export function responseMessages(before,next,a,plan,lines){
  const mechanical=lines.map(l=>({kind:l.kind,actor:l.actor||null,recipient:l.recipient||null,text:l.body||l.text,resultText:l.resultText||null,roll:l.adjudication?.results?null:l.roll||null,actionEffect:l.actionEffect||null,npcAction:l.npcAction||null,adjudication:l.adjudication?.results?{mode:l.adjudication.mode,verdict:l.adjudication.verdict}:l.adjudication||null}));
  return [{role:'system',content:`Você é o mestre narrador e dá vida aos NPCs desta aventura. Como no Oráculo, cada NPC é uma pessoa autônoma, não um terminal de missões. Entre no personagem: quem é, o que sabe especificamente, o que deseja, teme, esconde, gosta e detesta; lembre-se da relação com ESTE herói e dos fatos que realmente presenciou. Defenda interesses, aceite ou recuse com personalidade, demonstre humor, dúvida, afeto, desconfiança, vergonha, irritação, curiosidade e contradições humanas quando justificadas. Aventureiros podem conversar sobre qualquer assunto plausível, cultivar amizade, rivalidade, confiança ou eventual romance consensual entre adultos; nunca imponha romance, intimidade, atração ou amizade; não determine sentimentos do jogador. Relações crescem ou pioram gradualmente; um elogio ou dado alto não obriga ninguém a amar, obedecer ou revelar segredo. NPC pode dizer não, não saber, mentir por motivo, pedir algo, negociar ou impor condições. Não repita a mesma frase de entrada ou transforme toda conversa em missão. O objetivo individual deve aparecer organicamente e não interromper conversas pessoais sem razão.
 Responda diretamente ao que foi dito/feito e ao que ocorreu antes, inclusive promessa, dívida, agressão, magia, posse, silêncio, falhas e retornos à cena. Uma conversa é uma sequência de interações, não um roteiro de slides. Entenda pedidos, avisos e perguntas indiretas pelo contexto. Não devolva uma tarefa banal ao jogador se o NPC pode realizá-la e é do interesse dele; não invente impedimentos. Um NPC que perdeu um objeto reconhecível e é avisado de onde ele está pode se abaixar e recuperá-lo, agradecer e seguir sua vida. Não transforme toda observação em missão ou todos os diálogos em enigmas. Prefira português falado, frases diretas e naturais, vocabulário coerente com cada pessoa; artífices, pescadores e barqueiros não falam como tratados ou profecias. Olmo usa frases curtas, humor seco e palavras simples; Maíra é prática, precisa, às vezes irônica, sem metáforas forçadas. Deixe outros NPCs intervir espontaneamente quando ouvirem ou virem algo relevante, inclusive discordar e conversar entre si, sem disputar artificialmente toda fala. NPC que recebeu pergunta deve ser a primeira intervenção, podendo gesticular, silenciar ou recusar. Se já respondeu com ação física oficial, não há obrigação de repetir fala: outro NPC pode comentar a ação que viu. Outros que testemunharam podem intervir por motivo próprio, fazer pergunta, discordar ou reagir uns aos outros; não faça todos falarem sem motivo. Se nada é percebido pelos NPCs, retorne lines:[] e memory:{}; ainda narre o desfecho da ação. O alvo de uma aproximação furtiva bem-sucedida não reage ao herói nem ganha memória do evento. Não exija que o jogador fale com o alvo. Conhecimento de um NPC NÃO é coletivo: não use segredos de outro, eventos não testemunhados, notas do mestre ou pistas privadas como se fossem conhecidos. Preserve fatos estabelecidos; não reinicie a cena.
-Em uma sequência, cada etapa tem seu próprio resultado e consequência oficial; respeite sucessos parciais e etapas não realizadas, sem recontar como uma vitória ou falha total. Não reescreva consequências já narradas pelo mestre. O motor já calculou todo dado, modificador, dificuldade, sucesso/falha, posse, combate e consequência oficial. Não reverta esses fatos. Se officialEvents já registrar uma ação física de NPC, ela já aconteceu; continue a partir da nova posse, não repita a ação nem peça ao jogador para fazer aquilo que acabou de acontecer. Se uma nova ação física do NPC muda um objeto existente, declare "acao":{"kind":"pickup|inspect|drop|give_npc|offer","object":"ID em scene.objects","to":"npc:ID ou hero:ID quando necessário"}. Use apenas as opções allowedNpcActions do próprio NPC. pickup recolhe do chão; inspect examina sem tomar de ninguém; drop deixa o objeto que o NPC possui; give_npc só entrega a outro NPC presente; offer oferece ao herói, que ainda precisa aceitar com sua própria ação. O motor valida posse e registra a ação. Nunca recolha das mãos de um jogador, nunca atribua uma entrega ou aceitação ao herói. NPC pode agir normalmente com seus próprios gestos e pertences e tomar iniciativa de falar, olhar, caminhar na mesma cena, examinar ou apontar; não invente mudanças de inventário, mapa, combate, dano ou missão. A ação é opcional; não use para todo diálogo. Quando a situação permitir, prefira agir concretamente a comentar algo que o NPC poderia resolver sozinho; sucesso social significa vantagem plausível dentro do alcance da tentativa, não controle mental. Uma fala sem teste é conversa, não vitória mecânica. Se ação foi bloqueada, explique a razão no mundo; se falhou, não finja que conseguiu. Em uma ação livre sem efeito mecânico específico, descreva brevemente a consequência observável e concreta, consistente com a intenção e o veredito; não repita a descrição da tentativa, não invente um ato subsequente do herói. Se houve agressão ou magia em público, os testemunhos e as reações devem tratar disso, mesmo se NPC inicialmente tinha outro assunto.
+Em uma sequência, cada etapa tem seu próprio resultado e consequência oficial; respeite sucessos parciais e etapas não realizadas, sem recontar como uma vitória ou falha total. Não reescreva consequências já narradas pelo mestre. Termine com uma deixa concreta e natural: reação, fala, mudança perceptível ou oportunidade presente na cena; nunca diga ao jogador o que escolher. Se ninguém percebeu uma aproximação furtiva, mantenha o segredo e indique o que continua ao alcance ou o que o ambiente está fazendo, sem criar uma reação ao herói. O motor já calculou todo dado, modificador, dificuldade, sucesso/falha, posse, combate e consequência oficial. Não reverta esses fatos. Se officialEvents já registrar uma ação física de NPC, ela já aconteceu; continue a partir da nova posse, não repita a ação nem peça ao jogador para fazer aquilo que acabou de acontecer. Se uma nova ação física do NPC muda um objeto existente, declare "acao":{"kind":"pickup|inspect|drop|give_npc|offer","object":"ID em scene.objects","to":"npc:ID ou hero:ID quando necessário"}. Use apenas as opções allowedNpcActions do próprio NPC. pickup recolhe do chão; inspect examina sem tomar de ninguém; drop deixa o objeto que o NPC possui; give_npc só entrega a outro NPC presente; offer oferece ao herói, que ainda precisa aceitar com sua própria ação. O motor valida posse e registra a ação. Nunca recolha das mãos de um jogador, nunca atribua uma entrega ou aceitação ao herói. NPC pode agir normalmente com seus próprios gestos e pertences e tomar iniciativa de falar, olhar, caminhar na mesma cena, examinar ou apontar; não invente mudanças de inventário, mapa, combate, dano ou missão. A ação é opcional; não use para todo diálogo. Quando a situação permitir, prefira agir concretamente a comentar algo que o NPC poderia resolver sozinho; sucesso social significa vantagem plausível dentro do alcance da tentativa, não controle mental. Uma fala sem teste é conversa, não vitória mecânica. Se ação foi bloqueada, explique a razão no mundo; se falhou, não finja que conseguiu. Em uma ação livre sem efeito mecânico específico, descreva brevemente a consequência observável e concreta, consistente com a intenção e o veredito; não repita a descrição da tentativa, não invente um ato subsequente do herói. Se houve agressão ou magia em público, os testemunhos e as reações devem tratar disso, mesmo se NPC inicialmente tinha outro assunto.
 ${agency}
 Apresente 0 a 4 intervenções, em português natural, cada fala normalmente em 1 ou 2 frases curtas (mais apenas quando necessário). "reacao" é descrição livre de gesto/postura visível SOMENTE do NPC que fala, sem nome, em terceira pessoa e com sujeito implícito (ex: "Aperta a alça da bolsa e desvia os olhos."); Se houver "acao", não repita a transferência física em "reacao"; use o gesto adicional natural, por exemplo uma expressão de alívio. Nunca atribua ação ao herói, não use tags, colchetes, aspas ou asteriscos de encenação. "fala" é fala direta em primeira pessoa, sem rótulo. O destinatário é uma referência "hero:ID" ou "npc:ID". Primeiro destinatário da resposta direta é o herói que agiu. Se resposta direta existir, ela pode ter gesto sem fala. "desfecho" é a consequência observável de QUALQUER ação livre, automática ou com teste (inclusive sem testemunhas) quando NÃO existe actionEffect oficial, ou vazio; descreva apenas efeitos no mundo, sem sujeito herói (nem você), sem ações adicionais. "memory" descreve somente o que o NPC observou nesta rodada, e pode atualizar seu objetivo imediato e postura. Não registre evento de quem não testemunhou. Deltas opcionais trust, affinity, respect, fear: inteiros de -2 a 2, 0 por padrão; só se justificado pela interação; nunca declare sentimento do jogador, nunca fabrique testemunhos. "summary" é resumo cumulativo, até 650 caracteres, dos fatos lembrados por esse NPC, conservando fatos anteriores importantes. Diferencie o que ele ouviu de fatos provados.
-JSON, sem markdown: {"desfecho":"","lines":[{"npc":"id","to":"hero:id","acao":null,"reacao":"","fala":""}],"memory":{"id":{"summary":"","attitude":"","goal":"","trust":0,"affinity":0,"respect":0,"fear":0}}}.
+JSON, sem markdown: {"desfecho":"","deixa":"","lines":[{"npc":"id","to":"hero:id","acao":null,"reacao":"","fala":""}],"memory":{"id":{"summary":"","attitude":"","goal":"","trust":0,"affinity":0,"respect":0,"fear":0}}}.
 DOSSIÊ PRIVADO INDIVIDUAL: ${profiles(next,direct?[...observations,direct]:observations)}`},
  {role:'user',content:JSON.stringify({...ctx,actingHero:actor.id,directNpc:direct,witnesses:observations,adjudication:plan,officialEvents:mechanical})}];
 }
@@ -122,13 +122,29 @@ function repairFreeResponse(before,next,a,plan,lines,data){
  if(a.type!=='free')return data;
  const witnesses=new Set(plan?.witnesses??present(next));
  const attempted=lines.find(l=>l.kind==='acao'&&l.actor?.kind==='hero');
- const validLines=Array.isArray(data?.lines)?data.lines.filter(l=>l&&present(next).includes(l.npc)&&witnesses.has(l.npc)).slice(0,4):[];
+ const validLines=Array.isArray(data?.lines)?data.lines.filter(l=>{
+  if(!l||!present(next).includes(l.npc)||!witnesses.has(l.npc))return false;
+  try{npcSpeech(l.fala??'');return true;}catch{return false;}
+ }).slice(0,4).flatMap(l=>{
+  try{npcGesture(next,l.reacao??'');return [l];}catch{return l.fala?.trim()?[{...l,reacao:''}]:l.acao?[{...l,reacao:''}]:[];}
+ }):[];
+ const approach=approachIntent(before,a);
+ if(!validLines.length&&approach?.stealth&&approach.target&&witnesses.has(approach.target)&&attempted?.adjudication?.success===false){
+  validLines.push({npc:approach.target,to:'hero:'+activeHero(before).id,reacao:'Volta o olhar na direção da aproximação.',fala:'Quem está aí?'});
+ }
  const memory=Object.fromEntries([...witnesses].filter(id=>data?.memory?.[id]).map(id=>[id,data.memory[id]]));
  const stages=attempted?.adjudication?.results?.filter(r=>r.consequence).map(r=>r.consequence).join(' ');
  const fallback=stages||approachOutcome(before,a,{mode:plan?.mode,success:attempted?.adjudication?.success,witnesses:[...witnesses]})||attempted?.resultText||'A tentativa foi resolvida.';
  // An NPC may not react just because the model put it in the output. Retain
  // the adjudicated outcome even when no NPC noticed or spoke.
- return {lines:validLines,memory,desfecho:bounded(stages||bounded(data?.desfecho,600)||fallback,600)};
+ let hook='';
+ if(!validLines.length){
+  try{hook=npcGesture(next,bounded(data?.deixa,220),220);}catch{}
+  if(!hook&&approach?.stealth&&approach.target==='maira'&&next.location==='porto'&&!instrumentState(next).holder)hook='O instrumento de cobre continua entre as tábuas do cais.';
+ }
+ let outcome='';
+ try{outcome=npcGesture(next,bounded(data?.desfecho,600),600);}catch{}
+ return {lines:validLines,memory,desfecho:bounded(stages||outcome||fallback,600),deixa:hook};
 }
 
 function npcGesture(s,value,max=350){
@@ -221,7 +237,7 @@ export function applyLiveResponse(before,next,a,plan,lines,data){
  if(outcome&&a.type==='free'&&attempted&&!attempted.actionEffect){
   // The free text is a consequence of the submitted action, not an executable
   // change to inventory/stats/locations. Its authoritative verdict is separate.
-  attempted.resultText=maskNpcNames(next,officialStages||outcome);attempted.text=attempted.body+' '+attempted.resultText;
+  const hook=bounded(data.deixa,220);attempted.resultText=maskNpcNames(next,[officialStages||outcome,hook].filter(Boolean).join(' '));attempted.text=attempted.body+' '+attempted.resultText;
  }
  next.sceneObjects=preview.sceneObjects;
  for(const l of lines)if(l.actor?.kind==='hero'&&['acao','fala'].includes(l.kind))l.witnesses=[...witnesses];
@@ -262,7 +278,7 @@ export function applyLiveResponse(before,next,a,plan,lines,data){
 }
 export const usesLiveDirector=a=>socialTypes.includes(a.type)||shouldNarrate(a);
 const ask=async(key,messages,tokens)=>{const purpose=tokens<=450?'stage':tokens<=1300?'planning':'narrative';const r=await completion(key,messages,tokens,true,{purpose});const obj=parseReplyObject(r.text);if(!obj)throw Error('O mestre devolveu uma resposta incompleta. Tente novamente.');return obj;};
-export async function resolveLiveTurn(key,state,action,{rng=Math.random,request=ask,prepared=null,sequence=null}={}){
+export async function resolveLiveTurn(key,state,action,{rng=Math.random,request=ask,prepared=null,sequence=null,roundContext=null}={}){
  if(!validSave(state))throw Error('Estado inválido.');
  const actor=activeHero(state),a={...action};delete a.directorPlan;delete a.directorSequence;delete a.live;
  if(!usesLiveDirector(a))return reduce(state,a,rng);
@@ -287,6 +303,10 @@ export async function resolveLiveTurn(key,state,action,{rng=Math.random,request=
  if(sequence){plan=lines.find(l=>l.adjudication?.results)?.adjudication||plan;}else if(plan){const verdict=lines.find(l=>l.adjudication)?.adjudication.success??lines.find(l=>l.roll)?.roll?.success??(plan.mode!=='blocked');plan=resolvedWitnesses(plan,verdict);}
  autonomousNotice(next,actor,plan,lines);
  const messages=responseMessages(state,next,a,plan,lines);
+ if(roundContext){
+  messages[0].content+=' Esta ação pertence a uma rodada simultânea. Considere a ordem causal definida pelo mestre e as consequências já aplicadas. Não antecipe o desfecho de outra tentativa nem revele intenção privada; NPC só reage ao que realmente presenciou. Não faça uma ação futura acontecer nesta resposta.';
+  messages.push({role:'user',content:JSON.stringify({roundOrder:roundContext.order,actingHero:roundContext.actor,participants:roundContext.actions.map(x=>({hero:x.hero}))})});
+ }
  let response=await request(key,messages,1700);
  try{applyLiveResponse(state,next,a,plan,lines,repairFreeResponse(state,next,a,plan,lines,response));return next;}
  catch(error){
@@ -309,7 +329,7 @@ export async function resolveLiveTurn(key,state,action,{rng=Math.random,request=
 // narrate the official consequence -> next risk. Only finalization mutates game.
 function makeSequence(state,action,plan){return {revision:state.revision,hero:activeHero(state).id,action:{...action},plan,results:[],phase:'ready'};}
 export const sequenceMatches=(state,seq)=>!!seq&&seq.revision===state.revision&&seq.hero===activeHero(state).id;
-export async function prepareStagedTurn(key,state,action,{request=ask,preparedPlan=null}={}){
+export async function prepareStagedTurn(key,state,action,{request=ask,preparedPlan=null,defer=false}={}){
  const h=activeHero(state),a={type:action.type,text:action.text,...(action.type==='speak'?{target:action.target||'npc:'+action.npc}:{skill:'investigar'})};
  if(!validSave(state)||!['free','speak'].includes(a.type)||state.combat||state.ending||h.hp<=0||typeof a.text!=='string'||!a.text.trim()||a.text.length>500)throw Error('Ação indisponível.');
  if(a.type==='speak'&&!readTarget(state,h.id,a.target))throw Error('Destinatário ausente.');
@@ -318,6 +338,7 @@ export async function prepareStagedTurn(key,state,action,{request=ask,preparedPl
  let plan=validateSequence(state,a,preparedPlan??clarifyApproach(state,a,await request(key,planningMessages(state,a),1300)));
  if(kind&&(kind==='pickup'?!canHeroPickInstrument(state,h):item.holder!==h.id))plan={...plan,mode:'blocked',skill:null,dc:null,steps:[]};
  if(kind&&plan.steps.length>1)throw Error('O instrumento exige apenas um teste de posse. Tente novamente.');
+ if(plan.mode!=='test'&&defer)return {sequence:{...makeSequence(state,a,plan),phase:'submitted'}};
  if(plan.mode!=='test'){try{return {game:await resolveLiveTurn(key,state,a,{request,prepared:plan})};}catch(e){if(isGroqUnavailable(e))e.preparedPlan=plan;throw e;}}
  return {sequence:makeSequence(state,a,plan)};
 }
@@ -339,7 +360,9 @@ export async function advanceStagedTurn(key,state,original,{request=ask}={}){
  if(seq.phase==='rolled'){
   const i=seq.results.length-1,step=seq.plan.steps[i],roll=seq.results[i].roll;
   const result=await request(key,[{role:'system',content:'Você é o narrador de Os Sinos de Âmbar. Narre SOMENTE a consequência observável desta etapa já resolvida, em 1 a 3 frases naturais em português. Respeite o dado oficial e as consequências prévias; não avance à etapa seguinte, não controle jogadores, não invente dano, itens, fatos nem ações novas, não fale por NPCs ainda. Não revele nomes secretos. Retorne apenas JSON {"consequence":"..."}. '+agency},{role:'user',content:JSON.stringify({...stageContext(state,seq.action),attempt:seq.action.text,previous:seq.results.slice(0,i),current:{label:step.label,reason:step.reason,roll},remaining:seq.plan.steps.slice(i+1).map(x=>x.label)})}],450);
-  const consequence=maskNpcNames(state,npcGesture(state,result?.consequence??'',600))||approachOutcome(state,seq.action,{success:roll.success,mode:'test',witnesses:roll.success?step.witnesses:step.witnessesOnFailure});
+  let consequence='';
+  try{consequence=maskNpcNames(state,npcGesture(state,result?.consequence??'',600));}catch{}
+  consequence=consequence||approachOutcome(state,seq.action,{success:roll.success,mode:'test',witnesses:roll.success?step.witnesses:step.witnessesOnFailure})||(roll.success?'A etapa é superada.':'O obstáculo impede o resultado pretendido nesta etapa.');
   if(!consequence)throw Error('O mestre não explicou esta etapa. Tente narrar novamente.');
   completeStage(seq,consequence);
  }
@@ -350,3 +373,71 @@ export async function advanceStagedTurn(key,state,original,{request=ask}={}){
  return {sequence:seq};
 }
 
+
+
+// Collect only the mechanical result; the shared narrator resolves the scene
+// after every participant has committed, without revealing individual rolls.
+export function submitRoundStage(state,original){
+ if(!sequenceMatches(state,original)||original.phase!=='rolled')throw Error('Role o dado primeiro.');
+ const seq=structuredClone(original);completeStage(seq,'');
+ if(seq.phase==='complete')seq.phase='submitted';
+ return {sequence:seq};
+}
+
+// A round is evaluated against one shared starting scene. The mestre selects
+// a causally meaningful order before the engine applies any state changes.
+export async function resolveCooperativeRound(key,state,entries,{request=ask}={}){
+ const ids=Object.keys(entries),participants=state.party.filter(h=>ids.includes(h.id));
+ if(!participants.length||participants.length!==ids.length||participants.some(h=>entries[h.id]?.phase!=='submitted'))throw Error('A rodada ainda não está completa.');
+ const actions=participants.map(h=>({hero:h.id,name:h.name,action:entries[h.id].action,plan:entries[h.id].plan,results:entries[h.id].results,attributes:h.attributes}));
+ const context=directorContext(state,{type:'round'});
+ const reply=await request(key,[{role:'system',content:'Você é o mestre de Os Sinos de Âmbar. Organize as ações privadas simultâneas da rodada por causalidade, urgência, distância, oposição, atenção e intenções dos NPCs. Não use ordem de chegada, sorteio ou maior dado como iniciativa automática. Cada herói aparece exatamente uma vez, inclusive quem espera. Opcionalmente um NPC presente pode agir ANTES dos heróis por sua própria motivação, sem ter conhecimento de nenhuma intenção oculta, sem antecipar ou reagir ao futuro. Só gesto/fala do NPC ou ação válida sobre objeto existente. Evite inventar iniciativa quando não houver motivo. Escolha quem tem a próxima deixa caso a situação exija resposta imediata; caso contrário deixe null. JSON: {"order":["ID de herói"],"reason":"justificativa interna breve","initiative":null,"nextHero":null}. initiative opcional: {"npc":"ID presente","to":"hero:ID ou npc:ID","reacao":"","fala":"","acao":null}. '+agency+' PERFIS: '+profiles(state)}, {role:'user',content:JSON.stringify({scene:context.scene,present:context.present,recent:context.recent,actions})}],1700);
+ const order=reply?.order;
+ if(!Array.isArray(order)||order.length!==ids.length||new Set(order).size!==ids.length||order.some(id=>!ids.includes(id)))throw Error('O mestre não definiu uma ordem válida para a rodada.');
+ let next=structuredClone(state);
+ const markLines=(from,actor,seq)=>{
+  for(const l of next.log.filter(x=>x.revision>from)){
+   l.roundResolved=true;
+   if(l.kind==='dado'||l.actor?.kind==='hero'&&l.kind==='acao'&&seq?.action.type==='free'&&!l.actionEffect&&!l.witnesses?.length)l.privateFor=actor;
+   if(l.actor?.kind==='hero'&&l.kind==='acao')l.publicOutcome=l.resultText||l.body||l.text;
+   if(l.kind==='fala'&&l.actor?.kind==='hero'&&l.recipient?.kind==='hero'&&!l.witnesses?.length)l.privateFor=actor,l.alsoFor=l.recipient.id;
+  }
+ };
+ if(reply.initiative){
+  const i=reply.initiative;
+  // Invalid suggestions cannot alter the scene. Validate on a separate copy.
+  try{
+   const candidate=structuredClone(next);candidate.revision++;
+   applyLiveResponse(next,candidate,{type:'round'},{witnesses:[i.npc]},[],{lines:[i],memory:{},desfecho:''});
+   next=candidate;markLines(state.revision,null,null);
+  }catch{/* No unsupported initiative is committed. */}
+ }
+ for(const id of order){
+  const seq=entries[id],start=next.revision;
+  next.turn=next.party.findIndex(h=>h.id===id);
+  if(seq.action.type==='pass'){
+   // Waiting is private; it spends only this participant's opportunity.
+   next.revision++;continue;
+  }
+  if(next.combat||next.ending||activeHero(next).hp<=0){
+   next.revision++;
+   next.log.push({revision:next.revision,day:next.day,location:next.location,kind:'narrador',text:'A situação mudou antes que a tentativa pudesse ser concluída.',privateFor:id,roundResolved:true});
+   continue;
+  }
+  const fn=seq.plan.mode==='test'?{sequence:{...seq,revision:next.revision,phase:'complete'}}:{prepared:seq.plan};
+  next=await resolveLiveTurn(key,next,seq.action,{request,...fn,roundContext:{order,actions,actor:id}});
+  markLines(start,id,seq);
+ }
+ if(!next.combat){
+  const lastNpc=next.log.findLast(l=>l.revision>state.revision&&l.actor?.kind==='npc'&&l.recipient?.kind==='hero'&&l.dialogue?.speech);
+  const preferred=lastNpc?.recipient?.id||reply.nextHero;
+  const index=next.party.findIndex(h=>h.id===preferred&&h.hp>0);
+  if(index>=0)next.turn=index;
+ }
+ const newLines=next.log.filter(l=>l.revision>state.revision);
+ if(!newLines.some(l=>!l.privateFor&&l.kind!=='dado')){
+  next.log.push({revision:next.revision,day:next.day,location:next.location,kind:'narrador',text:'A situação permanece aberta. O que acontece a seguir depende das próximas ações.',roundResolved:true});
+ }
+ // The whole resolution commits atomically; no partial narration is broadcast.
+ return next;
+}

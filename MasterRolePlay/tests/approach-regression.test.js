@@ -37,3 +37,16 @@ test('aproximação comum preserva reação válida quando NPC percebe',async()=
  assert.equal(done.lastRoll,null);assert.equal(done.socialMemory.maira.relationships.mag.trust,2);
  assert.ok(done.log.some(l=>l.revision===done.revision&&l.actor?.id==='maira'));
 });
+
+test('narração inválida da etapa de furtividade não exige segundo continuar nem rerrolagem',async()=>{
+ const s=game(),{sequence}=await prepareStagedTurn('k',s,action('tento me aproximar da moça sem ela perceber'),{request:async()=>automatic});
+ rollNextStage(s,sequence,()=>.99);
+ let calls=0;
+ const result=await advanceStagedTurn('k',s,sequence,{request:async(_,m)=>{
+  calls++;
+  return JSON.parse(m[1].content).current?{consequence:'Você se aproxima sem ser visto.'}:{desfecho:'',lines:[],memory:{}};
+ }});
+ assert.equal(calls,2);assert.ok(result.game);assert.equal(result.sequence,undefined);
+ assert.equal(result.game.log.filter(l=>l.kind==='dado').length,1);
+ assert.match(result.game.log.findLast(l=>l.kind==='acao').resultText,/despercebida.*instrumento de cobre/);
+});
