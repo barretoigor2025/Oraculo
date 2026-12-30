@@ -6,7 +6,7 @@ import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,
 import {mapArt,tileStyle} from './art.js';
 import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence,cooperativeMode,roundEntry,roundStatus,canDeclare,roomRoundAction,serviceCooperativeRound,allSubmitted,visibleRoundLines,readRoomVoice,sendRoomVoice,newVoiceMessages} from './rooms.js?v=20261230-4';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,classIdsForRace,classAllowedForRace,compatibleClassForRace,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js?v=20261229-8';
-import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js?v=20261230-4';
+import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js?v=20261230-5';
 import {testGroq,narrate,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261230-4';
 import {resolveLiveTurn,usesLiveDirector,prepareStagedTurn,advanceStagedTurn,rollNextStage,sequenceMatches,resolveCooperativeRound,planCooperativeConflicts} from './director.js?v=20261230-4';
 import {battlePair,paginateParts,graphemes,cardMotion,mirrorCard,sceneEntrance} from './presentation.js?v=20261229-7';

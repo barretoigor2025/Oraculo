@@ -71,7 +71,7 @@ As cartas de ação precisam repetir o traje e identidade do sprite normal:
 cultura também visível no busto, sem armas empunhadas, e arte individual.
 Nenhuma arte de outro jogo ou franquia será copiada.
 
-**Retrabalho cultural:** todas as 12 identidades anãs e 12 meio-orcs têm sprite transparente e carta de ação correspondente revisados. Vidente elfo (masculino) também revisado; demais elfos já têm sprites e cartas e sua revisão cultural está em andamento. Manter o nome Meio-orc, conforme escolha do usuário. As referências de outras obras servem apenas para compreender arquétipos anatômicos, nunca para copiar personagens, armas, armaduras ou designs específicos. As armas são desenhadas como objetos rígidos, com proporções e empunhaduras funcionais.
+**Retrabalho cultural concluído:** as 36 identidades não humanas (12 élficas, 12 anãs e 12 meio-orcs) têm sprite transparente e carta de ação correspondente revisados; as 12 identidades humanas conservam as artes originais. O conjunto élfico usa anatomia alongada, armadura foliar, madeiras trabalhadas, fibras entrelaçadas, metais curvos e motivos naturais e celestes. Nenhuma classe depende de um card substituindo o sprite. Manter o nome Meio-orc, conforme escolha do usuário. As referências de outras obras servem apenas para compreender arquétipos anatômicos, nunca para copiar personagens, armas, armaduras ou designs específicos. As armas são desenhadas como objetos rígidos, com proporções e empunhaduras funcionais.
 
 Referências de pesquisa: [origens de personagens](https://www.dndbeyond.com/sources/dnd/br-2024/character-origins),
 [panteões não humanos](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/appendix-b-gods-of-the-multiverse),
