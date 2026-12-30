@@ -1,6 +1,6 @@
 import {instrumentAction,instrumentState} from './actions.js?v=20261229-7';
 import {officialRoll} from './adjudication.js?v=20261229-7';
-import {skills} from './engine.js?v=20261230-4';
+import {skills} from './engine.js?v=20261230-6';
 
 const pickers=(s,entries)=>Object.keys(entries).filter(id=>entries[id].action?.type==='free'&&entries[id].plan?.mode!=='blocked'&&instrumentAction(s,entries[id].action.text)==='pickup'&&instrumentState(s).holder===null);
 const normalized=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

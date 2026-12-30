@@ -4,7 +4,7 @@ A referência visual é anime de fantasia medieval clássico, com desenho origin
 
 ## Silhueta e altura
 
-A estatura é julgada do topo da cabeça ao chão, não do topo da arma. Humanos e elfos adultos naturalmente proporcionados (aproximadamente 7,5–8 cabeças). Anões adultos inequivocamente compactos (cerca de 4,8–5,3 cabeças), tronco largo e pernas curtas, sem chibi. Meio-orcs de porte robusto e anatomia distintamente órquica. Bárbaro e bárbara: 2,05 m, robustos, enormes ombros e braços fortes. Guerreiro e guerreira: 1,82 m, atléticos e confiantes. Mago e maga: 1,80 m, mais esguios, ar experiente sem parecer inseguro. Arqueiros: 1,80 m, elegantes, porte altivo/diplomático. Noviços: 1,78 m, olhar sereno. Ladinos: 1,70 m, ágeis, sorriso malicioso, ligeiramente menores que outros adultos. Não diminuir as mulheres nem suas armas por padrão. Os valores são referências para a escala visual do cenário; não são bônus de jogo.
+A estatura é julgada do topo da cabeça ao chão, não do topo da arma. Humanos e elfos adultos naturalmente proporcionados (aproximadamente 7,5–8 cabeças). Anões adultos inequivocamente compactos (cerca de 4,8–5,3 cabeças), tronco largo e pernas curtas, sem chibi. Meio-orcs de anatomia distintamente órquica, mas com porte e estado físico definidos pelo ofício: arcanistas cadavéricos, xamãs envelhecidos e arqueiros e ladinos fibrosos não devem ter a massa do guerreiro. As medidas seguintes são referências humanas. Bárbaro e bárbara: 2,05 m, robustos, enormes ombros e braços fortes. Guerreiro e guerreira: 1,82 m, atléticos e confiantes. Mago e maga: 1,80 m, mais esguios, ar experiente sem parecer inseguro. Arqueiros: 1,80 m, elegantes, porte altivo/diplomático. Noviços: 1,78 m, olhar sereno. Ladinos: 1,70 m, ágeis, sorriso malicioso, ligeiramente menores que outros adultos. Não diminuir as mulheres nem suas armas por padrão. Os valores são referências para a escala visual do cenário; não são bônus de jogo.
 
 NPCs têm estatura e silhueta individuais. Criaturas gigantes devem parecer realmente gigantes, especialmente o autômato de cobre e a sentinela de lodo; lobos, crustáceos e serpentes seguem silhuetas não humanas.
 
@@ -43,35 +43,72 @@ raciais de aprendizado. A roupa deve revelar o povo mesmo sem mostrar o rosto.
   A ascendência órquica domina inclusive o esqueleto: mandíbula prognata
   maciça e larga, presas inferiores grandes e curvas, nariz muito largo e
   achatado, arcada supraorbital espessa, olhos fundos, grossas orelhas
-  pontiagudas, pescoço e trapézio fortes, tronco em barril, ombros e mãos
-  grandes, pernas firmes e pele áspera. Não usar rosto humano atraente com
+  pontiagudas, mãos de juntas grandes e pele áspera. O pescoço e trapézio fortes, o tronco em barril e os ombros maciços pertencem sobretudo ao guerreiro e ao bárbaro; magos e xamãs podem ter pescoço fino, clavículas salientes, tronco estreito, postura curvada e braços compridos. Não usar rosto humano atraente com
   tinta verde. As mulheres também têm anatomia órquica robusta, presas e
-  traços fortes; não humanizar, sexualizar ou reduzir seus músculos.
+  traços fortes; não humanizar ou sexualizar. A musculatura varia com a classe em ambos os sexos.
   A raça continua se chamando Meio-orc, com herança órquica dominante e as
   mesmas regras. O temperamento é individual: inteligência, concentração,
   respeito e espiritualidade não dependem da beleza humana.
 
 | Classe | Humano | Elfo | Anão | Meio-orc de tradição órquica |
 |---|---|---|---|---|
-| Guerreiro | Espada e escudo heráldico | Lâmina esbelta e escudo foliar em metal fino | Martelo de guerra de uma mão, escudo geométrico sólido, placas marteladas | Espada-facão de ferro bruto, escudo de couro e ferro, placas presas por tiras e dentes |
-| Mago | Cajado de orbe e túnica própria | Cajado curvo de madeira viva com cristal, manto leve e grafismos celestes | Bastão robusto com encaixe de minério, vestes de lã e couro gravado | Bastão irregular de madeira, ossos, minerais, cordas, couro e peles; sem roupão humano |
+| Guerreiro | Espada e escudo heráldico | Lâmina esbelta e escudo foliar em metal fino | Martelo monumental de duas mãos, sem escudo padrão, armadura de precisão de forja | Espada-facão de ferro bruto, escudo de couro e ferro, placas presas por tiras e dentes |
+| Mago | Cajado de orbe e túnica própria | Cajado curvo de madeira viva com cristal, manto leve e grafismos celestes | Cajado de aço e bronze, engaste geométrico de cristal, placas runiformes de forja | Bastão irregular de madeira, ossos, minerais, cordas, couro e peles; sem roupão humano |
 | Ladino | Adagas e couro leve | Lâminas delgadas, folhas e fibras de camuflagem | Adagas curtas robustas, coldres de couro e fivelas angulares | Lâminas dentadas de ferro bruto, couro flexível, tiras e cordas |
 | Arqueiro | Arco e aljava de couro | Arco orgânico de madeira viva, aljava leve | Arco composto robusto, reforços metálicos, aljava de couro grosso | Arco de madeira e chifre, tendões, couro cru e amarrações |
 | Suporte espiritual | Noviço de santuário de Véspera | Vidente: folhas, sementes, astros, memória, bastão de madeira viva | Runista: forja, pedras, memória de clãs, cajado de runas e metais | Xamã: ervas, ossos, dentes, talismãs e cajado nodoso de madeira |
 | Bárbaro | Machado pesado de duas mãos | Machado de duas mãos com geometria vegetal reforçada | Machado maciço de metal de forja, detalhes de clã | Machado de ferro rústico de duas mãos, chifre, couro e cordas |
+
+### Anatomia × ofício — direção obrigatória para cada combinação
+
+Não reutilizar o mesmo molde corporal por raça com troca de cor, roupa e arma. A
+classe determina o condicionamento, a idade aparente, a expressão e a postura;
+a ascendência determina os traços anatômicos reconhecíveis. As descrições valem
+para os dois visuais de gênero, sem sexualização nem redução automática da força
+das mulheres. São escolhas de direção artística deste mundo, não limitações de
+personalidade ou atributos mecânicos.
+
+| Classe | Humano | Elfo | Anão | Meio-orc |
+|---|---|---|---|---|
+| Guerreiro | Atlético, ereto, disciplinado; armadura articulada heráldica, espada e escudo. | Alto, atlético, porte elegante e alerta; armadura foliar leve e lâmina precisa. | Baixo, muito largo, tronco como muralha; armadura monumental de placas geométricas bem forjadas e martelo reto de duas mãos. | Largo, musculoso, mandíbula pesada; placas de ferro bruto assimétricas, dentes, couro, tiras e facão pesado. |
+| Mago | Maduro, esguio, concentrado; túnica e orbe de santuário arcano. | Longilíneo, delicado e altivo; manto de fibras vegetais, cristal e madeira viva. | Compacto, menos musculoso que o combatente, sábio; cajado de metal de engenharia precisa, cristal violeta engastado e placas gravadas. | **Seco, anguloso e cadavérico**, braços finos e longos, mãos ossudas, ombros estreitos, olhos fundos, presas grandes, postura curvada e expressão inquietante; vestes de couro cru desfiado e mineral arcano violeta, sem corpo de guerreiro. |
+| Ladino | Leve e ágil, sorriso astuto; couro e duas lâminas. | Muito esguio, silencioso, olhar furtivo; fibras de camuflagem e lâminas foliares. | Baixo, compacto, braços fortes e postura baixa; adagas de precisão e placas discretas nos pontos de impacto. | Magro, fibroso, predatório e furtivo; olhos ferozes, capa curta de couro flexível escuro, tiras e lâminas rústicas. |
+| Arqueiro | Atlético e firme, ombros treinados; arco de madeira e aljava. | Alto, longilíneo, postura de caçador fluida; arco orgânico e aljava leve. | Compacto, ombros muito fortes, olhar preciso; arco reforçado por metal de excepcional fabricação, braçadeiras e encaixes angulares. | Caçador esguio e resistente, braços definidos sem volume de bárbaro, postura alerta; arco de madeira e chifre, couro leve, tendões e cordas. |
+| Suporte espiritual | Noviço: sereno, postura contemplativa; símbolos locais e tecidos cerimoniais. | Vidente: esguio e etéreo, olhar meditativo; sementes, astros, madeira viva e amuletos. | Runista: venerável, compacto como mestre-artesão; placas de metal gravadas, bastão monumental de forja com cabeça de pedra e metal e runas âmbar. | Xamã: velho, ossudo e fibroso, postura curvada, olhar sábio, pele enrugada, adornos de osso, dentes, ervas e penas; bastão de madeira e galhada/osso, sem cristal arcano violeta e sem veste de igreja. |
+| Bárbaro | Gigante, musculatura extrema, expressão feroz; machado pesado e couro. | Alto, atlético, musculatura exuberante sem perder proporções élficas; machado de metal e folhas. | Extremamente atarracado, braços e tronco enormes, expressão feroz; machado colossal de duas mãos, metal de forja impecável, braçadeiras monumentais e menos placas do que o guerreiro. | Enorme, musculatura extrema, pescoço grosso, presas, ombros e mãos descomunais; machado bruto, peles, cordas, ferro irregular e troféus de caça. |
+
+Nos anões, a qualidade de forja é o elemento central: lâminas rígidas, hastes
+retas, junções, rebites e gravações de precisão, armadura articulada e
+equipamento visualmente imponente. O ladino e o arqueiro não precisam de
+armadura tão pesada quanto o guerreiro para expressar a mesma qualidade.
+Diferenciar mago e runista também por idade aparente, postura, material, cor e
+desenho da cabeça do cajado. Nos meio-orcs, o contraste entre os quatro
+ofícios leves/rituais e os dois combatentes pesados deve ser evidente na
+silhueta, antes mesmo de visualizar o equipamento.
 
 O suporte espiritual mantém o identificador e os poderes de `novico` para
 preservar fichas e o equilíbrio da campanha: o nome exibido e a arte refletem
 cada tradição. Não há proibição geral entre essas quatro raças e seis classes
 no sistema autoral. Não representar Vidente, Runista ou Xamã por vestes de
 igreja, cruzes, mitras, batinas, estolas ou cetros dourados de sacerdote humano.
-A arma e o equipamento acompanham a tradição racial e o inventário. Guerreiro anão: martelo de guerra curto, maciço e com haste reta, escudo sólido; sem espada de equipamento padrão. O ataque básico se chama Martelada de aço, sem mudar dano, alcance, custo ou IDs. Bárbaros anões: machado forjado de duas mãos. Somente humanos mantêm o acabamento heráldico clássico.
+A arma e o equipamento acompanham a tradição racial e o inventário. Guerreiro anão: martelo de guerra monumental de duas mãos, maciço e com haste reta, proteção por armadura de forja, sem espada ou escudo de equipamento inicial padrão. O ataque básico se chama Martelada de aço, sem mudar dano, alcance, custo ou IDs. Bárbaros anões: machado forjado de duas mãos. Somente humanos mantêm o acabamento heráldico clássico.
 
 As cartas de ação precisam repetir o traje e identidade do sprite normal:
 cultura também visível no busto, sem armas empunhadas, e arte individual.
 Nenhuma arte de outro jogo ou franquia será copiada.
 
-**Retrabalho cultural concluído:** as 36 identidades não humanas (12 élficas, 12 anãs e 12 meio-orcs) têm sprite transparente e carta de ação correspondente revisados; as 12 identidades humanas conservam as artes originais. O conjunto élfico usa anatomia alongada, armadura foliar, madeiras trabalhadas, fibras entrelaçadas, metais curvos e motivos naturais e celestes. Nenhuma classe depende de um card substituindo o sprite. Manter o nome Meio-orc, conforme escolha do usuário. As referências de outras obras servem apenas para compreender arquétipos anatômicos, nunca para copiar personagens, armas, armaduras ou designs específicos. As armas são desenhadas como objetos rígidos, com proporções e empunhaduras funcionais.
+**Cobertura da revisão cultural anterior:** as 36 identidades não humanas (12 élficas, 12 anãs e 12 meio-orcs) têm sprite transparente e carta de ação correspondente revisados; as 12 identidades humanas conservam as artes originais. O conjunto élfico usa anatomia alongada, armadura foliar, madeiras trabalhadas, fibras entrelaçadas, metais curvos e motivos naturais e celestes. Nenhuma classe depende de um card substituindo o sprite. Manter o nome Meio-orc, conforme escolha do usuário. As referências de outras obras servem apenas para compreender arquétipos anatômicos, nunca para copiar personagens, armas, armaduras ou designs específicos. As armas são desenhadas como objetos rígidos, com proporções e empunhaduras funcionais.
+
+**Revisão anatômica e de forja em 30/12/2026:** todas as 24 combinações
+raça/classe foram comparadas visualmente. Foram refeitas 20 identidades
+(12 anãs e oito meio-orcs das classes mago, xamã, ladino e arqueiro), cada
+uma com sprite e carta correspondente. Os quatro combatentes pesados
+meio-orcs e os conjuntos humano e élfico foram preservados. Guerreiro
+anão de ambos os visuais usa martelo de guerra de duas mãos sem escudo
+inicial, por decisão do usuário. A função de defensor, talentos, atributos
+e valores de combate não mudam; escudos de personagens já salvos não são
+apagados do inventário. A narração do mestre recebe a tradição de
+equipamento da raça e classe.
 
 Referências de pesquisa: [origens de personagens](https://www.dndbeyond.com/sources/dnd/br-2024/character-origins),
 [panteões não humanos](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/appendix-b-gods-of-the-multiverse),
@@ -79,6 +116,8 @@ Referências de pesquisa: [origens de personagens](https://www.dndbeyond.com/sou
 [elfos e anões na mitologia nórdica](https://www.worldhistory.org/article/1695/elves--dwarves-in-norse-mythology/).
 
 ## Revisão antes de integrar
+
+0. Conferir a matriz de anatomia × ofício. Comparar todos os sprites de uma raça em escala comum: se mago, xamã, caçador, ladino e combatente pesado parecem variações do mesmo corpo, a arte não passa. Conferir a identidade correspondente na carta de ação.
 
 1. Verificar corpo completo, mãos, pés, empunhaduras e perspectiva realista de hastes.
 2. Escudo e arma têm de estar efetivamente segurados; nada pode flutuar.

@@ -1,4 +1,4 @@
-import {culturalEquipment,culturalAbilities} from './cultures.js?v=20261230-4';
+import {culturalEquipment,culturalAbilities} from './cultures.js?v=20261230-6';
 import {openQuests,arrivalLeads,revealLead} from './leads.js?v=20261229-7';
 import {campaign,questsById} from './campaign.js?v=20261229-7';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js?v=20261229-8';
@@ -30,7 +30,7 @@ export function createCharacter(name,classId,id=crypto.randomUUID(),appearance='
  if(build&&!validBuild(classId,build))throw Error('Distribua todos os pontos, treine duas perícias e escolha um talento de nível 1.');
  const {attributes,modifiers,hp,energy}=characterStats(classId,build);
  return {id,name:name.trim(),classId,appearance:appearance==='feminine'?'feminine':'masculine',attributes,race:build?.race||'humano',...(build?{build:structuredClone(build),talents:[build.talent]}:{talents:[]}),dailyUsed:false,level:1,xp:0,hp,maxHp:hp,energy,maxEnergy:energy,modifiers,
- inventory:[...culturalEquipment(classId,build?.race||'humano',c.gear),'Poção de viagem'],gold:20};
+ inventory:[...culturalEquipment(classId,build?.race||'humano',c.gear,{starter:true}),'Poção de viagem'],gold:20};
 }
 export function newGame(hero){
  return {schema:1,campaign:campaign.id,party:[hero],turn:0,location:campaign.start,visited:[campaign.start],quests:{},hunts:{},clues:[],rep:{vigilia:0,tecelas:0,caravanas:0},membership:null,day:1,npcNames:{},sceneObjects:{instrumento:{holder:null,location:'porto'}},log:[

@@ -1,13 +1,13 @@
-import {culturalClassContext,culturalEquipment,culturalEquipmentContext} from './cultures.js?v=20261230-4';
-import {assignContests,contestVerdicts} from './contests.js?v=20261230-4';
-import {storyArchitecture,narrativeLeads} from './story-architecture.js?v=20261230-4';
+import {culturalClassContext,culturalEquipment,culturalEquipmentContext} from './cultures.js?v=20261230-6';
+import {assignContests,contestVerdicts} from './contests.js?v=20261230-6';
+import {storyArchitecture,narrativeLeads} from './story-architecture.js?v=20261230-6';
 import {campaign} from './campaign.js?v=20261229-7';
-import {activeHero,reduce,validSave,skills} from './engine.js?v=20261230-4';
+import {activeHero,reduce,validSave,skills} from './engine.js?v=20261230-6';
 import {instrumentState,instrumentAction,sceneObjectContext,noteSceneAttention,automaticNpcObjectIntent,npcObjectAction,canHeroPickInstrument,playerIntent,attemptText,assertObjectContinuity,applyInstrumentAction} from './actions.js?v=20261229-7';
 import {readTarget,npcPublicName,learnNpcName,maskNpcNames,replyBody,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261229-7';
 import {validatePlan,resolvedWitnesses,validateSequence,officialRoll,skillModifier} from './adjudication.js?v=20261229-7';
 import {personas} from './npc-personas.js?v=20261229-7';
-import {completion,shouldNarrate,isGroqUnavailable} from './ai.js?v=20261230-4';
+import {completion,shouldNarrate,isGroqUnavailable} from './ai.js?v=20261230-6';
 
 const POLICY='live-director-v2';
 const socialTypes=['free','speak','talk'];
