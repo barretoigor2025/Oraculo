@@ -14,11 +14,12 @@ export const campaign = {
   {title:'Um amanhecer em Brumal',scene:'porto',visual:'maira-narrando',text:'Este é o Porto de Brumal. Era daqui que muitos barcos partiam; agora eles estão presos no lodo. O cais virou ponto de distribuição de água. Tenho minhas cartas náuticas e meu instrumento para medir as marés. Preciso conferir algumas coisas por aqui.'}
  ],
  incidentBeats:[
-  {title:'A confusão',visual:'incidente',text:'O eixo de uma carroça se parte. Um barril rola e derruba uma banca. Ao virar-se para o barulho, a moça deixa escapar o instrumento sem perceber.'},
-  {title:'O instrumento',visual:'instrumento',text:'O pequeno instrumento de cobre cai no cais, entre as tábuas. O fecho se soltou. Ninguém o recolheu.'},
-  {title:'',visual:'play',text:'A moça procura o instrumento, que permanece no chão, enquanto os guardas tentam acalmar a fila. Você está perto o bastante para observar a situação. O que faz?'}
+  {title:'Uma manhã no porto',visual:'antes-incidente',text:'Perto do ponto de distribuição de água, a mulher dos mapas caminha pelo cais lendo suas cartas náuticas. Um pequeno instrumento de cobre pende da bolsa. Ao lado, uma carroça parada está carregada com um barril.'},
+  {title:'A confusão',visual:'incidente',text:'O eixo da carroça cede. A carroça inclina ali mesmo, e o barril cai e rola pelo chão. A mulher interrompe o passo e percebe que a presilha do instrumento se soltou.'},
+  {title:'O instrumento',visual:'instrumento',text:'O pequeno instrumento de cobre está no chão, junto à bota da cartógrafa. Ela olha para ele, ainda com as cartas junto ao peito. Ninguém o recolheu.'},
+  {title:'',visual:'play',text:'O instrumento continua sobre as tábuas. A mulher percebeu a queda, enquanto os guardas tentam acalmar a fila de água. Você está perto o bastante para observar a situação. O que faz?'}
  ],
- openingIncident:'Um eixo de carroça se parte junto à fila de água. Um barril rola pelo cais e derruba uma banca. Na confusão, uma mulher que carrega cartas náuticas perde um pequeno instrumento de cobre perto dos aventureiros. Ela o procura entre as tábuas, enquanto os guardas tentam conter a fila. Há pessoas assustadas e o caminho está livre. O que você faz?',
+ openingIncident:'O eixo de uma carroça cede junto à fila de água; ela inclina no mesmo lugar e um barril cai e rola pelo chão. Sobressaltada, uma mulher que carrega cartas náuticas percebe que seu pequeno instrumento de cobre se soltou da bolsa e caiu nas tábuas perto dos aventureiros. Ela olha para onde caiu, ainda com as cartas nas mãos, enquanto os guardas tentam conter a fila. O instrumento permanece no chão. O que você faz?',
 
  factions:{
    vigilia:{name:'Vigília do Cobre',icon:'⚑',description:'Guardiões das rotas e dos reservatórios. Defendem a ordem, mesmo quando ela custa liberdade.'},

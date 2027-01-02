@@ -30,7 +30,8 @@ test('interface inicia, cria ficha e mantém composição compacta sempre visív
    await click('next-story');cinematicOnly();assert.match(root.innerHTML,/Mulher dos mapas/);
   }
   assert.match(root.innerHTML,/opening-maira.webp/);
-  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.webp/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-antes.webp/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.webp/);assert.match(root.innerHTML,/inclina ali mesmo/);
   await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-instrumento.webp/);
   // The object detail remains its own non-playable frame; back and forward work.
   await click('prev-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.webp/);

@@ -7,14 +7,19 @@ test('prólogo começa e termina com a narradora e não modifica a posse inicial
  assert.equal(campaign.opening.length,7);
  assert.equal(campaign.opening[0].visual,'maira-narrando');
  assert.equal(campaign.opening.at(-1).visual,'maira-narrando');
- assert.deepEqual(campaign.incidentBeats.map(b=>b.visual),['incidente','instrumento','play']);
+ assert.deepEqual(campaign.incidentBeats.map(b=>b.visual),['antes-incidente','incidente','instrumento','play']);
+ assert.match(campaign.incidentBeats[1].text,/inclina ali mesmo/);
+ assert.match(campaign.incidentBeats[1].text,/rola pelo chão/);
+ assert.match(campaign.incidentBeats[1].text,/percebe que a presilha/);
+ assert.match(campaign.openingIncident,/percebe que seu pequeno instrumento/);
+ assert.doesNotMatch(campaign.openingIncident,/sem perceber|derruba uma banca/);
  const state=newGame(createCharacter('Aventureiro','guerreiro','h'));
  assert.deepEqual(state.sceneObjects.instrumento,{holder:null,location:'porto'});
  assert.deepEqual(state.npcNames,{});
  assert.ok(state.log.every(l=>!l.actor&&l.revision===0));
 });
-test('as três novas imagens são arquivos WebP individuais',()=>{
- for(const name of ['maira','incidente','instrumento']){
+test('as quatro imagens são arquivos WebP individuais',()=>{
+ for(const name of ['maira','antes','incidente','instrumento']){
   const data=readFileSync(new URL('../assets/opening-'+name+'.webp',import.meta.url));
   assert.equal(data.toString('ascii',0,4),'RIFF');
   assert.equal(data.toString('ascii',8,12),'WEBP');

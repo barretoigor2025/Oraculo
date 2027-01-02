@@ -5,13 +5,13 @@ import {campaign} from '../src/campaign.js';
 import {openingFrame,openingIntroPage} from '../src/opening-visuals.js';
 import {newGame,createCharacter} from '../src/engine.js';
 
-test('a mulher dos mapas abre o prólogo, com três artes independentes e nenhuma arte do jogador',()=>{
+test('a mulher dos mapas abre o prólogo, com quatro quadros narrativos e nenhuma arte do jogador',()=>{
  assert.equal(campaign.opening[0].visual,'maira-narrando');
  assert.equal(campaign.opening.at(-1).visual,'maira-narrando');
  assert.equal(campaign.incidentBeats.at(-1).visual,'play');
- assert.deepEqual(campaign.incidentBeats.slice(0,-1).map(b=>b.visual),['incidente','instrumento']);
+ assert.deepEqual(campaign.incidentBeats.slice(0,-1).map(b=>b.visual),['antes-incidente','incidente','instrumento']);
  const frames=[openingFrame(campaign.opening[0].visual),...campaign.incidentBeats.slice(0,-1).map(b=>openingFrame(b.visual))];
- assert.equal(new Set(frames.map(f=>f.src)).size,3);
+ assert.equal(new Set(frames.map(f=>f.src)).size,4);
  for(const frame of frames){
   assert.match(frame.src,/opening-[^/]+\.webp$/);
   assert.doesNotMatch(frame.src,/sprite|hero|card/);

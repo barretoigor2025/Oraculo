@@ -12,7 +12,10 @@ anguloso e olhos proporcionais à referência, contornos finos naturais em
 tinta escura, cel shading com tons intermediários controlados e detalhes
 moderados de cabelo, vestes e material iguais aos sprites e retratos originais.
 Não transformar em cartoon ocidental, caricatura, contorno grosso ou
-formas achatadas de ilustração vetorial. Evitar também render realista, textura
+formas achatadas de ilustração vetorial. Expressões contidas, olhos e
+proporções de adulto, paleta terrosa, contorno fino marrom-escuro e tons
+intermediários de luz e sombra são parte da identidade; não simplificar
+como desenho infantil. Evitar também render realista, textura
 densa, ornamentos inventados ou mudança de proporção. Preservar cabelo, rosto,
 silhueta, trajes, acessórios e paleta, mesmo quando muda a pose ou o ângulo de
 câmera. Cor é permitida e deve se manter coerente; simplicidade não significa
@@ -26,9 +29,17 @@ O cenário canônico do porto está
 em `assets/scene-porto.webp`. Não adicionar rabo de cavalo nem bordados.
 A capa não mostra heróis decorativos. O prólogo começa e termina com a mulher dos mapas, sem revelar seu nome,
 entre cinco cenários canônicos. A narração é em primeira pessoa. O jogador não aparece na sequência ilustrada:
-narradora, cenários canônicos, acidente e close do instrumento caído. Usar
-`opening-maira.webp`, `opening-incidente.webp` e `opening-instrumento.webp`;
+narradora, cenários canônicos, antes do acidente, acidente e close do
+instrumento caído. Usar `opening-maira.webp`, `opening-antes.webp`,
+`opening-incidente.webp` e `opening-instrumento.webp`;
 as propostas de arte anteriores não são referências do cânone.
+Em quadros sucessivos, trabalhar por edição do quadro anterior, nunca
+reimaginar a cena: câmera, perspectiva, arquitetura, iluminação, posição e
+escala dos objetos permanecem fixas. A carroça cede no mesmo lugar; o
+barril passa da carroceria ao chão com contato físico, sem voar, raios,
+explosões ou linhas de movimento. A mulher percebe a perda, olha para o
+instrumento no chão e ainda não o pegou. O close deve derivar do último
+quadro, com o mesmo objeto, tábuas, sombra, bota e posição relativa.
 Só depois do último quadro entra a interface jogável com o aventureiro.
 Nunca presumir que ela segurou ou recuperou o objeto depois da queda; o estado
 do motor determina a posse. As imagens devem ser vistas inteiras, sem recortar
