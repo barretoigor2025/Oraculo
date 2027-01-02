@@ -31,11 +31,11 @@ test('interface inicia, cria ficha e mantém composição compacta sempre visív
   }
   assert.match(root.innerHTML,/opening-maira.webp/);
   await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-antes.webp/);
-  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.webp/);assert.match(root.innerHTML,/inclina ali mesmo/);
-  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-instrumento.webp/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.svg/);assert.match(root.innerHTML,/inclina ali mesmo/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-instrumento.svg/);
   // The object detail remains its own non-playable frame; back and forward work.
-  await click('prev-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.webp/);
-  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-instrumento.webp/);
+  await click('prev-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.svg/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-instrumento.svg/);
   await click('next-story');
   assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/bubble-narrator/);assert.doesNotMatch(root.innerHTML,/8\/10|0\/10|PISTA DESCOBERTA/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/Maíra Vento-Sal/);
   assert.match(root.innerHTML,/cast-side player-side enter-from-left/);assert.match(root.innerHTML,/cast-side npc-side enter-from-right/);
