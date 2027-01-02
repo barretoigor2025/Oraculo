@@ -4,15 +4,75 @@ import {leadKnown,revealLead,huntKey,openQuests,arrivalLeads,undiscoveredHunts} 
 // forcing choices; the narrator describes only the resolved scene.
 import {campaign} from './campaign.js?v=20261229-7';
 import {instrumentState} from './actions.js?v=20261229-7';
-import {stage} from './engine.js?v=20261230-6';
+import {stage} from './engine.js?v=20270103-1';
 import {npcPublicName} from './dialogue.js?v=20261229-7';
+// The authored story the live master must understand. This is private canon:
+// it guides foreshadowing and coherence, but it is NOT knowledge of the party
+// or of any NPC. Disclosure happens only through evidence the party earned
+// (clues, discovered leads, completed quests) and through what a present NPC
+// plausibly knows. Compact on purpose: it rides along on every master call.
+const VOICE={
+ narrator:'Português brasileiro literário e direto, sem arcaísmo nem floreio vazio. Frases curtas quando a cena pede tensão; uma imagem sensorial precisa (sal, cobre, lodo, sino calado, água que não veio) vale mais que três metáforas.',
+ sceneFormula:'fato observável → custo humano concreto → sinal do mistério maior → deixa jogável. Nem toda cena precisa dos quatro; conversa comum vive na voz do NPC, sem narração por cima.',
+ motifs:['sinos que calam','âmbar','cobre','maré ausente','sal e lodo','válvulas e engrenagens','marcas de água','filas por uma jarra'],
+ themes:['água como poder','conhecimento compartilhado contra monopólio','ordem contra liberdade','música e mecanismo como herança','o custo humano da escassez'],
+ avoid:'Nada de metáfora em tudo, provérbio, profecia, anúncio de missão como sistema ou resumo da história para o jogador. O toque aparece em detalhe, consequência e retorno de pista antiga.'
+};
+const ACT_TONE=['Mistério local: algo está errado no cais e nas medidas; o custo humano aparece em filas, barcos presos e preço da jarra.','O preço da água: escolhas entre facções, provas que incomodam e gente pagando pela escassez.','A última badalada: coalizão, responsabilidade pública e o destino da rede de águas.'];
+const questStatus=(s,q)=>s.quests[q.id]?.status||(q.requires.every(id=>s.quests[id]?.status==='done')?'available':'locked');
+function canon(s){
+ const act=stage(s);
+ return {
+  title:campaign.title,world:campaign.world,premise:campaign.premise,acts:campaign.acts,currentAct:campaign.acts[act-1],actTone:ACT_TONE[act-1],
+  dramaticQuestion:'Quem controla a água quando os sinos calam — e a que preço para quem tem sede?',
+  privateTruth:'A seca não é só natural: há drenagem clandestina ligada a selos, contratos e ao controle da cisterna. Nunca dito de uma vez; emerge por evidências na ordem da campanha (rota, contrato, afinação, testemunhos, registros). Antes da prova, só sinais: marcas que não batem, válvulas transportadas, relatórios que não fecham, medo de falar.',
+  factions:Object.fromEntries(Object.entries(campaign.factions).map(([id,f])=>[id,{name:f.name,description:f.description,reputation:s.rep[id]}])),
+  membership:s.membership?campaign.factions[s.membership].name:null,
+  atlas:Object.fromEntries(Object.entries(campaign.locations).map(([id,l])=>[id,{name:l.name,area:l.area,routes:l.routes,visited:s.visited.includes(id),...(id===s.location||campaign.locations[s.location].routes.includes(id)?{description:l.desc}:{})}])),
+  // Future beats stay skeletal: the master knows where the story goes, but
+  // briefs and clues only enter once the party actually discovered them.
+  questChain:campaign.quests.map(q=>{
+   const status=questStatus(s,q),known=leadKnown(s,q.id)||status==='done'||status==='combat';
+   return {id:q.id,act:q.act,location:q.loc,name:q.name,status,discovered:known,...(status==='done'?{}:{requires:q.requires}),
+    ...(known?{brief:q.brief}:{}),
+    ...(status==='done'?{clue:q.clue,choice:s.quests[q.id].choice,outcome:s.quests[q.id].outcome}:{})};
+  }),
+  endings:act===3||s.quests.q10?.status==='done'
+   ?campaign.endings.map(e=>({id:e.id,name:e.name,description:e.desc,need:e.need}))
+   :'Três desfechos possíveis dependem de reputação e coalizão; não antecipe nenhum.'
+ };
+}
+function disclosure(s){
+ const discovered=campaign.quests.filter(q=>leadKnown(s,q.id)&&s.quests[q.id]?.status!=='done').map(q=>q.id);
+ return {
+  knownToParty:{clues:s.clues,completedQuests:campaign.quests.filter(q=>s.quests[q.id]?.status==='done').map(q=>q.id),discoveredLeads:discovered,visited:s.visited},
+  rule:'Cânone privado (verdade central, missões futuras, segredos) é só do mestre: não é conhecimento do jogador nem dos NPCs. Revele por evidência jogável e na medida do que foi descoberto; o que ainda não foi descoberto pode aparecer apenas como sinal observável no mundo, nunca como objetivo anunciado, nome revelado ou solução entregue. NPC só sabe o que o dossiê dele e o que ele testemunhou permitem.'
+ };
+}
 export function storyArchitecture(s){
  const available=campaign.quests.filter(q=>q.loc===s.location&&q.requires.every(id=>s.quests[id]?.status==='done'));
+ const open=available.filter(q=>s.quests[q.id]?.status!=='done').map(q=>({id:q.id,npc:q.npc,objective:q.brief,paths:q.choices.map(c=>c.label),discovered:leadKnown(s,q.id)}));
+ const encounters=Object.entries(campaign.hunts).filter(([id,h])=>h.loc===s.location&&!s.hunts?.[id]).map(([id,h])=>({id,intro:h.intro,enemy:h.enemy,discovered:leadKnown(s,huntKey(id))}));
  return {
-  architect:{pillar:'Construtor / roteirista',premise:campaign.premise,act:campaign.acts[stage(s)-1],location:s.location,clues:s.clues,completed:campaign.quests.filter(q=>s.quests[q.id]?.status==='done').map(q=>({id:q.id,clue:q.clue,outcome:s.quests[q.id].outcome})),open:available.filter(q=>s.quests[q.id]?.status!=='done').map(q=>({id:q.id,npc:q.npc,objective:q.brief,paths:q.choices.map(c=>c.label),discovered:leadKnown(s,q.id)})),routes:campaign.locations[s.location].routes.map(id=>({id,name:campaign.locations[id].name,visited:s.visited.includes(id)})),encounters:Object.entries(campaign.hunts).filter(([id,h])=>h.loc===s.location&&!s.hunts?.[id]).map(([id,h])=>({id,intro:h.intro,enemy:h.enemy,discovered:leadKnown(s,huntKey(id))})),hookHistory:s.storyHooks||{}},
-  writer:{rule:'Construa uma cadeia causal entre fato anterior, consequência atual e próximo gancho concreto, sem forçar o jogador. Gancho não é conclusão, nem autorização de combate. Preserve missões pendentes se o jogador se afastar.',opening:s.location==='porto'&&s.quests.q01?.status!=='done'?{object:instrumentState(s).holder,thread:'Instrumento de medição → maré ausente → investigar marcas ou conversar com barqueiros. O caranguejo bloqueia o cais, motivo local para explorar; não conclui a investigação nem é obrigatório.'}:null},
-  catalog:{rule:'As fichas de personagens, inimigos e locais são o cânone; não invente recursos nem poderes.'},arena:{rule:'O motor calcula testes, movimento, dano e desfecho; a narração de combate usa apenas os eventos oficiais.'},map:{rule:'A viagem muda a cena e o contexto do Narrador, sem teletransportar ou decidir o destino pelo jogador.'},narrator:{rule:'Mostre o que NPCs e mundo fazem, com fatos observáveis, continuidade de posse, testemunhas e consequências oficiais. Não narre escolhas ou pensamentos do jogador.'}
+  canon:canon(s),voice:VOICE,disclosure:disclosure(s),
+  storyState:{act:stage(s),day:s.day,location:s.location,clues:s.clues,reputation:s.rep,
+   openThreads:open.filter(q=>q.discovered).map(q=>q.id),
+   localCircumstances:open.filter(q=>!q.discovered).map(q=>q.id),
+   localEncounters:encounters.map(e=>({id:e.id,discovered:e.discovered})),
+   routes:campaign.locations[s.location].routes.map(id=>({id,name:campaign.locations[id].name,visited:s.visited.includes(id)}))},
+  architect:{pillar:'Construtor / roteirista',act:campaign.acts[stage(s)-1],location:s.location,open,encounters,hookHistory:s.storyHooks||{}},
+  writer:{rule:'Construa uma cadeia causal entre fato anterior, consequência atual e próximo gancho concreto, sem forçar o jogador. Faça pistas e escolhas antigas voltarem como detalhe reconhecível. Gancho não é conclusão, nem autorização de combate. Preserve missões pendentes se o jogador se afastar.',opening:s.location==='porto'&&s.quests.q01?.status!=='done'?{object:instrumentState(s).holder,thread:'Instrumento de medição → maré ausente → investigar marcas ou conversar com barqueiros. O caranguejo bloqueia o cais, motivo local para explorar; não conclui a investigação nem é obrigatório.'}:null},
+  catalog:{rule:'As fichas de personagens, inimigos e locais são o cânone; não invente recursos nem poderes.'},arena:{rule:'O motor calcula testes, movimento, dano e desfecho; a narração de combate usa apenas os eventos oficiais.'},map:{rule:'A viagem muda a cena e o contexto do Narrador, sem teletransportar ou decidir o destino pelo jogador.'},narrator:{rule:'Mostre o que NPCs e mundo fazem, com fatos observáveis, continuidade de posse, testemunhas e consequências oficiais. Não narre escolhas ou pensamentos do jogador. Dê o toque da história pelo detalhe sensorial, pelo custo humano e pelo retorno de uma pista — na voz de VOICE, sem discurso.'}
  };
+}
+// Compact beat for mid-sequence stage narration, which must keep the story
+// touch without re-sending the whole canon on every rolled stage.
+export function storyBeat(s){
+ const act=stage(s);
+ return {act:campaign.acts[act-1],actTone:ACT_TONE[act-1],location:campaign.locations[s.location].name,
+  clues:s.clues,openThreads:campaign.quests.filter(q=>leadKnown(s,q.id)&&s.quests[q.id]?.status!=='done').map(q=>q.name),
+  voice:VOICE.narrator,sceneFormula:VOICE.sceneFormula,motifs:VOICE.motifs,
+  disclosure:'Não revele cânone privado, nomes não apresentados nem a solução; só consequência observável e, se couber, um sinal do mistério.'};
 }
 // Lead discovery follows delivered, in-world facts. A greeting, vague thanks,
 // or unrelated test is never interpreted as discovering a quest.

@@ -1,4 +1,4 @@
-import {culturalClassContext,culturalEquipment,culturalEquipmentContext,culturalAbilities} from './cultures.js?v=20261230-6';
+import {culturalClassContext,culturalEquipment,culturalEquipmentContext,culturalAbilities} from './cultures.js?v=20270103-1';
 import {campaign} from './campaign.js?v=20261229-7';
 import {archetypes} from './rules.js?v=20261229-8';
 import {npcReply,replyBody,npcPublicName,learnNpcName,maskNpcNames,parseReplyObject,legacyUntrustedNarration} from './dialogue.js?v=20261229-7';

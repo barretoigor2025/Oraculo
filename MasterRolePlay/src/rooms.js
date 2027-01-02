@@ -1,9 +1,9 @@
-import {rollContest,confirmContest} from './contests.js?v=20261230-6';
+import {rollContest,confirmContest} from './contests.js?v=20270103-1';
 // Transporte cooperativo opcional. O Firestore legado recebe apenas o envelope cifrado.
 // O convite é a chave compartilhada: não é autenticação individual.
-import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20261230-6';
-import {shouldNarrate,appendNarration,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20261230-6';
-import {usesLiveDirector,rollNextStage,tacticalAction} from './director.js?v=20261230-6';
+import {createCharacter,newGame,reduce,activeHero,validSave} from './engine.js?v=20270103-1';
+import {shouldNarrate,appendNarration,isGroqUnavailable,groqRetryMessage} from './ai.js?v=20270103-1';
+import {usesLiveDirector,rollNextStage,tacticalAction} from './director.js?v=20270103-1';
 const base='https://firestore.googleapis.com/v1/projects/oraculo-rpg-dadfe/databases/(default)/documents/rooms/';
 const bytesToHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const hexToBytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
@@ -262,7 +262,7 @@ export async function roomRoundAction(room,command,{rng=Math.random}={}){
     else if(command.type==='advance'){
      if(seq.phase==='contest-rolled'){confirmContest(seq);}
      else {if(seq.phase!=='rolled')throw Error('Aguarde o resultado.');
-     const {submitRoundStage}=await import('./director.js?v=20261230-6');
+     const {submitRoundStage}=await import('./director.js?v=20270103-1');
      data.round.entries[room.player]=submitRoundStage(actor,seq).sequence;}
     }else if(command.type==='retry'){
      if(seq.phase!=='planning')throw Error('Aguarde a rodada.');

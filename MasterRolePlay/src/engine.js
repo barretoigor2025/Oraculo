@@ -1,4 +1,4 @@
-import {culturalEquipment,culturalAbilities} from './cultures.js?v=20261230-6';
+import {culturalEquipment,culturalAbilities} from './cultures.js?v=20270103-1';
 import {openQuests,arrivalLeads,revealLead} from './leads.js?v=20261229-7';
 import {campaign,questsById} from './campaign.js?v=20261229-7';
 import {archetypes,abilityCost,abilityAvailable,validBuild,validTalents,finalAttributes,modifier,talentEffects,canLearn} from './rules.js?v=20261229-8';
