@@ -4,7 +4,7 @@ import {nextContest} from './contests.js?v=20270103-1';
 import {campaign,questsById} from './campaign.js?v=20270103-4';
 import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave,battleRollSpec} from './engine.js?v=20270103-1';
 import {mapArt,tileStyle,artFor} from './art.js';
-import {openingFrame,openingIntroPage} from './opening-visuals.js?v=20270103-4';
+import {openingFrame,openingIntroPage} from './opening-visuals.js?v=20270103-5';
 import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence,cooperativeMode,roundEntry,roundStatus,canDeclare,roomRoundAction,serviceCooperativeRound,allSubmitted,visibleRoundLines,readRoomVoice,sendRoomVoice,newVoiceMessages} from './rooms.js?v=20270103-1';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,classIdsForRace,classAllowedForRace,compatibleClassForRace,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js?v=20261229-8';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js?v=20270103-1';
