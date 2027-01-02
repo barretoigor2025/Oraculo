@@ -1,7 +1,7 @@
 import {culturalClassName,culturalClassIcon,culturalEquipment,culturalAbilities,culturalTalentTree} from './cultures.js?v=20270103-1';
 import {leadKnown,huntKey} from './leads.js?v=20261229-7';
 import {nextContest} from './contests.js?v=20270103-1';
-import {campaign,questsById} from './campaign.js?v=20261229-7';
+import {campaign,questsById} from './campaign.js?v=20270103-2';
 import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave,battleRollSpec} from './engine.js?v=20270103-1';
 import {mapArt,tileStyle} from './art.js';
 import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence,cooperativeMode,roundEntry,roundStatus,canDeclare,roomRoundAction,serviceCooperativeRound,allSubmitted,visibleRoundLines,readRoomVoice,sendRoomVoice,newVoiceMessages} from './rooms.js?v=20270103-1';
@@ -138,7 +138,7 @@ function musicButton(style='icon-button'){
 const nav=()=>'<header class="top"><button type="button" class="brand" data-action="home" aria-label="Menu inicial"><span class="brand-mark">M</span><strong>Master<span>Role</span>Play</strong></button><div class="top-side">'+(screen==='game'?'<span class="mode-indicator"><i></i>'+(room?'Cooperativo':'Solo')+'</span>':'')+((screen!=='game')?musicButton():'')+voiceControls()+act('⚙','settings','',false,'icon-button')+'</div></header>';
 function locationArt(id,extra=''){return '<div class="scene-visual '+extra+'"><div class="scene-paint" style=\''+tileStyle('scene',id)+'\'></div></div>'}
 function home(){
- return '<main class="home-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="home-content"><div class="home-kicker">MASTERROLEPLAY</div><h1>Os Sinos<br><em>de Âmbar</em></h1><p>'+esc(campaign.premise)+'</p><div class="home-buttons">'+(state?act('Continuar aventura','resume-solo','',false,'primary'):'')+act(state?'Nova aventura':'Jogar','roster','',false,state?'secondary':'primary')+act('Criar personagem','new-profile','',false,'secondary')+act('Meus personagens','roster','',false,'quiet')+(read(ROOM)?act('Retomar sala online','resume-room','',busy,'secondary'):'')+'</div><span class="home-foot">Uma campanha de fantasia · 1–4 aventureiros</span></section><div class="home-cast">'+['guerreiro','mago','barbaro'].map(id=>img('hero',id,'home-hero',classes[id].name)).join('')+'</div></main>';
+ return '<main class="home-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="home-content"><div class="home-kicker">MASTERROLEPLAY</div><h1>Os Sinos<br><em>de Âmbar</em></h1><p>'+esc(campaign.premise)+'</p><div class="home-buttons">'+(state?act('Continuar aventura','resume-solo','',false,'primary'):'')+act(state?'Nova aventura':'Jogar','roster','',false,state?'secondary':'primary')+act('Criar personagem','new-profile','',false,'secondary')+act('Meus personagens','roster','',false,'quiet')+(read(ROOM)?act('Retomar sala online','resume-room','',busy,'secondary'):'')+'</div><span class="home-foot">Uma campanha de fantasia · 1–4 aventureiros</span></section></main>';
 }
 function roster(){
  return '<main class="setup-screen"><div class="setup-heading">'+act('←','home','',false,'back')+'<div><h1>Seus aventureiros</h1><p>Escolha um personagem ou crie um novo.</p></div></div><div class="roster-grid">'+profiles.map((p,i)=>'<div class="slot '+(selectedSlot===i?'selected':'')+'">'+(p?act(img('hero',p.classId,'slot-art',p.name,p.appearance,p.race||p.build?.race)+'<div class="slot-name"><b>'+esc(p.name)+'</b><small>'+className(p.classId,p.race||p.build?.race)+' · '+raceName(p)+'</small></div>','select-slot','data-slot="'+i+'"',false,'slot-pick')+'<div class="slot-actions">'+act('Editar','edit-slot','data-slot="'+i+'"',false,'edit-slot')+act('Excluir','delete-slot','data-slot="'+i+'" aria-label="Excluir '+esc(p.name)+'"',false,'delete-slot')+'</div>':act('<span class="plus">+</span><span>Novo personagem</span>','edit-slot','data-slot="'+i+'"',false,'empty-slot'))+'</div>').join('')+'</div><div class="setup-foot">'+act('Continuar','world','',!profile(),'primary')+'</div></main>';
@@ -180,7 +180,11 @@ function storyPages(s){
  const hasGroqSpeech=source.some(l=>l.source==='groq'&&l.kind==='fala');
  const firstBattle=source.findIndex(l=>l.kind==='combate');
  const pages=source.filter((l,i)=>!(firstBattle>=0&&i>firstBattle&&l.kind==='fala'&&l.source==='groq'&&!l.storyHook)&&l.kind!=='dado'&&!(hasGroqSpeech&&l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq'&&!l.storyHook)).map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>{
-  if(p.intro)return [{...p,lastEventPage:true}];
+  if(p.intro){
+   const beat=campaign.opening[p.intro.index];
+   if(!beat)return [{...p,lastEventPage:true}];
+   return [{...p,intro:{...p.intro,title:beat.title,scene:beat.scene,visual:beat.visual},speaker:campaign.npcs.maira.publicName,text:beat.text,parts:[{kind:'speech',text:beat.text}],lastEventPage:true}];
+  }
   if(p.openingIncident)return campaign.incidentBeats.map((beat,index)=>({...p,eventId:p.eventId+':incident:'+index,text:beat.text,parts:[{kind:'reaction',text:beat.text}],cutscene:beat.visual!=='play'?{title:beat.title,visual:beat.visual,index}:null,openingPlay:beat.visual==='play',lastEventPage:true}));
   return paginateParts(p.parts,162).map((page,i,all)=>({...p,...page,roll:i===all.length-1?p.roll:null,resultText:i===all.length-1?p.resultText:null,lastEventPage:i===all.length-1}));
  });
@@ -316,16 +320,25 @@ function arena(s){
 function battlePowers(s){const h=activeHero(s),c=classes[h.classId],b=s.combat,p=b.positions[h.id],range=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y)<=c.range;
  return culturalAbilities(h.classId,h.race||h.build?.race,archetypes[h.classId].abilities).slice(1).map(a=>act('<b>'+esc(a.name)+'</b><small>'+a.type+' · '+a.desc+'</small>','use-power','data-id="'+a.id+'"',!canStructured()||!abilityAvailable(h,a.id,b)||(!range&&h.classId!=='novico'),'choice')).join('')+act('Poção de viagem','potion','',!canStructured()||!h.inventory.includes('Poção de viagem'),'choice')
 }
+// Dedicated illustrations always reference the canonical NPC and port, never
+// party sprites. Keep the whole frame visible, including the falling instrument.
+const openingArt={
+ storyteller:{url:new URL('../assets/opening-storyteller.webp',import.meta.url).href,alt:'A mulher dos mapas conta a história de Véspera no cais de Brumal.'},
+ cartographer:{url:new URL('../assets/opening-cartographer.webp',import.meta.url).href,alt:'A cartógrafa caminha no cais com as cartas náuticas e o instrumento de cobre preso à bolsa.'},
+ incident:{url:new URL('../assets/opening-incident.webp',import.meta.url).href,alt:'A carroça quebra, o barril rola e a cartógrafa deixa cair seu pequeno instrumento de cobre sem perceber.'}
+};
+const openingImage=id=>'<img class="opening-frame-art" src="'+openingArt[id].url+'" alt="'+esc(openingArt[id].alt)+'" draggable="false">';
 function campaignOpening(s,p){
- const {title,scene,index,total}=p.intro;
+ const {title,scene,index,total,visual}=p.intro;
+ const panel=visual?openingImage(visual):locationArt(scene)+'<div class="opening-art-shade"></div>';
  return '<main class="campaign-opening"><section class="opening-panel">'+
-  '<div class="opening-illustration">'+locationArt(scene)+'<div class="opening-art-shade"></div><small class="opening-chapter">Os Sinos de Âmbar · Prólogo</small></div>'+
-  '<div class="opening-copy"><div class="opening-heading"><h1>'+esc(title)+'</h1><small>'+ (index+1)+'/'+total+'</small></div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div>'+
+  '<div class="opening-illustration '+(visual?'illustrated-opening':'')+'">'+panel+'<small class="opening-chapter">Os Sinos de Âmbar · Prólogo</small></div>'+
+  '<div class="opening-copy"><div class="opening-heading"><h1>'+esc(title)+'</h1><small>'+ (index+1)+'/'+total+'</small></div><div class="opening-speaker">'+esc(p.speaker)+'</div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div>'+
   '<div class="opening-footer">'+(index>0?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+musicButton('opening-back')+'</div></section></main>';
 }
 function incidentOpening(s,p){
- const scene=p.cutscene,first=scene.visual==='cartographer',panel=first?locationArt('porto')+'<div class="incident-cartographer">'+sprite('npc','maira','Mulher dos mapas',null,'dialogue','npc-sprite')+'</div><img hidden fetchpriority="low" src="'+new URL('../assets/scene-porto-incident.png',import.meta.url).href+'" alt="">':'<img class="incident-art" src="'+new URL('../assets/scene-porto-incident.png',import.meta.url).href+'" alt="Uma cartógrafa perde o instrumento de cobre quando um barril rola pelo cais.">';
- return '<main class="campaign-opening incident-opening bubble-narrator"><section class="opening-panel incident-panel"><div class="opening-illustration incident-illustration '+(first?'incident-first':'')+'">'+panel+'</div><div class="opening-copy"><div class="opening-heading"><h1>'+esc(scene.title)+'</h1></div><div class="incident-speaker"><span class="story-seal">✦</span> Narrador</div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div><div class="opening-footer">'+act('‹','prev-story','aria-label="Página anterior"',false,'opening-back')+act('Continuar','next-story','',false,'opening-continue')+'</div></section></main>';
+ const scene=p.cutscene,first=scene.visual==='cartographer';
+ return '<main class="campaign-opening incident-opening bubble-narrator"><section class="opening-panel incident-panel"><div class="opening-illustration incident-illustration illustrated-opening '+(first?'incident-first':'')+'">'+openingImage(scene.visual)+'</div><div class="opening-copy"><div class="opening-heading"><h1>'+esc(scene.title)+'</h1></div><div class="incident-speaker"><span class="story-seal">✦</span> Narrador</div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div><div class="opening-footer">'+act('‹','prev-story','aria-label="Página anterior"',false,'opening-back')+act('Continuar','next-story','',false,'opening-continue')+'</div></section></main>';
 }
 function game(){
  const s=current(),page=pageCurrent(s);if(page.intro||page.cutscene){castEntrance=null;motionUntil=0;return page.intro?campaignOpening(s,page):incidentOpening(s,page);}const pair=battlePair(s,page);if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(!s.combat?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';

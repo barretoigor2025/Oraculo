@@ -2,6 +2,33 @@
 
 A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a cor de classe como acento visual, nunca como uniforme obrigatório de todos os povos, e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma ilustração canônica neutra para diálogo e uma carta de combate própria, preservando a mesma identidade. Regra de continuidade visual: a mudança de cultura e anatomia não autoriza mudar o traço artístico do jogo. Cada retrabalho deve usar como referência de acabamento os sprites canônicos de fantasia anime já aprovados (por exemplo, o guerreiro humano, a guerreira elfa e a bárbara anã). Os contornos de tinta devem ser nítidos, as formas claramente desenhadas e as sombras de cel shading agrupadas; texturas são secundárias e controladas. Não usar pintura conceitual hiper-realista, excesso de textura suja, render 3D ou estilo fotográfico. As formas monstruosas dos meio-orcs permanecem pronunciadas mesmo nesse traço anime; simplificar a textura não significa suavizar o rosto ou o porte. A carta também conserva seu padrão visual canônico de rosto e torso, refeito com a mesma identidade.
 
+## Prólogo, tiras, ilustrações narrativas e cenários
+
+A mesma direção de arte vale para **toda** imagem dentro do jogo, não só
+avatares e cartas. Cada cena narrativa nova parte das artes canônicas da
+personagem e do próprio cenário, com contornos definidos, formas simples,
+cores e sombras de anime clássico (cel shading). Não trocar o traço por
+pintura realista, arte conceitual, render 3D, quadrinhos de outro estilo ou
+preto e branco por padrão. Não redesenhar cabelo, rosto, vestuário, acessórios,
+silhueta nem arquitetura entre um quadro e outro.
+
+Para Brumal, usar como referências obrigatórias
+`assets/sprites/npc-maira.webp` e `assets/scene-porto.webp`.
+A cartógrafa ruiva é mostrada em poses inéditas e expressões coerentes, não
+apenas como avatar colado sobre um fundo. O instrumento de cobre circular,
+preso à bolsa, é o mesmo nos quadros anteriores à queda e no quadro da queda.
+O enquadramento mostra a causa (carroça/barril) e o objeto caindo sem esconder
+nenhum deles. Não colocar figurantes em destaque nem qualquer aventureiro
+antes do término do incidente. Não apresentar o nome da cartógrafa antes
+da apresentação dentro da interação.
+
+O prólogo tem sete páginas contadas pela mulher dos mapas, com a nova
+ilustração `opening-storyteller.webp` abrindo e fechando sua narração e os
+cenários canônicos ilustrando a passagem pelo mundo. Em seguida, dois
+quadros completos — `opening-cartographer.webp` e `opening-incident.webp` —
+mostram a ação; só então o jogo apresenta a equipe e permite interagir.
+Manter o quadro inteiro visível em qualquer orientação de tela.
+
 ## Silhueta e altura
 
 A estatura é julgada do topo da cabeça ao chão, não do topo da arma. Humanos e elfos adultos naturalmente proporcionados (aproximadamente 7,5–8 cabeças). Anões adultos inequivocamente compactos (cerca de 4,8–5,3 cabeças), tronco largo e pernas curtas, sem chibi. Meio-orcs de anatomia distintamente órquica, mas com porte e estado físico definidos pelo ofício: arcanistas cadavéricos, xamãs envelhecidos e arqueiros e ladinos fibrosos não devem ter a massa do guerreiro. As medidas seguintes são referências humanas. Bárbaro e bárbara: 2,05 m, robustos, enormes ombros e braços fortes. Guerreiro e guerreira: 1,82 m, atléticos e confiantes. Mago e maga: 1,80 m, mais esguios, ar experiente sem parecer inseguro. Arqueiros: 1,80 m, elegantes, porte altivo/diplomático. Noviços: 1,78 m, olhar sereno. Ladinos: 1,70 m, ágeis, sorriso malicioso, ligeiramente menores que outros adultos. Não diminuir as mulheres nem suas armas por padrão. Os valores são referências para a escala visual do cenário; não são bônus de jogo.

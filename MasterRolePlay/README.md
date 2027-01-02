@@ -161,11 +161,15 @@ pelo motor. Ações sem incerteza própria, como defender ou curar, não recebem
 um teste ofensivo artificial. A narração tática é construída somente a partir
 dos eventos canônicos da Arena e não usa diálogos sociais aleatórios.
 
-### Abertura cinematográfica e descoberta de pistas (rev. 20261229-6)
-O prólogo termina antes da cena interativa. O incidente inicial tem dois
-quadros narrados sem jogadores (a cartógrafa no cais e a ilustração original
-da queda do instrumento), seguidos do início da interação. A música de
-abertura diminui na passagem do prólogo para o primeiro quadro do porto.
+### Abertura cinematográfica e descoberta de pistas (rev. 20270103-2)
+A mulher dos mapas conduz as sete páginas do prólogo em primeira pessoa,
+sem o nome revelado nem qualquer retrato de jogador. As ilustrações
+da abertura e do incidente usam o sprite canônico da cartógrafa e a arte
+original do Porto de Brumal como referências visuais, com os cenários
+canônicos durante a narração sobre Véspera. O incidente tem dois quadros
+completos (a cartógrafa no cais e a queda do instrumento de cobre), sem
+jogadores; o grupo aparece somente quando chega o momento de interagir.
+A música de abertura diminui na passagem do prólogo para o primeiro quadro.
 O contador interno de páginas e o total de missões não aparecem na cena.
 Narração, fala e ação têm paletas azul, verde-petróleo e âmbar, com rótulos.
 

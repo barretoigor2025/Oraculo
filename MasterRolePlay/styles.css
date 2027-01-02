@@ -595,22 +595,42 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .scene-dialogue .scene-dialogue-text{color:#f9f6f0}
 .objective .full-explore{flex:1;width:100%;max-width:100%}
 
-/* Cinematic incident: the cartographer appears alone, followed by the actual
-   comic-style event panel. Do not crop the falling instrument on phones. */
+/* All opening frames use canonical art independent of the player's party.
+   The dedicated illustration is never clipped: the dropped instrument must be visible. */
+.illustrated-opening{flex-basis:46%;display:flex;align-items:center;justify-content:center;background:#141e2b}
+.opening-frame-art{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+.illustrated-opening .opening-chapter{bottom:0;left:0;right:0;padding:6px 12px;background:#101b2cbd;text-shadow:0 1px 2px #000}
+.opening-speaker{flex:none;font-weight:700;font-size:14px;color:#b8e3d7}
+.opening-panel .opening-copy{gap:10px}
+.opening-panel .opening-text{flex:1;min-height:0}
 .incident-opening{background:radial-gradient(ellipse at 50% 10%,#253b53,#101720 73%);padding:clamp(6px,2.5vw,16px)}
-.incident-panel{background:#15283d;border:1px solid #7898c0ab;height:auto;max-height:100%;width:min(100%,760px)}
-.incident-illustration{flex:0 0 auto;aspect-ratio:3/2;max-height:50dvh;width:100%;background:#101c29;min-height:0;border-color:#7898c0ab;display:flex;align-items:center;justify-content:center}
-.incident-illustration .incident-art{display:block;width:100%;height:100%;max-height:50dvh;object-fit:contain;object-position:center}
-.incident-first .scene-visual{position:absolute;inset:0;z-index:0}
-.incident-first .scene-paint{background-position:50% 52%}
-.incident-first::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#11213666,transparent 42%);pointer-events:none;z-index:1}
-.incident-cartographer{position:absolute;z-index:2;inset:4% 9% 0 auto;width:48%;display:flex;align-items:flex-end;justify-content:center}
-.incident-cartographer .standee{width:auto;max-width:100%;height:98%;object-fit:contain;filter:drop-shadow(0 6px 8px #0c1b26a0)}
-.incident-panel .opening-copy{gap:8px;padding:clamp(12px,4vw,25px);flex:0 1 auto;min-height:0}
+.incident-panel{background:#15283d;border:1px solid #7898c0ab;height:min(100%,740px);max-height:100%;width:min(100%,760px)}
+.incident-illustration{flex:0 0 55%;width:100%;background:#101c29;min-height:0;border-color:#7898c0ab;display:flex;align-items:center;justify-content:center}
+.incident-panel .opening-copy{gap:8px;padding:clamp(12px,4vw,25px);min-height:0}
 .incident-panel .opening-heading{padding-bottom:7px;border-color:#8aabd266}
 .incident-panel .opening-heading h1{color:#dbe9ff}
-.incident-speaker{color:#b9d6ff;font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px}
+.incident-speaker{color:#b9d6ff;font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;flex:none}
 .incident-panel .opening-text{font-family:inherit;line-height:1.5;margin:0;color:#f5f3ee}
 .incident-panel .opening-footer{padding-bottom:14px}
-@media(max-height:520px){.incident-illustration,.incident-illustration .incident-art{max-height:42dvh}.incident-panel .opening-copy{padding:8px 12px;gap:5px}.incident-panel .opening-footer{padding:4px 10px 7px}}
+@media(max-width:550px){
+ .opening-panel,.incident-panel{height:100%}
+ .illustrated-opening,.incident-illustration{flex-basis:43%}
+ .opening-panel .opening-copy{padding:14px;gap:8px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .campaign-opening,.incident-opening{padding:5px}
+ .opening-panel,.incident-panel{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;width:min(100%,980px);height:100%;max-height:100%}
+ .opening-illustration{grid-row:1 / 3;grid-column:1;min-height:0;width:100%;height:100%;border-bottom:0;border-right:1px solid #ac8a5477}
+ .opening-copy{grid-row:1;grid-column:2;padding:10px 14px;min-width:0;gap:6px}
+ .opening-panel .opening-copy{gap:6px}
+ .opening-heading{padding-bottom:6px}
+ .opening-heading h1{font-size:20px}
+ .opening-text{font-size:14px;line-height:1.45}
+ .opening-footer,.incident-panel .opening-footer{grid-row:2;grid-column:2;padding:4px 12px 7px}
+ .opening-continue{min-height:38px}
+}
+@media(max-height:520px) and (orientation:portrait){
+ .illustrated-opening,.incident-illustration{flex-basis:28%}
+ .opening-panel .opening-copy{padding:8px 12px;gap:5px}
+}
 .identity-name .bubble-label{font-size:10px}

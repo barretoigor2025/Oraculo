@@ -13,7 +13,7 @@ test('interface inicia, cria ficha e mantém composição compacta sempre visív
  const submit=async(id,fields)=>listeners.submit({preventDefault(){},target:{id,fields}});
  try{
   await import('../src/app.js');
-  assert.match(root.innerHTML,/Criar personagem/);assert.match(root.innerHTML,/aria-label="Desligar música"/);await click('opening-music');assert.match(root.innerHTML,/aria-label="Ligar música"/);await click('opening-music');
+  assert.match(root.innerHTML,/Criar personagem/);assert.doesNotMatch(root.innerHTML,/home-cast|home-hero/);assert.match(root.innerHTML,/aria-label="Desligar música"/);await click('opening-music');assert.match(root.innerHTML,/aria-label="Ligar música"/);await click('opening-music');
   await click('new-profile');assert.match(root.innerHTML,/Força/);assert.match(root.innerHTML,/Habilidades e árvore/);
   await click('class',{id:'barbaro'});assert.match(root.innerHTML,/2,05 m/);await click('preview-action-card');assert.match(root.innerHTML,/action-card-preview/);assert.match(root.innerHTML,/barbarian-card-m.webp/);await click('close');
   await listeners.change({target:{name:'race',value:'elfo'}});await click('appearance',{id:'feminine'});await click('preview-action-card');assert.match(root.innerHTML,/elfo-barbaro-f-card.webp/);await click('close');await listeners.change({target:{name:'race',value:'humano'}});await click('appearance',{id:'masculine'});
@@ -21,10 +21,16 @@ test('interface inicia, cria ficha e mantém composição compacta sempre visív
   await click('close');await submit('profile',{name:'Brutus'});assert.match(root.innerHTML,/Brutus/);
   await click('world');await click('start-solo');
   assert.match(root.innerHTML,/campaign-opening/);assert.match(root.innerHTML,/1\/7/);assert.match(root.innerHTML,/opening-continue[^>]*>Continuar/);
-  assert.doesNotMatch(root.innerHTML,/stage-cast|Maíra Vento-Sal|<textarea/);
-  for(let i=0;i<7;i++)await click('next-story');
-  assert.match(root.innerHTML,/incident-first/);assert.match(root.innerHTML,/Mulher dos mapas/);assert.doesNotMatch(root.innerHTML,/stage-cast|hero-barbaro|<textarea|8\/10/);
-  await click('next-story');assert.match(root.innerHTML,/scene-porto-incident.png/);assert.doesNotMatch(root.innerHTML,/stage-cast|hero-barbaro|<textarea|9\/10/);
+  assert.match(root.innerHTML,/opening-storyteller\.webp/);assert.match(root.innerHTML,/class="opening-speaker">Mulher dos mapas/);
+  assert.match(root.innerHTML,/Já ouviu falar de Véspera/);
+  for(let i=0;i<7;i++){
+   assert.match(root.innerHTML,/class="opening-speaker">Mulher dos mapas/);
+   assert.doesNotMatch(root.innerHTML,/stage-cast|party-strip|compact-npcs|Brutus|Maíra Vento-Sal|<textarea/);
+   await click('next-story');
+  }
+  assert.match(root.innerHTML,/incident-first/);assert.match(root.innerHTML,/opening-cartographer\.webp/);assert.doesNotMatch(root.innerHTML,/stage-cast|party-strip|hero-barbaro|Brutus|<textarea|8\/10/);
+  await click('next-story');assert.match(root.innerHTML,/opening-incident\.webp/);assert.doesNotMatch(root.innerHTML,/stage-cast|party-strip|hero-barbaro|Brutus|<textarea|9\/10/);
+  await click('prev-story');assert.match(root.innerHTML,/opening-cartographer\.webp/);await click('next-story');
   await click('next-story');
   assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/bubble-narrator/);assert.doesNotMatch(root.innerHTML,/8\/10|0\/10|PISTA DESCOBERTA/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/Maíra Vento-Sal/);
   assert.match(root.innerHTML,/cast-side player-side enter-from-left/);assert.match(root.innerHTML,/cast-side npc-side enter-from-right/);
