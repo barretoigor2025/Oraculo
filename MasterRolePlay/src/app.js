@@ -1,9 +1,10 @@
 import {culturalClassName,culturalClassIcon,culturalEquipment,culturalAbilities,culturalTalentTree} from './cultures.js?v=20270103-1';
 import {leadKnown,huntKey} from './leads.js?v=20261229-7';
 import {nextContest} from './contests.js?v=20270103-1';
-import {campaign,questsById} from './campaign.js?v=20270103-2';
+import {campaign,questsById} from './campaign.js?v=20270103-3';
 import {classes,skills,createCharacter,characterStats,newGame,reduce,activeHero,status,accessible,stage,validSave,battleRollSpec} from './engine.js?v=20270103-1';
-import {mapArt,tileStyle} from './art.js';
+import {mapArt,tileStyle,artFor} from './art.js';
+import {openingFrame,openingIntroPage} from './opening-visuals.js?v=20270103-3';
 import {createRoom,joinRoom,openRoom,roomAction,inviteFor,everyoneSeen,seenCount,finalizeNarration,roomSequenceAction,serviceRoomSequence,cooperativeMode,roundEntry,roundStatus,canDeclare,roomRoundAction,serviceCooperativeRound,allSubmitted,visibleRoundLines,readRoomVoice,sendRoomVoice,newVoiceMessages} from './rooms.js?v=20270103-1';
 import {archetypes,attributeNames,attributesFor,abilityAvailable,races,classIdsForRace,classAllowedForRace,compatibleClassForRace,ATTRIBUTE_MIN,ATTRIBUTE_MAX,pointsLeft,modifier,recommendedBuild,validBuild,talentTrees,talentPoints,canLearn} from './rules.js?v=20261229-8';
 import {spriteSrc,heightFor,displayMetrics,creationScale,battlePortraitSrc,avatarSrc,racialSpriteFiles,racialBattlePortraitFiles,raceArtKey} from './sprites.js?v=20270103-1';
@@ -160,7 +161,7 @@ function treeView(h,creating=false,editable=false){
  return '<div class="tree-intro"><strong>'+(creating?'Escolha seu talento inicial':points+' pontos de talento disponíveis')+'</strong><p>Dois caminhos de especialização. Um ponto por nível; novos talentos exigem nível e pré-requisito.</p></div><div class="talent-tree">'+culturalTalentTree(h.classId,creating?buildDraft.race:h.race||h.build?.race,talentTrees[h.classId]).map(branch=>'<div class="talent-branch"><h3>'+esc(branch.name)+'</h3>'+branch.nodes.map(n=>{const learned=selected.includes(n.id),available=creating?n.level===1:editable&&canLearn(h,n.id);return '<div class="talent-node '+(learned?'learned':available?'available':'locked')+'"><small>Nível '+n.level+' · '+(learned?'Aprendido':available?'Disponível':'Bloqueado')+'</small><b>'+esc(n.name)+'</b><p>'+esc(n.description)+'</p>'+(available&&!learned?act(creating?'Escolher':'Aprender',creating?'choose-talent':'learn-talent','data-id="'+n.id+'"',false,'talent-action'):'')+'</div>'}).join('')+'</div>').join('')+'</div>';
 }
 function world(){
- const p=profile();return '<main class="world-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="world-card"><div class="world-portrait">'+img('hero',p.classId,'world-hero',p.name,p.appearance,p.race||p.build?.race)+'<div><b>'+esc(p.name)+'</b><small>'+className(p.classId,p.race||p.build?.race)+'</small></div></div><h1>Os Sinos de Âmbar</h1><p>'+esc(campaign.premise)+'</p><div class="world-actions">'+act('Jogar solo','start-solo','',busy,'primary')+act('Criar sala online','create-room','',busy)+act('Entrar em uma sala','join-menu','',busy)+act('← Personagens','roster','',false,'quiet')+'</div></section></main>';
+ const p=profile();return '<main class="world-screen">'+locationArt('porto','home-art')+'<div class="home-shade"></div><section class="world-card"><div class="world-portrait"><div><b>'+esc(p.name)+'</b><small>'+className(p.classId,p.race||p.build?.race)+'</small></div></div><h1>Os Sinos de Âmbar</h1><p>'+esc(campaign.premise)+'</p><div class="world-actions">'+act('Jogar solo','start-solo','',busy,'primary')+act('Criar sala online','create-room','',busy)+act('Entrar em uma sala','join-menu','',busy)+act('← Personagens','roster','',false,'quiet')+'</div></section></main>';
 }
 function lobby(){
  const s=remote.game;return '<main class="setup-screen lobby"><div class="setup-heading">'+act('←','leave','',false,'back')+'<div><h1>Sala de espera</h1><p>'+s.party.length+'/4 aventureiros</p></div></div><section class="lobby-card"><label>Convite da sala<input readonly value="'+esc(inviteFor(room))+'"></label>'+act('Copiar convite','copy','',false,'primary')+'<div class="lobby-players">'+s.party.map(h=>'<div>'+img('hero',h.classId,'portrait',h.name,h.appearance,h.race)+'<b>'+esc(h.name)+'</b><small>'+className(h.classId,h.race)+'</small></div>').join('')+'</div>'+act(remote.host===room.player?'Iniciar aventura':'Aguardando anfitrião','start-room','',remote.host!==room.player||busy,'primary')+'</section></main>';
@@ -180,11 +181,7 @@ function storyPages(s){
  const hasGroqSpeech=source.some(l=>l.source==='groq'&&l.kind==='fala');
  const firstBattle=source.findIndex(l=>l.kind==='combate');
  const pages=source.filter((l,i)=>!(firstBattle>=0&&i>firstBattle&&l.kind==='fala'&&l.source==='groq'&&!l.storyHook)&&l.kind!=='dado'&&!(hasGroqSpeech&&l.kind==='fala'&&l.actor?.kind==='npc'&&l.source!=='groq'&&!l.storyHook)).map((l,eventId)=>({...describeLine(s,l),eventId})).flatMap(p=>{
-  if(p.intro){
-   const beat=campaign.opening[p.intro.index];
-   if(!beat)return [{...p,lastEventPage:true}];
-   return [{...p,intro:{...p.intro,title:beat.title,scene:beat.scene,visual:beat.visual},speaker:campaign.npcs.maira.publicName,text:beat.text,parts:[{kind:'speech',text:beat.text}],lastEventPage:true}];
-  }
+  if(p.intro)return [{...openingIntroPage(p,campaign.opening),lastEventPage:true}];
   if(p.openingIncident)return campaign.incidentBeats.map((beat,index)=>({...p,eventId:p.eventId+':incident:'+index,text:beat.text,parts:[{kind:'reaction',text:beat.text}],cutscene:beat.visual!=='play'?{title:beat.title,visual:beat.visual,index}:null,openingPlay:beat.visual==='play',lastEventPage:true}));
   return paginateParts(p.parts,162).map((page,i,all)=>({...p,...page,roll:i===all.length-1?p.roll:null,resultText:i===all.length-1?p.resultText:null,lastEventPage:i===all.length-1}));
  });
@@ -320,25 +317,25 @@ function arena(s){
 function battlePowers(s){const h=activeHero(s),c=classes[h.classId],b=s.combat,p=b.positions[h.id],range=Math.abs(p.x-b.enemy.x)+Math.abs(p.y-b.enemy.y)<=c.range;
  return culturalAbilities(h.classId,h.race||h.build?.race,archetypes[h.classId].abilities).slice(1).map(a=>act('<b>'+esc(a.name)+'</b><small>'+a.type+' · '+a.desc+'</small>','use-power','data-id="'+a.id+'"',!canStructured()||!abilityAvailable(h,a.id,b)||(!range&&h.classId!=='novico'),'choice')).join('')+act('Poção de viagem','potion','',!canStructured()||!h.inventory.includes('Poção de viagem'),'choice')
 }
-// Dedicated illustrations always reference the canonical NPC and port, never
-// party sprites. Keep the whole frame visible, including the falling instrument.
-const openingArt={
- storyteller:{url:new URL('../assets/opening-storyteller.webp',import.meta.url).href,alt:'A mulher dos mapas conta a história de Véspera no cais de Brumal.'},
- cartographer:{url:new URL('../assets/opening-cartographer.webp',import.meta.url).href,alt:'A cartógrafa caminha no cais com as cartas náuticas e o instrumento de cobre preso à bolsa.'},
- incident:{url:new URL('../assets/opening-incident.webp',import.meta.url).href,alt:'A carroça quebra, o barril rola e a cartógrafa deixa cair seu pequeno instrumento de cobre sem perceber.'}
-};
-const openingImage=id=>'<img class="opening-frame-art" src="'+openingArt[id].url+'" alt="'+esc(openingArt[id].alt)+'" draggable="false">';
+// Dedicated prologue and incident: no stage cast, party HUD or player input
+// can be constructed until the final illustrated story page has been read.
+function openingIllustration(visual,scene,title){
+ const frame=openingFrame(visual);
+ const src=frame?.src||artFor('scene',scene).url,alt=frame?.alt||title;
+ return '<div class="opening-illustration '+(frame?'opening-comic-art':'opening-landscape-art')+'"><img class="opening-frame-art" src="'+esc(src)+'" alt="'+esc(alt)+'" draggable="false"></div>';
+}
+function openingPanel(p,{title,scene,visual,speaker,back=false,total=null,index=null,incident=false}){
+ return '<main class="campaign-opening '+(incident?'incident-opening ':'')+'"><section class="opening-panel">'+openingIllustration(visual,scene,title)+
+  '<div class="opening-copy"><div class="opening-heading"><h1>'+esc(title)+'</h1>'+(total!==null?'<small>'+ (index+1)+'/'+total+'</small>':'')+'</div><div class="opening-speaker"><span class="story-seal">✦</span> '+esc(speaker)+'</div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div>'+
+  '<div class="opening-footer">'+(back?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+musicButton('opening-back')+'</div></section></main>';
+}
 function campaignOpening(s,p){
- const {title,scene,index,total,visual}=p.intro;
- const panel=visual?openingImage(visual):locationArt(scene)+'<div class="opening-art-shade"></div>';
- return '<main class="campaign-opening"><section class="opening-panel">'+
-  '<div class="opening-illustration '+(visual?'illustrated-opening':'')+'">'+panel+'<small class="opening-chapter">Os Sinos de Âmbar · Prólogo</small></div>'+
-  '<div class="opening-copy"><div class="opening-heading"><h1>'+esc(title)+'</h1><small>'+ (index+1)+'/'+total+'</small></div><div class="opening-speaker">'+esc(p.speaker)+'</div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div>'+
-  '<div class="opening-footer">'+(index>0?act('‹','prev-story','aria-label="Página anterior"',false,'opening-back'):'<span></span>')+act('Continuar','next-story','',false,'opening-continue')+musicButton('opening-back')+'</div></section></main>';
+ const {title,scene,visual,index,total}=p.intro;
+ return openingPanel(p,{title,scene,visual,speaker:'Mulher dos mapas',back:index>0,index,total});
 }
 function incidentOpening(s,p){
- const scene=p.cutscene,first=scene.visual==='cartographer';
- return '<main class="campaign-opening incident-opening bubble-narrator"><section class="opening-panel incident-panel"><div class="opening-illustration incident-illustration illustrated-opening '+(first?'incident-first':'')+'">'+openingImage(scene.visual)+'</div><div class="opening-copy"><div class="opening-heading"><h1>'+esc(scene.title)+'</h1></div><div class="incident-speaker"><span class="story-seal">✦</span> Narrador</div><p class="opening-text" data-typewriter aria-label="'+esc(p.text)+'">'+storyText(p)+'</p></div><div class="opening-footer">'+act('‹','prev-story','aria-label="Página anterior"',false,'opening-back')+act('Continuar','next-story','',false,'opening-continue')+'</div></section></main>';
+ const {title,visual}=p.cutscene;
+ return openingPanel(p,{title,scene:'porto',visual,speaker:'Narrador',back:true,incident:true});
 }
 function game(){
  const s=current(),page=pageCurrent(s);if(page.intro||page.cutscene){castEntrance=null;motionUntil=0;return page.intro?campaignOpening(s,page):incidentOpening(s,page);}const pair=battlePair(s,page);if(!pair)motionUntil=0;else castEntrance=null;if(!campaign.locations[s.location].npcs.includes(selectedNPC))selectedNPC=campaign.locations[s.location].npcs[0]||'';return '<main class="game-screen immersive '+(pair?'card-combat ':'')+''+(!s.combat?'is-writing':'')+' '+(dialogueCollapsed?'dialogue-collapsed':'')+'"><div class="scene immersive-scene">'+locationArt(s.location)+'<div class="scene-shade"></div>'+ (pair?battleCards(s,pair):stageCast(s))+hud(s)+partyStrip(s)+(s.combat||pair?'':npcStrip(s))+'<div class="scene-bottom">'+(pair?'':story(s))+composer(s)+'</div></div></main>';
@@ -359,7 +356,7 @@ function catalog(s){
  return '<h3>Pessoas encontradas</h3><div class="catalog-grid">'+Object.entries(campaign.npcs).filter(([id])=>s.visited.some(l=>campaign.locations[l].npcs.includes(id))).map(([id,n])=>'<article>'+img('npc',id,'catalog-art',visibleNpcName(s,id))+'<b>'+esc(visibleNpcName(s,id))+'</b></article>').join('')+'</div><h3>Bestiário</h3><div class="catalog-grid">'+Object.entries(campaign.enemies).filter(([id])=>s.combat?.enemy.id===id||s.log.some(l=>l.actor?.kind==='enemy'&&l.actor.id===id||l.recipient?.kind==='enemy'&&l.recipient.id===id)||Object.entries(campaign.hunts).some(([key,h])=>h.enemy===id&&leadVisible(s,huntKey(key)))).map(([id,e])=>'<article>'+sprite('enemy',id,visibleText(s,e.name),null,'battle','catalog-standee')+'<b>'+esc(visibleText(s,e.name))+'</b><small>'+e.hp+' PV · Defesa '+e.def+'</small><p>'+esc(visibleText(s,e.desc))+'</p></article>').join('')+'</div><h3>Facções</h3>'+Object.entries(campaign.factions).map(([id,f])=>'<article class="faction"><b>'+f.icon+' '+f.name+'</b><p>'+f.description+'</p><small>Reputação '+s.rep[id]+'</small>'+act(s.membership===id?'Juramento ativo':'Jurar compromisso','faction','data-id="'+id+'"',!!s.membership||s.rep[id]<2||!canStructured()||!!s.combat||!!s.ending)+'</article>').join('');
 }
 function ending(s){const total=Object.values(s.rep).reduce((a,b)=>a+b,0);return s.ending?'<h3>'+campaign.endings.find(e=>e.id===s.ending).name+'</h3><p>'+campaign.endings.find(e=>e.id===s.ending).desc+'</p>':campaign.endings.map(e=>act('<b>'+e.name+'</b><small>'+e.desc+'</small>','end','data-id="'+e.id+'"',!canStructured()||total<e.need,'choice')).join('')}
-function settings(){return '<form id="keyform"><label>Chave Groq do mestre<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??groqKey())+'"></label><p class="hint">Mestre vivo: ações livres, testes contextuais e conversas com memória persistente. A chave do Oráculo é reutilizada neste navegador quando não há chave própria. No cooperativo, o anfitrião deve conectar a Groq e manter a sala aberta. Cada jogador vê somente sua intenção e seus dados durante a rodada. Novas salas cifram a tentativa para o autor e o mestre; o anfitrião é o mestre confiável. A chave nunca é salva na sala. Os modelos disponíveis são selecionados automaticamente; em caso de limite, o mestre alterna os modelos e aguarda a renovação da cota, preservando a tentativa.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+((screen!=='game'||!!current()&&!!pageCurrent(current()).intro)?act(openingMusic.enabled?'Desligar música':'Ligar música','opening-music'):'')+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
+function settings(){return '<form id="keyform"><label>Chave Groq do mestre<input name="key" type="password" placeholder="gsk_..." value="'+esc(keyDraft??groqKey())+'"></label><p class="hint">Mestre vivo: ações livres, testes contextuais e conversas com memória persistente. A chave do Oráculo é reutilizada neste navegador quando não há chave própria. No cooperativo, o anfitrião deve conectar a Groq e manter a sala aberta. Cada jogador vê somente sua intenção e seus dados durante a rodada. Novas salas cifram a tentativa para o autor e o mestre; o anfitrião é o mestre confiável. A chave nunca é salva na sala. Os modelos disponíveis são selecionados automaticamente; em caso de limite, o mestre alterna os modelos e aguarda a renovação da cota, preservando a tentativa.</p><button class="primary" type="submit">Salvar</button>'+act('Testar conexão','test-groq','',busy,'secondary')+'</form><div class="setting-items">'+((screen!=='game'||!!current()&&!!(pageCurrent(current()).intro||pageCurrent(current()).cutscene))?act(openingMusic.enabled?'Desligar música':'Ligar música','opening-music'):'')+(current()?act('Exportar progresso','export'):'')+(!room?'<label class="import-label">Importar progresso<input id="fileimport" type="file" accept=".json,application/json"></label>':'')+(room?act('Copiar convite','copy')+act('Voltar ao início','leave'):act('Menu inicial','home'))+'</div>'}
 function rollView(){
  if(!pending)return '<p>Nenhum teste pendente.</p>';
  const h=activeHero(current()),p=pending,r=p.result;
@@ -404,7 +401,7 @@ function render(){
  if(room&&['permission','recording'].includes(voicePhase)&&root.querySelector('.voice-hold')){voiceDeferredRender=true;return;}
  const was=document.activeElement?.getAttribute('name'),oldScroll=root.querySelector('.modal-body')?.scrollTop||0;
  root.innerHTML=nav()+(screen==='home'?home():screen==='roster'?roster():screen==='edit'?edit():screen==='world'?world():screen==='lobby'?lobby():game())+modal()+(notice?'<div role="status" class="toast">'+esc(notice)+act('×','dismiss','',false,'close')+'</div>':'');
- openingMusic.sync(screen!=='game'||!!current()&&!!pageCurrent(current()).intro);
+ openingMusic.sync(screen!=='game'||!!current()&&!!(pageCurrent(current()).intro||pageCurrent(current()).cutscene));
  settledD20(root.querySelector('#amber-d20-final'));
  const scroll=root.querySelector('.modal-body');if(scroll)scroll.scrollTop=oldScroll;
  startTyping();
@@ -542,7 +539,7 @@ root.addEventListener('click',async e=>{
  if(a==='voice-hold')return;
  if(a==='voice-play'){voicePlayback.resume();return}
  if(a==='opening-music'){openingMusic.toggle();render();return}
- if(screen==='game'&&current()&&pageCurrent(current()).intro&&(a==='next-story'||a==='prev-story'))openingMusic.retry();
+ if(screen==='game'&&current()&&(pageCurrent(current()).intro||pageCurrent(current()).cutscene)&&(a==='next-story'||a==='prev-story'))openingMusic.retry();
  if(a==='home'){if(!busy&&!rolling)toHome();return}
  if(a.startsWith('sequence-')){await sequenceCommand(a.slice(9));return}
  if(a==='new-profile'){const slot=profiles.findIndex(p=>!p);if(slot<0){screen='roster';render();notify('Quatro personagens salvos. Edite ou exclua um para liberar espaço.');return;}editingSlot=slot;profileName='';selectedClass='guerreiro';selectedAppearance='masculine';buildDraft=recommendedBuild(selectedClass);screen='edit';render();return}

@@ -20,17 +20,21 @@ test('interface inicia, cria ficha e mantém composição compacta sempre visív
   await click('attribute',{id:'0',delta:'-1'});assert.match(root.innerHTML,/1 pontos livres/);await click('attribute',{id:'2',delta:'1'});assert.match(root.innerHTML,/0 pontos livres/);await click('train-skills');assert.match(root.innerHTML,/Escolha duas perícias/);await click('toggle-training',{id:'forca'});await click('toggle-training',{id:'percepcao'});await click('close');await click('class-powers');assert.match(root.innerHTML,/Fúria da montanha/);assert.match(root.innerHTML,/Espírito indomável/);await click('choose-talent',{id:'1-0'}); 
   await click('close');await submit('profile',{name:'Brutus'});assert.match(root.innerHTML,/Brutus/);
   await click('world');await click('start-solo');
-  assert.match(root.innerHTML,/campaign-opening/);assert.match(root.innerHTML,/1\/7/);assert.match(root.innerHTML,/opening-continue[^>]*>Continuar/);
-  assert.match(root.innerHTML,/opening-storyteller\.webp/);assert.match(root.innerHTML,/class="opening-speaker">Mulher dos mapas/);
-  assert.match(root.innerHTML,/Já ouviu falar de Véspera/);
-  for(let i=0;i<7;i++){
-   assert.match(root.innerHTML,/class="opening-speaker">Mulher dos mapas/);
-   assert.doesNotMatch(root.innerHTML,/stage-cast|party-strip|compact-npcs|Brutus|Maíra Vento-Sal|<textarea/);
-   await click('next-story');
+  const cinematicOnly=()=>{
+   assert.match(root.innerHTML,/campaign-opening/);
+   assert.doesNotMatch(root.innerHTML,/stage-cast|hero-barbaro|party-strip|npc-strip|Maíra Vento-Sal|Brutus|<textarea/);
+  };
+  cinematicOnly();assert.match(root.innerHTML,/1\/7/);assert.match(root.innerHTML,/opening-continue[^>]*>Continuar/);
+  assert.match(root.innerHTML,/opening-maira.webp/);assert.match(root.innerHTML,/Mulher dos mapas/);assert.match(root.innerHTML,/Já ouviu falar de Véspera/);
+  for(let i=1;i<7;i++){
+   await click('next-story');cinematicOnly();assert.match(root.innerHTML,/Mulher dos mapas/);
   }
-  assert.match(root.innerHTML,/incident-first/);assert.match(root.innerHTML,/opening-cartographer\.webp/);assert.doesNotMatch(root.innerHTML,/stage-cast|party-strip|hero-barbaro|Brutus|<textarea|8\/10/);
-  await click('next-story');assert.match(root.innerHTML,/opening-incident\.webp/);assert.doesNotMatch(root.innerHTML,/stage-cast|party-strip|hero-barbaro|Brutus|<textarea|9\/10/);
-  await click('prev-story');assert.match(root.innerHTML,/opening-cartographer\.webp/);await click('next-story');
+  assert.match(root.innerHTML,/opening-maira.webp/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.webp/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-instrumento.webp/);
+  // The object detail remains its own non-playable frame; back and forward work.
+  await click('prev-story');cinematicOnly();assert.match(root.innerHTML,/opening-incidente.webp/);
+  await click('next-story');cinematicOnly();assert.match(root.innerHTML,/opening-instrumento.webp/);
   await click('next-story');
   assert.match(root.innerHTML,/immersive-scene/);assert.match(root.innerHTML,/bubble-narrator/);assert.doesNotMatch(root.innerHTML,/8\/10|0\/10|PISTA DESCOBERTA/);assert.match(root.innerHTML,/Porto de Brumal/);assert.doesNotMatch(root.innerHTML,/Maíra Vento-Sal/);
   assert.match(root.innerHTML,/cast-side player-side enter-from-left/);assert.match(root.innerHTML,/cast-side npc-side enter-from-right/);

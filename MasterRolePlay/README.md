@@ -161,15 +161,16 @@ pelo motor. Ações sem incerteza própria, como defender ou curar, não recebem
 um teste ofensivo artificial. A narração tática é construída somente a partir
 dos eventos canônicos da Arena e não usa diálogos sociais aleatórios.
 
-### Abertura cinematográfica e descoberta de pistas (rev. 20270103-2)
+### Abertura cinematográfica e descoberta de pistas (rev. 20270103-3)
 A mulher dos mapas conduz as sete páginas do prólogo em primeira pessoa,
 sem o nome revelado nem qualquer retrato de jogador. As ilustrações
 da abertura e do incidente usam o sprite canônico da cartógrafa e a arte
 original do Porto de Brumal como referências visuais, com os cenários
 canônicos durante a narração sobre Véspera. O incidente tem dois quadros
-completos (a cartógrafa no cais e a queda do instrumento de cobre), sem
-jogadores; o grupo aparece somente quando chega o momento de interagir.
-A música de abertura diminui na passagem do prólogo para o primeiro quadro.
+completos (o acidente e o close do instrumento caído, sem ninguém tocá-lo),
+sem jogadores; o grupo aparece somente quando chega o momento de interagir.
+O desenho preserva a anatomia adulta, contorno fino e sombreamento dos
+retratos originais. A música de abertura diminui somente ao entrar no jogo.
 O contador interno de páginas e o total de missões não aparecem na cena.
 Narração, fala e ação têm paletas azul, verde-petróleo e âmbar, com rótulos.
 
@@ -192,3 +193,4 @@ A qualidade da fala livre continua sujeita ao modelo Groq.
 O mestre vivo agora recebe, além da cena e dos dossiês de NPC, o cânone programado de **Os Sinos de Âmbar** de forma compacta (`src/story-architecture.js`): pergunta dramática, verdade central privada, tom de cada ato, facções e reputação, atlas, cadeia das 10 missões e — no ato final — os desfechos. Missões futuras entram só como esqueleto (nome, local, pré-requisitos); resumo e pista só aparecem no contexto depois que o grupo descobre o fio ou conclui a missão, e a regra de divulgação separa cânone privado do mestre, conhecimento do grupo e conhecimento de cada NPC. A verdade central deve emergir por evidências na ordem da campanha, nunca como anúncio ou solução entregue.
 
 A resposta do mestre ganhou o campo `narracao`: 1 a 3 frases de narração de cena em mudança de lugar, consequência, descoberta, viagem, missão resolvida, descanso ou desfecho, na voz definida para a campanha (português literário e direto, detalhe sensorial preciso, custo humano, retorno de pista antiga, motivos como sino calado, âmbar, cobre e maré ausente com parcimônia). Em conversa comum a narração fica vazia e quem carrega a cena é a voz do NPC. Narração inválida ou que tente controlar o herói é descartada sem rerrolar nem perder a fala válida; o motor continua dono de dados, estado, posse, missões e recompensas. A narração de cada etapa de uma sequência também recebe um resumo compacto do ato, das pistas e da voz do narrador. Continua sendo necessária uma chave Groq configurada (ou a do anfitrião, no cooperativo): sem ela, o mestre vivo não responde e a tentativa fica preservada.
+

@@ -2,32 +2,37 @@
 
 A referência visual é anime de fantasia medieval clássico, com desenho original, cel shading, contornos delicados e expressões claras. Manter a cor de classe como acento visual, nunca como uniforme obrigatório de todos os povos, e evitar proporções chibi, achatadas ou de cabeça grande. As artes são usadas como sprites transparentes, cada personagem com seu próprio arquivo WebP. Cada identidade tem uma ilustração canônica neutra para diálogo e uma carta de combate própria, preservando a mesma identidade. Regra de continuidade visual: a mudança de cultura e anatomia não autoriza mudar o traço artístico do jogo. Cada retrabalho deve usar como referência de acabamento os sprites canônicos de fantasia anime já aprovados (por exemplo, o guerreiro humano, a guerreira elfa e a bárbara anã). Os contornos de tinta devem ser nítidos, as formas claramente desenhadas e as sombras de cel shading agrupadas; texturas são secundárias e controladas. Não usar pintura conceitual hiper-realista, excesso de textura suja, render 3D ou estilo fotográfico. As formas monstruosas dos meio-orcs permanecem pronunciadas mesmo nesse traço anime; simplificar a textura não significa suavizar o rosto ou o porte. A carta também conserva seu padrão visual canônico de rosto e torso, refeito com a mesma identidade.
 
-## Prólogo, tiras, ilustrações narrativas e cenários
+## Abertura e cenas narrativas — padrão obrigatório
 
-A mesma direção de arte vale para **toda** imagem dentro do jogo, não só
-avatares e cartas. Cada cena narrativa nova parte das artes canônicas da
-personagem e do próprio cenário, com contornos definidos, formas simples,
-cores e sombras de anime clássico (cel shading). Não trocar o traço por
-pintura realista, arte conceitual, render 3D, quadrinhos de outro estilo ou
-preto e branco por padrão. Não redesenhar cabelo, rosto, vestuário, acessórios,
-silhueta nem arquitetura entre um quadro e outro.
+O traço aprovado vale também para toda tira, prólogo, cenário novo, close, card,
+objeto ou animação; nunca criar uma estética paralela. Antes de gerar uma nova
+cena, usar como referência direta o sprite canônico da pessoa e o cenário
+canônico correspondente. Anime de fantasia medieval japonês clássico, com anatomia adulta, rosto
+anguloso e olhos proporcionais à referência, contornos finos naturais em
+tinta escura, cel shading com tons intermediários controlados e detalhes
+moderados de cabelo, vestes e material iguais aos sprites e retratos originais.
+Não transformar em cartoon ocidental, caricatura, contorno grosso ou
+formas achatadas de ilustração vetorial. Evitar também render realista, textura
+densa, ornamentos inventados ou mudança de proporção. Preservar cabelo, rosto,
+silhueta, trajes, acessórios e paleta, mesmo quando muda a pose ou o ângulo de
+câmera. Cor é permitida e deve se manter coerente; simplicidade não significa
+monocromia.
 
-Para Brumal, usar como referências obrigatórias
-`assets/sprites/npc-maira.webp` e `assets/scene-porto.webp`.
-A cartógrafa ruiva é mostrada em poses inéditas e expressões coerentes, não
-apenas como avatar colado sobre um fundo. O instrumento de cobre circular,
-preso à bolsa, é o mesmo nos quadros anteriores à queda e no quadro da queda.
-O enquadramento mostra a causa (carroça/barril) e o objeto caindo sem esconder
-nenhum deles. Não colocar figurantes em destaque nem qualquer aventureiro
-antes do término do incidente. Não apresentar o nome da cartógrafa antes
-da apresentação dentro da interação.
-
-O prólogo tem sete páginas contadas pela mulher dos mapas, com a nova
-ilustração `opening-storyteller.webp` abrindo e fechando sua narração e os
-cenários canônicos ilustrando a passagem pelo mundo. Em seguida, dois
-quadros completos — `opening-cartographer.webp` e `opening-incident.webp` —
-mostram a ação; só então o jogo apresenta a equipe e permite interagir.
-Manter o quadro inteiro visível em qualquer orientação de tela.
+Maíra: cabelo curto ruivo, camisa creme de mangas dobradas com amarração,
+colete verde-azulado simples, cintos marrons, bolsa de mapas e instrumento
+circular de cobre. As referências são `assets/sprites/npc-maira.webp` e o retrato superior esquerdo
+de `assets/npcs.webp`; comparar a linha e acabamento com `assets/heroes.webp`.
+O cenário canônico do porto está
+em `assets/scene-porto.webp`. Não adicionar rabo de cavalo nem bordados.
+A capa não mostra heróis decorativos. O prólogo começa e termina com a mulher dos mapas, sem revelar seu nome,
+entre cinco cenários canônicos. A narração é em primeira pessoa. O jogador não aparece na sequência ilustrada:
+narradora, cenários canônicos, acidente e close do instrumento caído. Usar
+`opening-maira.webp`, `opening-incidente.webp` e `opening-instrumento.webp`;
+as propostas de arte anteriores não são referências do cânone.
+Só depois do último quadro entra a interface jogável com o aventureiro.
+Nunca presumir que ela segurou ou recuperou o objeto depois da queda; o estado
+do motor determina a posse. As imagens devem ser vistas inteiras, sem recortar
+o objeto nos celulares.
 
 ## Silhueta e altura
 

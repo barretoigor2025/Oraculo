@@ -5,16 +5,16 @@ import {campaign} from '../src/campaign.js';
 import {createCharacter,newGame} from '../src/engine.js';
 test('prólogo começa e termina com a narradora e não modifica a posse inicial do instrumento',()=>{
  assert.equal(campaign.opening.length,7);
- assert.equal(campaign.opening[0].visual,'storyteller');
- assert.equal(campaign.opening.at(-1).visual,'storyteller');
- assert.deepEqual(campaign.incidentBeats.map(b=>b.visual),['cartographer','incident','play']);
+ assert.equal(campaign.opening[0].visual,'maira-narrando');
+ assert.equal(campaign.opening.at(-1).visual,'maira-narrando');
+ assert.deepEqual(campaign.incidentBeats.map(b=>b.visual),['incidente','instrumento','play']);
  const state=newGame(createCharacter('Aventureiro','guerreiro','h'));
  assert.deepEqual(state.sceneObjects.instrumento,{holder:null,location:'porto'});
  assert.deepEqual(state.npcNames,{});
  assert.ok(state.log.every(l=>!l.actor&&l.revision===0));
 });
 test('as três novas imagens são arquivos WebP individuais',()=>{
- for(const name of ['storyteller','cartographer','incident']){
+ for(const name of ['maira','incidente','instrumento']){
   const data=readFileSync(new URL('../assets/opening-'+name+'.webp',import.meta.url));
   assert.equal(data.toString('ascii',0,4),'RIFF');
   assert.equal(data.toString('ascii',8,12),'WEBP');
@@ -34,7 +34,7 @@ test('uma campanha já salva na abertura ganha a nova apresentação sem reescre
  try{
   await import('../src/app.js');
   await listeners.click({target:{closest:()=>({dataset:{action:'resume-solo'},disabled:false})}});
-  assert.match(root.innerHTML,/opening-storyteller\.webp/);
+  assert.match(root.innerHTML,/opening-maira\.webp/);
   assert.match(root.innerHTML,/Já ouviu falar de Véspera/);
   assert.doesNotMatch(root.innerHTML,/Texto da abertura anterior|stage-cast|party-strip/);
   assert.equal(data.get('masterroleplay.save.v1'),snapshot);
@@ -42,3 +42,4 @@ test('uma campanha já salva na abertura ganha a nova apresentação sem reescre
   globalThis.setInterval=originalInterval;delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;
  }
 });
+

@@ -5,18 +5,18 @@ export const campaign = {
  acts:['I · A maré sem retorno','II · O preço da água','III · A última badalada'],
  start:'porto',
  opening:[
-  {title:'O arquipélago de Véspera',scene:'porto',visual:'storyteller',text:'Já ouviu falar de Véspera? São ilhas entre o mar aberto e as montanhas de bruma. Aqui, as travessias ligam cidades de pedra e aldeias de pescadores. Conheço bem essas rotas: o que acontece num porto logo chega aos outros.'},
+  {title:'O arquipélago de Véspera',scene:'porto',visual:'maira-narrando',text:'Já ouviu falar de Véspera? São ilhas entre o mar aberto e as montanhas de bruma. Aqui, as travessias ligam cidades de pedra e aldeias de pescadores. Conheço bem essas rotas: o que acontece num porto logo chega aos outros.'},
   {title:'Povos e caminhos',scene:'mercado',text:'Por nossas estradas passam humanos, elfos, anões e meio-orcs. Há estudiosos, curandeiros, caçadores, guardas e aventureiros sem bandeira. Uns negociam, outros disputam território. Aqui, ninguém nasce obrigado a servir uma facção.'},
   {title:'O idioma da magia',scene:'jardim',text:'A nossa magia está nas runas das pedras, na música dos rituais e nos mecanismos antigos. Os sinos de âmbar ajudam a regular as águas dos campos e das fontes. Pouca gente conhece todos os seus segredos; cada geração aprende um pouco.'},
   {title:'Quem governa as ilhas',scene:'vigilia',text:'A Vigília do Cobre guarda as estradas e os reservatórios. As Tecelãs da Chuva cuidam do conhecimento arcano, e a Liga das Caravanas mantém o comércio entre as ilhas. Nem sempre concordam. Nenhum deles fala por todos nós.'},
   {title:'A maré que não veio',scene:'dique',text:'Mas, há algumas semanas, os relógios de maré pararam. Os sinos se calaram. Os canais secaram, a água faltou nas lavouras e os barcos encalharam. O preço de uma jarra sobe a cada manhã. Até hoje ninguém conseguiu provar por quê.'},
   {title:'As estradas se fecham',scene:'salinas',text:'Agora as caravanas atrasam, as aldeias disputam os últimos barris e os guardas vigiam as reservas. Há trabalho para quem aceita correr riscos, mas as estradas também ficaram perigosas. Não sei como tudo isso vai terminar.'},
-  {title:'Um amanhecer em Brumal',scene:'porto',visual:'storyteller',text:'Este é o Porto de Brumal. Era daqui que muitos barcos partiam; agora eles estão presos no lodo. O cais virou ponto de distribuição de água. Tenho minhas cartas náuticas e meu instrumento para medir as marés. Preciso conferir algumas coisas por aqui.'}
+  {title:'Um amanhecer em Brumal',scene:'porto',visual:'maira-narrando',text:'Este é o Porto de Brumal. Era daqui que muitos barcos partiam; agora eles estão presos no lodo. O cais virou ponto de distribuição de água. Tenho minhas cartas náuticas e meu instrumento para medir as marés. Preciso conferir algumas coisas por aqui.'}
  ],
  incidentBeats:[
-  {title:'Uma manhã no porto',visual:'cartographer',text:'Junto à fila de água, uma mulher de cabelos ruivos carrega cartas náuticas e um pequeno instrumento de cobre preso à bolsa. O cais está cheio de gente.'},
-  {title:'A confusão',visual:'incident',text:'O eixo de uma carroça se parte. Um barril rola e derruba uma banca. Ao virar-se para o barulho, a mulher deixa escapar o instrumento sem perceber.'},
-  {title:'',visual:'play',text:'O objeto fica entre as tábuas. A mulher procura o instrumento, enquanto os guardas tentam acalmar a fila. Você está perto o bastante para observar a situação. O que faz?'}
+  {title:'A confusão',visual:'incidente',text:'O eixo de uma carroça se parte. Um barril rola e derruba uma banca. Ao virar-se para o barulho, a moça deixa escapar o instrumento sem perceber.'},
+  {title:'O instrumento',visual:'instrumento',text:'O pequeno instrumento de cobre cai no cais, entre as tábuas. O fecho se soltou. Ninguém o recolheu.'},
+  {title:'',visual:'play',text:'A moça procura o instrumento, que permanece no chão, enquanto os guardas tentam acalmar a fila. Você está perto o bastante para observar a situação. O que faz?'}
  ],
  openingIncident:'Um eixo de carroça se parte junto à fila de água. Um barril rola pelo cais e derruba uma banca. Na confusão, uma mulher que carrega cartas náuticas perde um pequeno instrumento de cobre perto dos aventureiros. Ela o procura entre as tábuas, enquanto os guardas tentam conter a fila. Há pessoas assustadas e o caminho está livre. O que você faz?',
 
